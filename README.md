@@ -31,6 +31,18 @@ src/
 
 As setas apontam para dentro: o domínio não conhece Nest, Prisma nem HTTP. Imports com o alias `@/` e o sufixo `.js` (`import { x } from '@/config/x.js'`). Todo arquivo começa com o bloco JSDoc com `@module` e `@author`.
 
+## Autenticação
+
+O login é do login central (`AUTH_ISSUER`). A API valida o access token com `@usepresencia/auth/api`: assinatura, emissor, audience `api-nodu`, escopo `api` e validade. Token recusado responde 401, sem o escopo 403 e, se as chaves do login central não puderem ser obtidas, 503.
+
+Na primeira chamada a API cria o perfil da pessoa pelo `sub` do token, sem papéis. Quem tem e-mail verificado em `INITIAL_ADMIN_EMAILS` nasce administrador. Perfil inativo ou arquivado recebe 403 `ACCESS_NOT_GRANTED`. As rotas exigem painel e nível com `@RequirePanel(painel, nível)` e financeiro com `@RequireFinancial()` ([ADR 0006](docs/adr/0006-identidade-e-papeis-da-nodu.md)).
+
+| Rota                              | O que faz                                                          |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `GET /api/v1/me`                  | Próprio perfil com o nível em cada painel e o acesso ao financeiro |
+| `PATCH /api/v1/me`                | Troca o próprio nome (2 a 80 caracteres)                           |
+| `GET /api/v1/profiles/names?ids=` | Id e nome de até 200 perfis                                        |
+
 ## Rodando localmente
 
 ```bash
