@@ -42,11 +42,14 @@ export class ProvisionProfileService {
     /**
      * Localiza ou cria o perfil; conta nova com e-mail verificado já cadastrado é vinculada a ele.
      *
-     * @throws DomainError `UNAUTHORIZED` sem e-mail; `CONFLICT` com e-mail já usado e não verificado
+     * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail; `CONFLICT` com e-mail já usado e não verificado
      */
     async execute(identity: AuthenticatedIdentity): Promise<Profile> {
         if (!identity.email) {
-            throw new DomainError(ErrorCode.UNAUTHORIZED, 'Sua conta não informou um e-mail.');
+            throw new DomainError(
+                ErrorCode.ACCESS_NOT_GRANTED,
+                'Sua conta não informou um e-mail. Fale com o administrador.',
+            );
         }
         const email = identity.email.toLowerCase();
         const existing = await this.profiles.findByAuthSub(identity.sub);

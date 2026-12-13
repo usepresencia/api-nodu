@@ -129,8 +129,8 @@ describe('ProvisionProfileService', () => {
     it('recusa identidade sem e-mail', async () => {
         const { service } = setup();
         await expect(service.execute({ sub: 's', emailVerified: true })).rejects.toMatchObject({
-            code: 'UNAUTHORIZED',
-            message: 'Sua conta não informou um e-mail.',
+            code: 'ACCESS_NOT_GRANTED',
+            message: 'Sua conta não informou um e-mail. Fale com o administrador.',
         });
     });
 });

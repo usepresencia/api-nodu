@@ -70,9 +70,9 @@ describe('Autenticação', () => {
         await get(testIssuer.sign({ ...base, scope: 'outro' })).expect(403);
     });
 
-    it('responde 401 para token sem e-mail', async () => {
-        const response = await get(testIssuer.sign({ ...base, email: undefined })).expect(401);
-        expect(response.body).toMatchObject({ code: 'UNAUTHORIZED' });
+    it('token sem e-mail recebe 403 ACCESS_NOT_GRANTED, não sessão encerrada', async () => {
+        const response = await get(testIssuer.sign({ ...base, email: undefined })).expect(403);
+        expect(response.body).toMatchObject({ code: 'ACCESS_NOT_GRANTED' });
     });
 
     it('RF-007: cria o perfil no primeiro acesso', async () => {
