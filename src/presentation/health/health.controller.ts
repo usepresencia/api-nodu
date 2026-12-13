@@ -4,6 +4,7 @@
  * @module health.controller
  * @author presencia.com.br
  */
+import { Public } from '@/infrastructure/auth/public.decorator.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Controller, Get } from '@nestjs/common';
 
@@ -12,6 +13,7 @@ import { Controller, Get } from '@nestjs/common';
 export class HealthController {
     constructor(private readonly prisma: PrismaService) {}
 
+    @Public()
     @Get()
     async check() {
         await this.prisma.$queryRaw`SELECT 1`;

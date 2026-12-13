@@ -1,0 +1,101 @@
+/**
+ * Teste e2e da autenticação pelo token do login central.
+ *
+ * @module authentication.e2e-spec
+ * @author presencia.com.br
+ */
+import { AppModule } from '@/app.module.js';
+import { configureApp } from '@/app.setup.js';
+import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
+import { Controller, Get } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { testIssuer } from './support/test-issuer.js';
+
+@Controller('rota-teste')
+class ProbeController {
+    @Get()
+    probe() {
+        return { ok: true };
+    }
+}
+
+const base = {
+    sub: 'sub-1',
+    firebase_uid: 'fb-1',
+    firebase_project: 'demo-nodu',
+    email: 'ana@presencia.com.br',
+    email_verified: true,
+    name: 'Ana',
+};
+
+describe('Autenticação', () => {
+    let app: NestExpressApplication;
+    let prisma: PrismaService;
+
+    beforeAll(async () => {
+        const moduleRef = await Test.createTestingModule({
+            imports: [AppModule],
+            controllers: [ProbeController],
+        }).compile();
+        app = moduleRef.createNestApplication<NestExpressApplication>();
+        configureApp(app);
+        await app.init();
+        prisma = app.get(PrismaService);
+    });
+
+    beforeEach(async () => {
+        await prisma.profile.deleteMany();
+    });
+
+    afterAll(async () => {
+        await app.close();
+    });
+
+    const get = (token?: string) => {
+        const call = request(app.getHttpServer()).get('/api/v1/rota-teste');
+        return token ? call.set('Authorization', `Bearer ${token}`) : call;
+    };
+
+    it('responde 401 sem token', async () => {
+        await get().expect(401);
+    });
+
+    it('responde 401 para token de outra audience', async () => {
+        await get(testIssuer.sign({ ...base, aud: 'api-kontal' })).expect(401);
+    });
+
+    it('responde 403 sem o escopo api', async () => {
+        await get(testIssuer.sign({ ...base, scope: 'outro' })).expect(403);
+    });
+
+    it('responde 401 para token sem e-mail', async () => {
+        const response = await get(testIssuer.sign({ ...base, email: undefined })).expect(401);
+        expect(response.body).toMatchObject({ code: 'UNAUTHORIZED' });
+    });
+
+    it('RF-007: cria o perfil no primeiro acesso', async () => {
+        await get(testIssuer.sign(base)).expect(200);
+        expect(await prisma.profile.count()).toBe(1);
+    });
+
+    it('primeiro acesso em paralelo cria um único perfil', async () => {
+        const token = testIssuer.sign(base);
+        const responses = await Promise.all([get(token), get(token), get(token)]);
+        expect(responses.map(r => r.status)).toEqual([200, 200, 200]);
+        expect(await prisma.profile.count()).toBe(1);
+    });
+
+    it('RF-006: perfil inativo recebe 403 ACCESS_NOT_GRANTED', async () => {
+        const token = testIssuer.sign(base);
+        await get(token).expect(200);
+        await prisma.profile.updateMany({ data: { active: false } });
+        const response = await get(token).expect(403);
+        expect(response.body).toMatchObject({ code: 'ACCESS_NOT_GRANTED' });
+    });
+
+    it('health continua público', async () => {
+        await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+    });
+});

@@ -1,0 +1,60 @@
+/**
+ * Validação do access token emitido pelo login central.
+ *
+ * @module access-token.verifier
+ * @author presencia.com.br
+ */
+import type { Env } from '@/config/env.schema.js';
+import {
+    ForbiddenException,
+    Injectable,
+    Logger,
+    ServiceUnavailableException,
+    UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createTokenVerifier, TokenError, type AuthenticatedPerson } from '@usepresencia/auth/api';
+
+const AUDIENCE = 'api-nodu';
+const SCOPE = 'api';
+
+/** Verifica assinatura, emissor, audience `api-nodu`, escopo `api` e validade do token. */
+@Injectable()
+export class AccessTokenVerifier {
+    private readonly logger = new Logger(AccessTokenVerifier.name);
+    private readonly check: (token: string) => Promise<AuthenticatedPerson>;
+
+    constructor(config: ConfigService<Env, true>) {
+        this.check = createTokenVerifier({
+            issuer: config.get('AUTH_ISSUER', { infer: true }),
+            audience: AUDIENCE,
+            scopes: [SCOPE],
+        });
+    }
+
+    /**
+     * Valida o token e devolve a pessoa autenticada.
+     *
+     * @throws UnauthorizedException token recusado; ForbiddenException sem o escopo;
+     *   ServiceUnavailableException chaves do login central indisponíveis
+     */
+    async verify(token: string): Promise<AuthenticatedPerson> {
+        return this.check(token).catch((error: unknown) => {
+            throw this.refusal(error);
+        });
+    }
+
+    private refusal(error: unknown): unknown {
+        if (!(error instanceof TokenError)) return error;
+        this.logger.warn(`Token recusado: ${error.code}`);
+        if (error.code === 'KEYS_UNAVAILABLE') {
+            return new ServiceUnavailableException(
+                'Não foi possível verificar o acesso. Tente novamente.',
+            );
+        }
+        if (error.code === 'INSUFFICIENT_SCOPE') {
+            return new ForbiddenException('Você não tem acesso a esta funcionalidade.');
+        }
+        return new UnauthorizedException('Entre novamente para continuar.');
+    }
+}
