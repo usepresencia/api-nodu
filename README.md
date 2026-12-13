@@ -60,7 +60,7 @@ O `test:e2e` sobe os emuladores de Auth e Firestore no projeto `demo-nodu`, que 
 
 ## Como contribuir
 
-- Branch por milestone a partir de `develop`: `milestone/<numero>-<nome>` (ex.: `milestone/01-fundacao`). Issues podem ter branches curtas que voltam para a da milestone.
+- Uma branch por milestone, derivada da `develop`: `milestone/<numero>-<nome>` (ex.: `milestone/01-fundacao`). As issues da milestone são feitas direto nela, sem branches por issue e sem worktree.
 - O PR só é aberto quando a milestone fecha, de `milestone/...` para `develop`, com o template `.github/PULL_REQUEST_TEMPLATE/default.md`.
 - Commits com `npm run commit` (Commitizen): Conventional Commits, só a linha de título, escopo em português (`feat(comercial): cadastrar lead da Estratégia A`). O `commitlint` barra corpo, rodapé e travessões.
 - `develop` → `main` na publicação; `npm run release` gera a versão e o `CHANGELOG.md`.

@@ -4,7 +4,7 @@ Plano da reescrita completa do ERP legado (`luizantoniotrx/erp-presencia`) em `a
 
 ## Como o trabalho anda
 
-1. Cada milestone tem a sua branch `milestone/<numero>-<nome>` a partir de `develop`, nas duas repos.
+1. Cada milestone tem uma branch `milestone/<numero>-<nome>` derivada da `develop`, nas duas repos. As issues são feitas direto nela, sem branches por issue encadeadas e sem worktree.
 2. As issues da milestone listam os requisitos do [registro mestre](requisitos.md) e as tasks `T-NN`, numeradas de forma contínua dentro da milestone.
 3. Issues com `status: needs-info` dependem de uma decisão do dono (seção "Decisões pendentes"); a decisão vira ADR antes da implementação.
 4. O PR da milestone só abre quando ela fecha, listando issues e requisitos atendidos.
