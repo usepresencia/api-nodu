@@ -87,6 +87,22 @@ describe('Autenticação', () => {
         expect(await prisma.profile.count()).toBe(1);
     });
 
+    it('outra conta com o mesmo e-mail verificado entra no mesmo perfil, sem erro 500', async () => {
+        await get(testIssuer.sign(base)).expect(200);
+        await get(testIssuer.sign({ ...base, sub: 'sub-2', email: 'ANA@presencia.com.br' })).expect(
+            200,
+        );
+        expect(await prisma.profile.count()).toBe(1);
+    });
+
+    it('outra conta com o mesmo e-mail não verificado recebe 409', async () => {
+        await get(testIssuer.sign(base)).expect(200);
+        const response = await get(
+            testIssuer.sign({ ...base, sub: 'sub-2', email_verified: false }),
+        ).expect(409);
+        expect(response.body).toMatchObject({ code: 'CONFLICT' });
+    });
+
     it('RF-006: perfil inativo recebe 403 ACCESS_NOT_GRANTED', async () => {
         const token = testIssuer.sign(base);
         await get(token).expect(200);

@@ -40,17 +40,21 @@ export class ProvisionProfileService {
     }
 
     /**
-     * Localiza ou cria o perfil.
+     * Localiza ou cria o perfil; conta nova com e-mail verificado já cadastrado é vinculada a ele.
      *
-     * @throws DomainError `UNAUTHORIZED` quando o token não traz e-mail
+     * @throws DomainError `UNAUTHORIZED` sem e-mail; `CONFLICT` com e-mail já usado e não verificado
      */
     async execute(identity: AuthenticatedIdentity): Promise<Profile> {
-        const existing = await this.profiles.findByAuthSub(identity.sub);
-        if (existing) return existing;
-        const { email } = identity;
-        if (!email) {
+        if (!identity.email) {
             throw new DomainError(ErrorCode.UNAUTHORIZED, 'Sua conta não informou um e-mail.');
         }
+        const email = identity.email.toLowerCase();
+        const existing = await this.profiles.findByAuthSub(identity.sub);
+        if (existing) return this.refreshEmail(existing, email, identity.emailVerified);
+
+        const sameEmail = await this.profiles.findByEmail(email);
+        if (sameEmail) return this.relink(sameEmail, identity);
+
         return this.profiles.createIfAbsent(
             Profile.create({
                 id: randomUUID(),
@@ -63,7 +67,31 @@ export class ProvisionProfileService {
         );
     }
 
+    private async relink(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
+        if (!identity.emailVerified) {
+            throw new DomainError(
+                ErrorCode.CONFLICT,
+                'Já existe um perfil com este e-mail. Fale com o administrador.',
+            );
+        }
+        profile.relink(identity.sub, this.clock.now());
+        await this.profiles.save(profile);
+        return profile;
+    }
+
+    private async refreshEmail(
+        profile: Profile,
+        email: string,
+        emailVerified: boolean,
+    ): Promise<Profile> {
+        if (!emailVerified || profile.email === email) return profile;
+        if (await this.profiles.findByEmail(email)) return profile;
+        profile.changeEmail(email, this.clock.now());
+        await this.profiles.save(profile);
+        return profile;
+    }
+
     private initialRoles(email: string, emailVerified: boolean): Role[] {
-        return emailVerified && this.initialAdmins.has(email.toLowerCase()) ? ['admin'] : [];
+        return emailVerified && this.initialAdmins.has(email) ? ['admin'] : [];
     }
 }

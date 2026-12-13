@@ -67,6 +67,65 @@ describe('ProvisionProfileService', () => {
         expect(profile.roles).toEqual([]);
     });
 
+    it('grava o e-mail em minúsculas', async () => {
+        const { service } = setup();
+        const profile = await service.execute({
+            sub: 's',
+            email: 'Ana@X.com',
+            emailVerified: true,
+        });
+        expect(profile.email).toBe('ana@x.com');
+    });
+
+    it('conta nova com o mesmo e-mail verificado é vinculada ao perfil existente', async () => {
+        const { repo, service } = setup();
+        const first = await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        const linked = await service.execute({
+            sub: 's2',
+            email: 'ANA@x.com',
+            emailVerified: true,
+        });
+        expect(linked.id).toBe(first.id);
+        expect(linked.authSub).toBe('s2');
+        expect(repo.rows.size).toBe(1);
+    });
+
+    it('conta nova com e-mail já usado e não verificado responde CONFLICT', async () => {
+        const { service } = setup();
+        await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        await expect(
+            service.execute({ sub: 's2', email: 'ana@x.com', emailVerified: false }),
+        ).rejects.toMatchObject({
+            code: 'CONFLICT',
+            message: 'Já existe um perfil com este e-mail. Fale com o administrador.',
+        });
+    });
+
+    it('atualiza o e-mail verificado que mudou no login central', async () => {
+        const { service } = setup();
+        await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        const updated = await service.execute({
+            sub: 's1',
+            email: 'ana@novo.com',
+            emailVerified: true,
+        });
+        expect(updated.email).toBe('ana@novo.com');
+    });
+
+    it('não troca para e-mail não verificado nem para e-mail de outra pessoa', async () => {
+        const { service } = setup();
+        await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        await service.execute({ sub: 's2', email: 'bia@x.com', emailVerified: true });
+        const unverified = await service.execute({
+            sub: 's1',
+            email: 'ana@y.com',
+            emailVerified: false,
+        });
+        expect(unverified.email).toBe('ana@x.com');
+        const taken = await service.execute({ sub: 's1', email: 'bia@x.com', emailVerified: true });
+        expect(taken.email).toBe('ana@x.com');
+    });
+
     it('recusa identidade sem e-mail', async () => {
         const { service } = setup();
         await expect(service.execute({ sub: 's', emailVerified: true })).rejects.toMatchObject({

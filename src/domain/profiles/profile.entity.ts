@@ -97,6 +97,18 @@ export class Profile {
         this.props.updatedAt = now;
     }
 
+    /** Liga o perfil a outra conta do login central (mesmo e-mail verificado). */
+    relink(authSub: string, now: Date): void {
+        this.props.authSub = authSub;
+        this.props.updatedAt = now;
+    }
+
+    /** Troca o e-mail pelo e-mail verificado que veio do login central. */
+    changeEmail(email: string, now: Date): void {
+        this.props.email = email;
+        this.props.updatedAt = now;
+    }
+
     /** Indica se o perfil está inativo ou arquivado e não pode entrar. */
     isBlocked(): boolean {
         return !this.props.active || this.props.archivedAt !== null;

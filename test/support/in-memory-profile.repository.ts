@@ -16,6 +16,11 @@ export class InMemoryProfileRepository implements IProfileRepository {
         return Promise.resolve(found ? Profile.restore(found.toProps()) : null);
     }
 
+    findByEmail(email: string): Promise<Profile | null> {
+        const found = [...this.rows.values()].find(p => p.email === email);
+        return Promise.resolve(found ? Profile.restore(found.toProps()) : null);
+    }
+
     findById(id: string): Promise<Profile | null> {
         const found = this.rows.get(id);
         return Promise.resolve(found ? Profile.restore(found.toProps()) : null);

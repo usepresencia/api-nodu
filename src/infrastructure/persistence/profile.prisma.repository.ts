@@ -20,6 +20,11 @@ export class ProfilePrismaRepository implements IProfileRepository {
         return row ? toDomain(row) : null;
     }
 
+    async findByEmail(email: string): Promise<Profile | null> {
+        const row = await this.prisma.profile.findUnique({ where: { email } });
+        return row ? toDomain(row) : null;
+    }
+
     async findById(id: string): Promise<Profile | null> {
         const row = await this.prisma.profile.findUnique({ where: { id } });
         return row ? toDomain(row) : null;

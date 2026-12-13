@@ -13,6 +13,8 @@ export const PROFILE_REPOSITORY = Symbol('IProfileRepository');
 export interface IProfileRepository {
     /** Perfil pelo `sub` do login central, ou nulo. */
     findByAuthSub(authSub: string): Promise<Profile | null>;
+    /** Perfil pelo e-mail (minúsculo), ou nulo. */
+    findByEmail(email: string): Promise<Profile | null>;
     /** Perfil pelo id da NODU, ou nulo. */
     findById(id: string): Promise<Profile | null>;
     /** Grava o perfil se ainda não existe um com o mesmo `sub` e devolve o que ficou gravado. */
