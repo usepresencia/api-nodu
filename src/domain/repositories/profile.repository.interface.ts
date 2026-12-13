@@ -19,7 +19,11 @@ export interface IProfileRepository {
     findById(id: string): Promise<Profile | null>;
     /** Grava o perfil se ainda não existe um com o mesmo `sub` e devolve o que ficou gravado. */
     createIfAbsent(profile: Profile): Promise<Profile>;
-    /** Grava as alterações de um perfil existente. */
+    /**
+     * Grava as alterações de um perfil existente.
+     *
+     * @throws DomainError `CONFLICT` se o perfil mudou no banco depois de lido
+     */
     save(profile: Profile): Promise<void>;
     /** Só id e nome dos perfis pedidos. */
     findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]>;

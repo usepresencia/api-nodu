@@ -11,6 +11,15 @@ import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.pr
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
+
+const concurrentChange = () =>
+    new DomainError(
+        ErrorCode.CONFLICT,
+        'Este perfil foi alterado por outra pessoa. Recarregue a página e tente novamente.',
+    );
+
 const isUniqueViolation = (error: unknown) =>
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
@@ -54,10 +63,11 @@ export class ProfilePrismaRepository implements IProfileRepository {
 
     async save(profile: Profile): Promise<void> {
         const { id, ...data } = toPersistence(profile);
-        await this.prisma.profile.update({
-            where: { id },
+        const { count } = await this.prisma.profile.updateMany({
+            where: { id, updatedAt: profile.persistedUpdatedAt },
             data: { ...data, updatedAt: profile.updatedAt },
         });
+        if (count === 0) throw concurrentChange();
     }
 
     async findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]> {

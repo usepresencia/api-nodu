@@ -25,7 +25,12 @@ export type ProfileProps = {
 
 /** Perfil da equipe; nunca é apagado, só desativado ou arquivado. */
 export class Profile {
-    private constructor(private props: ProfileProps) {}
+    /** `updatedAt` gravado no banco quando o perfil foi lido, para detectar edição concorrente. */
+    readonly persistedUpdatedAt: Date;
+
+    private constructor(private props: ProfileProps) {
+        this.persistedUpdatedAt = props.updatedAt;
+    }
 
     /** Cria o perfil de quem entra pela primeira vez: ativo, sem telas ocultas e sem restrição de clientes. */
     static create(input: {

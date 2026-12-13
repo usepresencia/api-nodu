@@ -57,6 +57,19 @@ describe('ProfilePrismaRepository', () => {
         expect(await repo.findByAuthSub('outro')).toBeNull();
     });
 
+    it('não sobrescreve alteração feita por outra pessoa depois da leitura', async () => {
+        const created = await repo.createIfAbsent(newProfile('sub-5'));
+        const first = (await repo.findById(created.id))!;
+        const second = (await repo.findById(created.id))!;
+
+        first.rename('Primeira', new Date('2026-12-15T10:00:00.000Z'));
+        await repo.save(first);
+        second.rename('Segunda', new Date('2026-12-15T11:00:00.000Z'));
+
+        await expect(repo.save(second)).rejects.toMatchObject({ code: 'CONFLICT' });
+        expect((await repo.findById(created.id))?.name).toBe('Primeira');
+    });
+
     it('RF-012: devolve só id e nome dos ids pedidos', async () => {
         const ana = await repo.createIfAbsent(newProfile('sub-3', 'Ana'));
         await repo.createIfAbsent(newProfile('sub-4', 'Bia'));

@@ -34,6 +34,10 @@ export class InMemoryProfileRepository implements IProfileRepository {
     }
 
     save(profile: Profile): Promise<void> {
+        const stored = this.rows.get(profile.id);
+        if (stored && stored.updatedAt.getTime() !== profile.persistedUpdatedAt.getTime()) {
+            return Promise.reject(new Error('Perfil alterado depois de lido'));
+        }
         this.rows.set(profile.id, Profile.restore(profile.toProps()));
         return Promise.resolve();
     }
