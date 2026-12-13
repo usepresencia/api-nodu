@@ -7,7 +7,12 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { classifyException } from '@/presentation/errors/exception-classifier.js';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+    BadRequestException,
+    ForbiddenException,
+    NotFoundException,
+    ServiceUnavailableException,
+} from '@nestjs/common';
 
 describe('classifyException', () => {
     it('classifica DomainError pelo código', () => {
@@ -23,6 +28,13 @@ describe('classifyException', () => {
         [new NotFoundException(), 404, 'NOT_FOUND'],
     ])('deriva o código do status de HttpException (%#)', (exception, status, code) => {
         expect(classifyException(exception)).toEqual({ status, code });
+    });
+
+    it('serviço indisponível vira 503 SERVICE_UNAVAILABLE', () => {
+        expect(classifyException(new ServiceUnavailableException('x'))).toEqual({
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+        });
     });
 
     it('trata erro desconhecido como 500', () => {

@@ -14,11 +14,13 @@ const CODE_BY_STATUS: Record<number, ErrorCode> = {
     403: ErrorCode.FORBIDDEN,
     404: ErrorCode.NOT_FOUND,
     409: ErrorCode.CONFLICT,
+    503: ErrorCode.SERVICE_UNAVAILABLE,
 };
 
 function codeForStatus(status: number): ErrorCode {
-    if (status >= 500) return ErrorCode.INTERNAL_ERROR;
-    return CODE_BY_STATUS[status] ?? ErrorCode.VALIDATION_ERROR;
+    const known = CODE_BY_STATUS[status];
+    if (known) return known;
+    return status >= 500 ? ErrorCode.INTERNAL_ERROR : ErrorCode.VALIDATION_ERROR;
 }
 
 /** Determina o status HTTP e o código de erro de qualquer valor lançado. */

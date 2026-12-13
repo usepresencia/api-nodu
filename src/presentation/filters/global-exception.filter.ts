@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { CORRELATION_HEADER } from '@/infrastructure/logging/correlation-id.js';
 import { classifyException } from '@/presentation/errors/exception-classifier.js';
 import {
@@ -31,7 +32,10 @@ function clientDetails(exception: unknown): { message: string; errors?: unknown 
     };
 }
 
-/** Responde `{ statusCode, code, message, correlationId }`; em 5xx o detalhe fica só no log. */
+/**
+ * Responde `{ statusCode, code, message, correlationId }`; em 5xx o detalhe fica só no log, salvo
+ * a mensagem de serviço indisponível (503), escrita para o usuário.
+ */
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
     private readonly logger = new Logger(GlobalExceptionFilter.name);
@@ -46,9 +50,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
         if (status >= 500) {
             this.logger.error(line, exception instanceof Error ? exception.stack : exception);
-            response
-                .status(status)
-                .json({ statusCode: status, code, message: SERVER_ERROR_MESSAGE, correlationId });
+            const message =
+                code === ErrorCode.SERVICE_UNAVAILABLE
+                    ? clientDetails(exception).message
+                    : SERVER_ERROR_MESSAGE;
+            response.status(status).json({ statusCode: status, code, message, correlationId });
             return;
         }
         this.logger.warn(`${line} ${code}`);

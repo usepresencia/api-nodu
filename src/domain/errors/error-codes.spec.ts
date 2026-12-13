@@ -14,6 +14,7 @@ describe('statusForCode', () => {
         [ErrorCode.NOT_FOUND, 404],
         [ErrorCode.CONFLICT, 409],
         [ErrorCode.INTERNAL_ERROR, 500],
+        [ErrorCode.SERVICE_UNAVAILABLE, 503],
         [ErrorCode.ACCESS_NOT_GRANTED, 403],
         [ErrorCode.PANEL_FORBIDDEN, 403],
         [ErrorCode.FINANCIAL_FORBIDDEN, 403],

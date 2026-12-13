@@ -7,7 +7,11 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { GlobalExceptionFilter } from '@/presentation/filters/global-exception.filter.js';
-import { BadRequestException, type ArgumentsHost } from '@nestjs/common';
+import {
+    type ArgumentsHost,
+    BadRequestException,
+    ServiceUnavailableException,
+} from '@nestjs/common';
 
 function fakeHost() {
     const json = vi.fn();
@@ -34,6 +38,24 @@ describe('GlobalExceptionFilter', () => {
             statusCode: 500,
             code: 'INTERNAL_ERROR',
             message: 'Não foi possível concluir esta operação.',
+            correlationId: 'corr-1234',
+        });
+    });
+
+    it('503 mantém a mensagem escrita para o usuário', () => {
+        const { host, status, json } = fakeHost();
+        new GlobalExceptionFilter().catch(
+            new ServiceUnavailableException(
+                'Não foi possível verificar o acesso. Tente novamente.',
+            ),
+            host,
+        );
+
+        expect(status).toHaveBeenCalledWith(503);
+        expect(json).toHaveBeenCalledWith({
+            statusCode: 503,
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Não foi possível verificar o acesso. Tente novamente.',
             correlationId: 'corr-1234',
         });
     });
