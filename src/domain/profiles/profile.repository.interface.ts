@@ -1,0 +1,21 @@
+/**
+ * Contrato de persistência dos perfis.
+ *
+ * @module profile.repository.interface
+ * @author presencia.com.br
+ */
+import type { Profile } from '@/domain/profiles/profile.entity.js';
+
+/** Persistência dos perfis da equipe. */
+export interface IProfileRepository {
+    /** Perfil pelo `sub` do login central, ou nulo. */
+    findByAuthSub(authSub: string): Promise<Profile | null>;
+    /** Perfil pelo id da NODU, ou nulo. */
+    findById(id: string): Promise<Profile | null>;
+    /** Grava o perfil se ainda não existe um com o mesmo `sub` e devolve o que ficou gravado. */
+    createIfAbsent(profile: Profile): Promise<Profile>;
+    /** Grava as alterações de um perfil existente. */
+    save(profile: Profile): Promise<void>;
+    /** Só id e nome dos perfis pedidos. */
+    findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]>;
+}

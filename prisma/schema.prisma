@@ -8,3 +8,35 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role {
+  admin
+  sales
+  strategy
+  performance
+}
+
+enum Screen {
+  sales
+  operations
+  traffic
+  financial
+  dashboards
+}
+
+model Profile {
+  id               String    @id @db.Uuid
+  authSub          String    @unique @map("auth_sub")
+  email            String    @unique
+  name             String
+  roles            Role[]
+  active           Boolean   @default(true)
+  archivedAt       DateTime? @map("archived_at")
+  hiddenScreens    Screen[]  @map("hidden_screens")
+  restrictClients  Boolean   @default(false) @map("restrict_clients")
+  allowedClientIds String[]  @map("allowed_client_ids") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@map("profiles")
+}

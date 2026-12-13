@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { parseEnv } from '@/config/parse-env.js';
+import { PersistenceModule } from '@/infrastructure/persistence/persistence.module.js';
 import { PrismaModule } from '@/infrastructure/persistence/prisma.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
 import { Module } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { ConfigModule } from '@nestjs/config';
     imports: [
         ConfigModule.forRoot({ isGlobal: true, validate: config => parseEnv(config) }),
         PrismaModule,
+        PersistenceModule,
         HealthModule,
     ],
 })
