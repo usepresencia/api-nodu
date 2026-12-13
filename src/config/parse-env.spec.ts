@@ -6,7 +6,10 @@
  */
 import { parseEnv } from '@/config/parse-env.js';
 
-const VALID = { DATABASE_URL: 'postgresql://nodu:nodu@localhost:5432/nodu' };
+const VALID = {
+    DATABASE_URL: 'postgresql://nodu:nodu@localhost:5432/nodu',
+    AUTH_ISSUER: 'https://auth.web.presencia.com.br',
+};
 
 describe('parseEnv', () => {
     it('aplica os valores padrão', () => {
@@ -26,6 +29,10 @@ describe('parseEnv', () => {
 
     it('recusa o ambiente sem DATABASE_URL, citando a variável', () => {
         expect(() => parseEnv({})).toThrow(/Ambiente inválido: DATABASE_URL/);
+    });
+
+    it('recusa o ambiente sem AUTH_ISSUER válido', () => {
+        expect(() => parseEnv({ ...VALID, AUTH_ISSUER: 'não é url' })).toThrow(/AUTH_ISSUER/);
     });
 
     it('recusa NODE_ENV desconhecido', () => {

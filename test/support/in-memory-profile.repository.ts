@@ -1,0 +1,44 @@
+/**
+ * Repositório de perfis em memória para os testes unitários dos casos de uso.
+ *
+ * @module in-memory-profile.repository
+ * @author presencia.com.br
+ */
+import { Profile } from '@/domain/profiles/profile.entity.js';
+import type { IProfileRepository } from '@/domain/profiles/profile.repository.interface.js';
+
+/** Guarda cópias dos perfis num mapa, com a mesma semântica do repositório Prisma. */
+export class InMemoryProfileRepository implements IProfileRepository {
+    readonly rows = new Map<string, Profile>();
+
+    findByAuthSub(authSub: string): Promise<Profile | null> {
+        const found = [...this.rows.values()].find(p => p.authSub === authSub);
+        return Promise.resolve(found ? Profile.restore(found.toProps()) : null);
+    }
+
+    findById(id: string): Promise<Profile | null> {
+        const found = this.rows.get(id);
+        return Promise.resolve(found ? Profile.restore(found.toProps()) : null);
+    }
+
+    async createIfAbsent(profile: Profile): Promise<Profile> {
+        const existing = await this.findByAuthSub(profile.authSub);
+        if (existing) return existing;
+        this.rows.set(profile.id, Profile.restore(profile.toProps()));
+        return Profile.restore(profile.toProps());
+    }
+
+    save(profile: Profile): Promise<void> {
+        this.rows.set(profile.id, Profile.restore(profile.toProps()));
+        return Promise.resolve();
+    }
+
+    findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]> {
+        return Promise.resolve(
+            ids.flatMap(id => {
+                const found = this.rows.get(id);
+                return found ? [{ id, name: found.name }] : [];
+            }),
+        );
+    }
+}

@@ -7,6 +7,7 @@
 import { parseEnv } from '@/config/parse-env.js';
 import { PersistenceModule } from '@/infrastructure/persistence/persistence.module.js';
 import { PrismaModule } from '@/infrastructure/persistence/prisma.module.js';
+import { TimeModule } from '@/infrastructure/time/time.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -17,6 +18,7 @@ import { ConfigModule } from '@nestjs/config';
         ConfigModule.forRoot({ isGlobal: true, validate: config => parseEnv(config) }),
         PrismaModule,
         PersistenceModule,
+        TimeModule,
         HealthModule,
     ],
 })
