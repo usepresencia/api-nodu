@@ -44,4 +44,13 @@ describe('regra de dependência das camadas', () => {
     it('a infraestrutura não depende da apresentação', () => {
         expect(forbiddenImports('infrastructure', ['@/presentation'])).toEqual([]);
     });
+
+    it('interfaces de repositório ficam em domain/repositories', () => {
+        const misplaced = sourceFiles('src').filter(
+            file =>
+                file.endsWith('.repository.interface.ts') &&
+                !file.startsWith(join('src', 'domain', 'repositories')),
+        );
+        expect(misplaced).toEqual([]);
+    });
 });

@@ -5,7 +5,7 @@
  * @author presencia.com.br
  */
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-import type { IProfileRepository } from '@/domain/profiles/profile.repository.interface.js';
+import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
 import { Injectable } from '@nestjs/common';

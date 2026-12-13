@@ -14,7 +14,7 @@ import { Profile } from '@/domain/profiles/profile.entity.js';
 import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
-} from '@/domain/profiles/profile.repository.interface.js';
+} from '@/domain/repositories/profile.repository.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 

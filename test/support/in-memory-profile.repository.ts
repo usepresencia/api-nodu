@@ -5,7 +5,7 @@
  * @author presencia.com.br
  */
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import type { IProfileRepository } from '@/domain/profiles/profile.repository.interface.js';
+import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 
 /** Guarda cópias dos perfis num mapa, com a mesma semântica do repositório Prisma. */
 export class InMemoryProfileRepository implements IProfileRepository {
