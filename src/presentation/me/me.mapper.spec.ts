@@ -1,0 +1,48 @@
+/**
+ * Testes da resposta do próprio perfil.
+ *
+ * @module me.mapper.spec
+ * @author presencia.com.br
+ */
+import { Profile } from '@/domain/profiles/profile.entity.js';
+import { toMeResponse } from '@/presentation/me/me.mapper.js';
+
+const now = new Date('2026-12-14T12:00:00.000Z');
+const base = Profile.create({
+    id: 'p1',
+    authSub: 's',
+    email: 'ana@x.com',
+    name: 'Ana',
+    roles: [],
+    now,
+});
+const with_ = (roles: Profile['roles'], hiddenScreens: Profile['hiddenScreens'] = []) =>
+    Profile.restore({ ...base.toProps(), roles: [...roles], hiddenScreens: [...hiddenScreens] });
+
+describe('toMeResponse', () => {
+    it('RF-011: admin vê os três painéis completos e o financeiro', () => {
+        expect(toMeResponse(with_(['admin']))).toEqual({
+            id: 'p1',
+            email: 'ana@x.com',
+            name: 'Ana',
+            roles: ['admin'],
+            panels: { sales: 'full', operations: 'full', traffic: 'full' },
+            financial: true,
+            hiddenScreens: [],
+        });
+    });
+
+    it('perfil sem papéis tem todos os painéis nulos e sem financeiro', () => {
+        expect(toMeResponse(with_([]))).toMatchObject({
+            panels: { sales: null, operations: null, traffic: null },
+            financial: false,
+        });
+    });
+
+    it('RN-004: telas ocultas aparecem e zeram o painel', () => {
+        expect(toMeResponse(with_(['strategy'], ['traffic']))).toMatchObject({
+            panels: { sales: 'read', operations: 'full', traffic: null },
+            hiddenScreens: ['traffic'],
+        });
+    });
+});

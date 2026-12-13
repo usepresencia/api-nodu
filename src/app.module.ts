@@ -10,6 +10,8 @@ import { PersistenceModule } from '@/infrastructure/persistence/persistence.modu
 import { PrismaModule } from '@/infrastructure/persistence/prisma.module.js';
 import { TimeModule } from '@/infrastructure/time/time.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
+import { MeModule } from '@/presentation/me/me.module.js';
+import { ProfilesModule } from '@/presentation/profiles/profiles.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
@@ -22,6 +24,8 @@ import { ConfigModule } from '@nestjs/config';
         TimeModule,
         AuthModule,
         HealthModule,
+        MeModule,
+        ProfilesModule,
     ],
 })
 export class AppModule {}

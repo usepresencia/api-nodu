@@ -1,0 +1,120 @@
+/**
+ * Teste e2e das rotas do próprio perfil e de nomes de perfis.
+ *
+ * @module me.e2e-spec
+ * @author presencia.com.br
+ */
+import { AppModule } from '@/app.module.js';
+import { configureApp } from '@/app.setup.js';
+import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
+import type { MeResponse } from '@/presentation/me/me.mapper.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { testIssuer } from './support/test-issuer.js';
+
+const claims = (sub: string, email: string) => ({
+    sub,
+    firebase_uid: `fb-${sub}`,
+    firebase_project: 'demo-nodu',
+    email,
+    email_verified: true,
+    name: 'Ana',
+});
+
+describe('Rotas /me e /profiles/names', () => {
+    let app: NestExpressApplication;
+    let prisma: PrismaService;
+    const token = testIssuer.sign(claims('sub-ana', 'ana@presencia.com.br'));
+    const http = () => request(app.getHttpServer());
+
+    beforeAll(async () => {
+        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+        app = moduleRef.createNestApplication<NestExpressApplication>();
+        configureApp(app);
+        await app.init();
+        prisma = app.get(PrismaService);
+    });
+
+    beforeEach(async () => {
+        await prisma.profile.deleteMany();
+    });
+
+    afterAll(async () => {
+        await app.close();
+    });
+
+    it('perfil sem papéis recebe 200 com todos os painéis null', async () => {
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        expect(response.body).toMatchObject({
+            email: 'ana@presencia.com.br',
+            name: 'Ana',
+            roles: [],
+            panels: { sales: null, operations: null, traffic: null },
+            financial: false,
+        });
+    });
+
+    it('RF-011: admin vê os painéis calculados', async () => {
+        await http().get('/api/v1/me').set('Authorization', `Bearer ${token}`).expect(200);
+        await prisma.profile.updateMany({ data: { roles: ['admin'] } });
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        expect((response.body as MeResponse).panels).toEqual({
+            sales: 'full',
+            operations: 'full',
+            traffic: 'full',
+        });
+        expect((response.body as MeResponse).financial).toBe(true);
+    });
+
+    it('RN-006: PATCH /me troca só o nome', async () => {
+        const response = await http()
+            .patch('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ name: ' Ana Paula ', roles: ['admin'] })
+            .expect(200);
+        expect(response.body).toMatchObject({ name: 'Ana Paula', roles: [] });
+    });
+
+    it('PATCH /me com nome de 1 caractere responde 400 PROFILE_NAME_INVALID', async () => {
+        const response = await http()
+            .patch('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ name: 'A' })
+            .expect(400);
+        expect(response.body).toMatchObject({ code: 'PROFILE_NAME_INVALID' });
+    });
+
+    it('RF-012: nomes por lista de ids', async () => {
+        const meResponse = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        const me = meResponse.body as MeResponse;
+        const response = await http()
+            .get(`/api/v1/profiles/names?ids=${me.id}`)
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        expect(response.body).toEqual([{ id: me.id, name: 'Ana' }]);
+    });
+
+    it('RF-012: id inválido responde 400', async () => {
+        const response = await http()
+            .get('/api/v1/profiles/names?ids=nao-e-uuid')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(400);
+        expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+    });
+
+    it('RN-009: sem login não há nomes', async () => {
+        await http()
+            .get('/api/v1/profiles/names?ids=00000000-0000-0000-0000-000000000000')
+            .expect(401);
+    });
+});
