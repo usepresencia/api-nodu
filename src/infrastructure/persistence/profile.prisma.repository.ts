@@ -9,6 +9,10 @@ import type { IProfileRepository } from '@/domain/repositories/profile.repositor
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+const isUniqueViolation = (error: unknown) =>
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
 /** Implementação Prisma do `IProfileRepository`. */
 @Injectable()
@@ -32,12 +36,20 @@ export class ProfilePrismaRepository implements IProfileRepository {
 
     async createIfAbsent(profile: Profile): Promise<Profile> {
         const data = toPersistence(profile);
-        const row = await this.prisma.profile.upsert({
-            where: { authSub: profile.authSub },
-            create: { ...data, createdAt: profile.createdAt, updatedAt: profile.updatedAt },
-            update: {},
-        });
-        return toDomain(row);
+        try {
+            const row = await this.prisma.profile.upsert({
+                where: { authSub: profile.authSub },
+                create: { ...data, createdAt: profile.createdAt, updatedAt: profile.updatedAt },
+                update: {},
+            });
+            return toDomain(row);
+        } catch (error) {
+            const existing = isUniqueViolation(error)
+                ? await this.findByAuthSub(profile.authSub)
+                : null;
+            if (!existing) throw error;
+            return existing;
+        }
     }
 
     async save(profile: Profile): Promise<void> {
