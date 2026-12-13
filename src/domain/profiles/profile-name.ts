@@ -26,9 +26,13 @@ export function parseProfileName(raw: string): string {
     return name;
 }
 
-/** Nome inicial do perfil: o nome do token ou a parte do e-mail antes do `@`, até 80 caracteres. */
+const fitted = (value: string | undefined) => (value ?? '').trim().slice(0, MAX_LENGTH).trim();
+
+/**
+ * Nome inicial do perfil, sempre válido: o nome do token, senão a parte do e-mail antes do `@`,
+ * senão o e-mail inteiro, cortados em 80 caracteres sem espaços nas pontas.
+ */
 export function displayNameFrom(name: string | undefined, email: string): string {
-    const fromToken = name?.trim();
-    const chosen = fromToken ? fromToken : email.split('@')[0];
-    return chosen.slice(0, MAX_LENGTH);
+    const candidates = [name, email.split('@')[0], email].map(fitted);
+    return candidates.find(candidate => candidate.length >= MIN_LENGTH) ?? fitted(email);
 }

@@ -37,4 +37,25 @@ describe('displayNameFrom', () => {
     it('corta em 80 caracteres', () => {
         expect(displayNameFrom('y'.repeat(100), 'a@b.c')).toHaveLength(80);
     });
+
+    it('RN-006: nunca termina em espaço depois do corte', () => {
+        expect(displayNameFrom(`${'y'.repeat(79)} z`, 'a@b.c')).toBe('y'.repeat(79));
+    });
+
+    it('RN-006: nome do token com 1 caractere cai para a parte local do e-mail', () => {
+        expect(displayNameFrom('A', 'ana@x.com')).toBe('ana');
+    });
+
+    it('RN-006: parte local com 1 caractere cai para o e-mail inteiro', () => {
+        expect(displayNameFrom(undefined, 'a@x.com')).toBe('a@x.com');
+    });
+
+    it.each([
+        ['A', 'a@x.com'],
+        [`${'y'.repeat(79)} z`, 'b@y.io'],
+        [undefined, 'q@w.e'],
+    ])('o nome gerado é sempre aceito pelas regras de nome (%j)', (name, email) => {
+        const generated = displayNameFrom(name, email);
+        expect(parseProfileName(generated)).toBe(generated);
+    });
 });
