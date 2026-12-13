@@ -1,0 +1,19 @@
+services:
+    db:
+        image: postgres:16-alpine
+        environment:
+            POSTGRES_USER: nodu
+            POSTGRES_PASSWORD: nodu
+            POSTGRES_DB: nodu
+        ports:
+            - '127.0.0.1:5432:5432'
+        volumes:
+            - nodu-db:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U nodu -d nodu']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    nodu-db:

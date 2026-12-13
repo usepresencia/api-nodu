@@ -1,0 +1,10 @@
+// Modelo de dados da NODU. Cada milestone acrescenta os modelos do seu contexto.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
+}
+
+datasource db {
+  provider = "postgresql"
+}

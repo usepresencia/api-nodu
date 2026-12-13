@@ -1,0 +1,21 @@
+/**
+ * Módulo raiz: configuração validada, persistência e módulos de apresentação.
+ *
+ * @module app.module
+ * @author presencia.com.br
+ */
+import { parseEnv } from '@/config/parse-env.js';
+import { PrismaModule } from '@/infrastructure/persistence/prisma.module.js';
+import { HealthModule } from '@/presentation/health/health.module.js';
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+
+/** Raiz da aplicação; cada contexto entra aqui com o seu módulo de apresentação. */
+@Module({
+    imports: [
+        ConfigModule.forRoot({ isGlobal: true, validate: config => parseEnv(config) }),
+        PrismaModule,
+        HealthModule,
+    ],
+})
+export class AppModule {}

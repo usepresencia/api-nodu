@@ -1,0 +1,93 @@
+{
+    "name": "api-nodu",
+    "version": "0.0.0",
+    "description": "API da NODU: gestão de agência (Comercial, Operacional, Tráfego e Portal do cliente)",
+    "author": "presencia.com.br",
+    "private": true,
+    "license": "UNLICENSED",
+    "type": "module",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "build": "nest build",
+        "start": "nest start",
+        "start:dev": "nest start --watch",
+        "start:debug": "nest start --debug --watch",
+        "start:prod": "node dist/main",
+        "prisma:generate": "prisma generate",
+        "prisma:migrate": "prisma migrate dev",
+        "prisma:deploy": "prisma migrate deploy",
+        "prisma:studio": "prisma studio --browser none",
+        "lint": "eslint src/ test/",
+        "knip": "knip",
+        "typecheck": "tsc --noEmit",
+        "format": "prettier --write \"**/*.{ts,js,cjs,mjs,json,md,yml,yaml}\"",
+        "format:check": "prettier --check \"**/*.{ts,js,cjs,mjs,json,md,yml,yaml}\"",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "test:cov": "vitest run --coverage",
+        "emulators:start": "firebase emulators:start --only auth,firestore --project demo-nodu",
+        "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-nodu \"vitest run --config ./vitest.config.e2e.ts\"",
+        "release": "standard-version",
+        "commit": "cz",
+        "prepare": "husky"
+    },
+    "lint-staged": {
+        "**/*.{ts,js,cjs,mjs,json,md,yml,yaml}": "prettier --write"
+    },
+    "config": {
+        "commitizen": {
+            "path": "./node_modules/cz-conventional-changelog"
+        }
+    },
+    "dependencies": {
+        "@nestjs/common": "^12.6.3",
+        "@nestjs/config": "^12.1.1",
+        "@nestjs/core": "^12.6.3",
+        "@nestjs/platform-express": "^12.6.3",
+        "@prisma/adapter-pg": "^7.10.1",
+        "@prisma/client": "^7.10.1",
+        "dotenv": "^18.0.10",
+        "express": "^5.3.0",
+        "pg": "^8.23.1",
+        "prisma": "^7.10.1",
+        "reflect-metadata": "^0.2.2",
+        "rxjs": "^7.8.2",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@commitlint/cli": "^20.5.3",
+        "@commitlint/config-conventional": "^20.5.3",
+        "@eslint/js": "^9.39.5",
+        "@nestjs/cli": "^12.0.15",
+        "@nestjs/schematics": "^12.0.17",
+        "@nestjs/testing": "^12.6.3",
+        "@types/express": "^5.0.6",
+        "@types/node": "^24.19.5",
+        "@types/pg": "^8.23.1",
+        "@types/supertest": "^7.2.1",
+        "@vitest/coverage-v8": "^4.1.12",
+        "commitizen": "^4.3.2",
+        "cz-conventional-changelog": "^3.3.0",
+        "eslint": "^9.39.5",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-prettier": "^5.5.7",
+        "firebase-tools": "^15.39.0",
+        "globals": "^14.0.0",
+        "husky": "^9.1.7",
+        "knip": "^6.56.0",
+        "lint-staged": "^16.4.0",
+        "prettier": "^3.10.2",
+        "prettier-plugin-organize-imports": "^4.3.0",
+        "prettier-plugin-tailwindcss": "^0.7.4",
+        "standard-version": "^9.5.0",
+        "supertest": "^7.3.2",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.75.0",
+        "vitest": "^4.1.12"
+    },
+    "overrides": {
+        "effect": "3.22.6"
+    }
+}
