@@ -9,11 +9,12 @@ import type { Env } from '@/config/env.schema.js';
 import { INITIAL_ADMIN_EMAILS } from '@/config/initial-admins.config.js';
 import { AccessTokenVerifier } from '@/infrastructure/auth/access-token.verifier.js';
 import { AuthenticationGuard } from '@/infrastructure/auth/authentication.guard.js';
+import { PanelAccessGuard } from '@/infrastructure/auth/panel-access.guard.js';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 
-/** Registra o `AuthenticationGuard` como guard global. */
+/** Registra os guards globais: autenticação e, depois, painel e financeiro. */
 @Module({
     providers: [
         AccessTokenVerifier,
@@ -25,6 +26,7 @@ import { APP_GUARD } from '@nestjs/core';
             inject: [ConfigService],
         },
         { provide: APP_GUARD, useClass: AuthenticationGuard },
+        { provide: APP_GUARD, useClass: PanelAccessGuard },
     ],
 })
 export class AuthModule {}
