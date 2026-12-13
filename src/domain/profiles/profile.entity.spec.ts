@@ -1,0 +1,74 @@
+/**
+ * Testes da entidade de perfil.
+ *
+ * @module profile.entity.spec
+ * @author presencia.com.br
+ */
+import { Profile, type ProfileProps } from '@/domain/profiles/profile.entity.js';
+
+const now = new Date('2026-12-14T12:00:00.000Z');
+
+const props = (overrides: Partial<ProfileProps> = {}): ProfileProps => ({
+    id: 'id-1',
+    authSub: 'sub-1',
+    email: 'ana@presencia.com.br',
+    name: 'Ana',
+    roles: ['strategy'],
+    active: true,
+    archivedAt: null,
+    hiddenScreens: [],
+    allowedClientIds: null,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+});
+
+describe('Profile', () => {
+    it('RN-008: perfil novo nasce ativo, sem telas ocultas e vendo todos os clientes', () => {
+        const profile = Profile.create({
+            id: 'id',
+            authSub: 'sub',
+            email: 'a@b.c',
+            name: 'Ana',
+            roles: [],
+            now,
+        });
+        expect(profile.toProps()).toEqual({
+            id: 'id',
+            authSub: 'sub',
+            email: 'a@b.c',
+            name: 'Ana',
+            roles: [],
+            active: true,
+            archivedAt: null,
+            hiddenScreens: [],
+            allowedClientIds: null,
+            createdAt: now,
+            updatedAt: now,
+        });
+    });
+
+    it('restaura as propriedades sem alterá-las', () => {
+        expect(Profile.restore(props()).toProps()).toEqual(props());
+    });
+
+    it('RN-006: renomeia com nome válido e atualiza a data', () => {
+        const profile = Profile.restore(props());
+        const later = new Date('2026-12-15T12:00:00.000Z');
+        profile.rename('  Ana Paula ', later);
+        expect(profile.name).toBe('Ana Paula');
+        expect(profile.updatedAt).toEqual(later);
+    });
+
+    it('RN-006: nome inválido não altera o perfil', () => {
+        const profile = Profile.restore(props());
+        expect(() => profile.rename('A', now)).toThrow('O nome precisa ter de 2 a 80 caracteres.');
+        expect(profile.name).toBe('Ana');
+    });
+
+    it('RF-006: fica bloqueado quando inativo ou arquivado', () => {
+        expect(Profile.restore(props()).isBlocked()).toBe(false);
+        expect(Profile.restore(props({ active: false })).isBlocked()).toBe(true);
+        expect(Profile.restore(props({ archivedAt: now })).isBlocked()).toBe(true);
+    });
+});
