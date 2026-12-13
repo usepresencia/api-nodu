@@ -5,12 +5,12 @@
  * @author presencia.com.br
  */
 import { ProvisionProfileService } from '@/application/profiles/provision-profile.service.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { AccessTokenVerifier } from '@/infrastructure/auth/access-token.verifier.js';
 import type { AuthenticatedRequest } from '@/infrastructure/auth/auth-request.types.js';
 import { extractBearerToken } from '@/infrastructure/auth/bearer-token.js';
 import { isPublicRoute } from '@/infrastructure/auth/is-public-route.js';
-import { CodedHttpException } from '@/presentation/errors/exception-classifier.js';
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
@@ -36,8 +36,7 @@ export class AuthenticationGuard implements CanActivate {
             name: person.name,
         });
         if (profile.isBlocked()) {
-            throw new CodedHttpException(
-                403,
+            throw new DomainError(
                 ErrorCode.ACCESS_NOT_GRANTED,
                 'Seu acesso ainda não foi liberado. Fale com o administrador.',
             );

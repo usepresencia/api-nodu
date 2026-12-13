@@ -6,8 +6,10 @@
  */
 import { AppModule } from '@/app.module.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import type { IProfileRepository } from '@/domain/profiles/profile.repository.interface.js';
-import { PROFILE_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
+import {
+    type IProfileRepository,
+    PROFILE_REPOSITORY,
+} from '@/domain/profiles/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';

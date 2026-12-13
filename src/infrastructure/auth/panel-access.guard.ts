@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { canSeeFinancial, meetsLevel, panelLevel } from '@/domain/access/access.policy.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import type { AuthenticatedRequest } from '@/infrastructure/auth/auth-request.types.js';
@@ -13,7 +14,6 @@ import {
     type PanelRequirement,
     REQUIRED_PANEL_KEY,
 } from '@/infrastructure/auth/require-panel.decorator.js';
-import { CodedHttpException } from '@/presentation/errors/exception-classifier.js';
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
@@ -38,10 +38,10 @@ export class PanelAccessGuard implements CanActivate {
 
         const profile = context.switchToHttp().getRequest<AuthenticatedRequest>().profile;
         if (panel && !this.hasPanel(profile, panel)) {
-            throw new CodedHttpException(403, ErrorCode.PANEL_FORBIDDEN, DENIED);
+            throw new DomainError(ErrorCode.PANEL_FORBIDDEN, DENIED);
         }
         if (financial && !(profile && canSeeFinancial(profile.roles, profile.hiddenScreens))) {
-            throw new CodedHttpException(403, ErrorCode.FINANCIAL_FORBIDDEN, DENIED);
+            throw new DomainError(ErrorCode.FINANCIAL_FORBIDDEN, DENIED);
         }
         return true;
     }

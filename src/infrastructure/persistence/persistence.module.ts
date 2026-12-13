@@ -4,7 +4,7 @@
  * @module persistence.module
  * @author presencia.com.br
  */
-import { PROFILE_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
+import { PROFILE_REPOSITORY } from '@/domain/profiles/profile.repository.interface.js';
 import { ProfilePrismaRepository } from '@/infrastructure/persistence/profile.prisma.repository.js';
 import { Global, Module } from '@nestjs/common';
 

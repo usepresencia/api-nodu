@@ -6,14 +6,15 @@
  */
 import { INITIAL_ADMIN_EMAILS, parseInitialAdmins } from '@/config/initial-admins.config.js';
 import type { Role } from '@/domain/access/role.js';
-import type { IClock } from '@/domain/clock.js';
+import { CLOCK, type IClock } from '@/domain/clock.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import type { IProfileRepository } from '@/domain/profiles/profile.repository.interface.js';
-import { PROFILE_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
-import { CLOCK } from '@/infrastructure/time/time.tokens.js';
+import {
+    type IProfileRepository,
+    PROFILE_REPOSITORY,
+} from '@/domain/profiles/profile.repository.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 

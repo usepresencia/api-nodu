@@ -8,17 +8,6 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode, statusForCode } from '@/domain/errors/error-codes.js';
 import { HttpException } from '@nestjs/common';
 
-/** Exceção HTTP que carrega um código de erro próprio da API. */
-export class CodedHttpException extends HttpException {
-    constructor(
-        status: number,
-        readonly code: ErrorCode,
-        message: string,
-    ) {
-        super({ statusCode: status, message }, status);
-    }
-}
-
 const CODE_BY_STATUS: Record<number, ErrorCode> = {
     400: ErrorCode.VALIDATION_ERROR,
     401: ErrorCode.UNAUTHORIZED,
@@ -36,9 +25,6 @@ function codeForStatus(status: number): ErrorCode {
 export function classifyException(exception: unknown): { status: number; code: ErrorCode } {
     if (exception instanceof DomainError) {
         return { status: statusForCode(exception.code), code: exception.code };
-    }
-    if (exception instanceof CodedHttpException) {
-        return { status: exception.getStatus(), code: exception.code };
     }
     if (exception instanceof HttpException) {
         const status = exception.getStatus();

@@ -6,8 +6,10 @@
  */
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
-import type { IProfileRepository } from '@/domain/profiles/profile.repository.interface.js';
-import { PROFILE_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
+import {
+    type IProfileRepository,
+    PROFILE_REPOSITORY,
+} from '@/domain/profiles/profile.repository.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 
 const MAX_IDS = 200;

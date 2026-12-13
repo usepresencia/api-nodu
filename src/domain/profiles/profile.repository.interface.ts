@@ -6,6 +6,9 @@
  */
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 
+/** Token de injeção do `IProfileRepository`. */
+export const PROFILE_REPOSITORY = Symbol('IProfileRepository');
+
 /** Persistência dos perfis da equipe. */
 export interface IProfileRepository {
     /** Perfil pelo `sub` do login central, ou nulo. */
