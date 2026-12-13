@@ -21,7 +21,7 @@
 
 ## Pré-requisitos (fora do código, feitos por quem administra a org e o auth)
 
-- [ ] **P1.** No GitHub: Packages > `@usepresencia/auth` > Package settings > Manage Actions access: adicionar `api-nodu` e `web-nodu` com leitura. Sem isso o `npm ci` do CI falha.
+- [x] **P1.** No GitHub: Packages > `@usepresencia/auth` > Package settings > Manage Actions access: adicionar `api-nodu` e `web-nodu` com leitura. Sem isso o `npm ci` do CI falha.
 - [ ] **P2.** No `api-auth-presencia`, cadastrar o client em `AUTH_CLIENTS`: `clientId` `web-nodu`, callback `https://<dominio-web>/api/auth/callback` e `http://localhost:3000/api/auth/callback`, retorno do logout = endereço do web, resource `urn:presencia:api-nodu`, audience `api-nodu`, scope `api`, claims `email` e `name`. Guardar `clientSecret` para o `.env.local` do web.
 - [ ] **P3.** Redis local para o web: `docker compose up -d redis` na web-nodu (porta 6380).
 
