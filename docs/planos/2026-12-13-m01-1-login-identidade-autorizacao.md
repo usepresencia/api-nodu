@@ -23,7 +23,7 @@
 
 - [x] **P1.** No GitHub: Packages > `@usepresencia/auth` > Package settings > Manage Actions access: adicionar `api-nodu` e `web-nodu` com leitura. Sem isso o `npm ci` do CI falha.
 - [x] **P2.** No `api-auth-presencia`, cadastrar o produto `nodu` no catálogo `products/{produto}` do Firestore (`docker exec -i auth-api node scripts/products.mjs save < nodu.json`): `clientId` `web-nodu`, callback `https://nodu.web.presencia.com.br/api/auth/callback` e `http://localhost:3000/api/auth/callback`, retorno do logout `https://nodu.web.presencia.com.br` e `http://localhost:3000`, resource `urn:presencia:api-nodu`, audience `api-nodu`, scope `api`. E-mail e nome já vão no token de acesso. O segredo fica na VPS em `/srv/auth/secrets/web-nodu.client-secret` e vai para o `AUTH_CLIENT_SECRET` do `.env.local` do web.
-- [ ] **P3.** Redis local para o web: `docker compose up -d redis` na web-nodu (porta 6380).
+- [x] **P3.** Redis local para o web: `docker compose up -d redis` na web-nodu (porta 6380).
 
 ## Global Constraints
 
@@ -55,6 +55,17 @@
 4. **Perfil ativo sem papéis:** `GET /me` responde 200 com todos os painéis `null` (o web mostra o estado vazio); só perfil inativo ou arquivado recebe 403 `ACCESS_NOT_GRANTED` (testes nas Tasks 6 e 8).
 5. **Volta depois do login para endereço externo:** `returnTo` como `//exemplo.com` ou `https://exemplo.com` é descartado pelo proxy e o login volta para `/inicio` (teste na Task 13).
 
+## Desvios na execução
+
+O plano abaixo segue como foi escrito; estas mudanças valem por cima dele.
+
+- **Token sem e-mail:** responde 403 `ACCESS_NOT_GRANTED`, não 401 ([ADR 0008](../adr/0008-token-sem-email-e-acesso-nao-liberado.md)).
+- **Erros HTTP:** não existe `CodedHttpException`. O domínio lança `DomainError` com o código, e o status HTTP de cada código fica em `src/presentation/errors/status-for-code.ts`, fora do domínio. Entrou o código `SERVICE_UNAVAILABLE` (503).
+- **Camadas:** guards, decorators, extração do Bearer e correlação ficam em `src/presentation/auth` e `src/presentation/common`. A verificação do token e a checagem do banco ficam atrás de contratos no domínio (`domain/auth/access-token.gateway.ts`, `domain/health/database-health.gateway.ts`), implementados na infraestrutura. `parseInitialAdmins` fica em `src/application/profiles/initial-admins.ts`.
+- **Clientes liberados (RN-005):** `normalizeAllowedClients` saiu por não ter uso; entra junto com a gravação dos clientes liberados pelo admin.
+- **Membros no Firestore:** a API grava a pessoa em `workspaces/{NODU_WORKSPACE_ID}/products/nodu/members/{uid}` para a tela de produtos do login central ([ADR 0009](../adr/0009-nodu-na-tela-de-produtos-do-login-central.md)); no vínculo por e-mail, o uid antigo sai da lista.
+- **Retorno do login (web):** sem caminho pedido, o callback leva à tela `/produtos` do login central, e não a `/inicio`; perfil com acesso não liberado vai a `/acesso-negado`, cujo link de saída usa `logoutAction`. A sessão é lida pelo SDK (`webAuth().getAccessToken`), sem `readSessionId()`.
+
 ---
 
 ## Parte A: api-nodu
@@ -76,7 +87,7 @@
   - `classifyException(exception: unknown): { status: number; code: ErrorCode }`
   - `class GlobalExceptionFilter implements ExceptionFilter`: resposta `{ statusCode, message, code, correlationId }`; em 5xx `message` é `Não foi possível concluir esta operação.` e o detalhe vai só para o `Logger`.
 
-- [ ] **Step 1: testes que falham**
+- [x] **Step 1: testes que falham**
 
 ```ts
 it('mapeia código para status HTTP', () => {
@@ -96,10 +107,10 @@ it('RNF-007: em erro 500 não expõe a mensagem interna', () => {
 it('em erro 4xx de domínio devolve a mensagem e o código', () => { /* DomainError(PROFILE_NAME_INVALID, 'O nome precisa ter de 2 a 80 caracteres.') → 400 com essa mensagem */ });
 ```
 
-- [ ] **Step 2:** `npx vitest run src/domain/errors src/presentation` → FAIL (módulos inexistentes).
-- [ ] **Step 3:** implementar os quatro arquivos; o filtro lê o correlation id do cabeçalho de resposta (`CORRELATION_HEADER`, já existente) e registra `[MÉTODO] url → status (correlationId)` no `Logger`; `configureApp` chama `app.useGlobalFilters(new GlobalExceptionFilter())`.
-- [ ] **Step 4:** `npm test` → PASS; `npm run test:e2e` → health continua 200.
-- [ ] **Step 5:** `git commit -m "feat(erros): códigos de erro e filtro global sem detalhe interno"`
+- [x] **Step 2:** `npx vitest run src/domain/errors src/presentation` → FAIL (módulos inexistentes).
+- [x] **Step 3:** implementar os quatro arquivos; o filtro lê o correlation id do cabeçalho de resposta (`CORRELATION_HEADER`, já existente) e registra `[MÉTODO] url → status (correlationId)` no `Logger`; `configureApp` chama `app.useGlobalFilters(new GlobalExceptionFilter())`.
+- [x] **Step 4:** `npm test` → PASS; `npm run test:e2e` → health continua 200.
+- [x] **Step 5:** `git commit -m "feat(erros): códigos de erro e filtro global sem detalhe interno"`
 
 ### Task 2: Políticas de acesso por papel, painel e tela
 
@@ -119,7 +130,7 @@ it('em erro 4xx de domínio devolve a mensagem e o código', () => { /* DomainEr
 
 Matriz (RN-002): sales → admin e sales `full`, strategy `read`; operations → admin e strategy `full`, performance `read`; traffic → admin e performance `full`, strategy `read`. Nível = o melhor entre os papéis (RN-001). Tela oculta com o mesmo nome do painel zera o nível (RN-004). Financeiro (RN-003): admin, strategy ou sales e tela `financial` não oculta. `normalizeAllowedClients`: admin → `null`; lista vazia → `null`; senão a lista sem repetidos (RN-005).
 
-- [ ] **Step 1: testes que falham**, com `it.each` cobrindo a matriz inteira (cada papel × cada painel) e:
+- [x] **Step 1: testes que falham**, com `it.each` cobrindo a matriz inteira (cada papel × cada painel) e:
 
 ```ts
 it('RN-001: vale o melhor nível entre os papéis', () => {
@@ -142,10 +153,10 @@ it('RN-005: lista vazia vale todos e admin ignora a restrição', () => {
 it('sem papéis não há acesso a nenhum painel', () => { /* [] em cada painel → null */ });
 ```
 
-- [ ] **Step 2:** `npx vitest run src/domain/access` → FAIL.
-- [ ] **Step 3:** implementar; a matriz é um `Record<Panel, Partial<Record<Role, AccessLevel>>>` constante em `access.policy.ts`.
-- [ ] **Step 4:** `npx vitest run src/domain/access` → PASS; cobertura de ramos 100% neste arquivo (`npm run test:cov`).
-- [ ] **Step 5:** `git commit -m "feat(permissoes): matriz de acesso por papel, painel e tela"`
+- [x] **Step 2:** `npx vitest run src/domain/access` → FAIL.
+- [x] **Step 3:** implementar; a matriz é um `Record<Panel, Partial<Record<Role, AccessLevel>>>` constante em `access.policy.ts`.
+- [x] **Step 4:** `npx vitest run src/domain/access` → PASS; cobertura de ramos 100% neste arquivo (`npm run test:cov`).
+- [x] **Step 5:** `git commit -m "feat(permissoes): matriz de acesso por papel, painel e tela"`
 
 ### Task 3: Entidade Profile
 
@@ -161,7 +172,7 @@ it('sem papéis não há acesso a nenhum painel', () => { /* [] em cada painel �
   - `parseProfileName(raw: string): string` (apara espaços; 2 a 80 caracteres; senão `DomainError(PROFILE_NAME_INVALID, 'O nome precisa ter de 2 a 80 caracteres.')`)
   - `displayNameFrom(name: string | undefined, email: string): string` (nome do token aparado, senão a parte do e-mail antes do `@`, cortados em 80)
 
-- [ ] **Step 1: testes que falham**
+- [x] **Step 1: testes que falham**
 
 ```ts
 it('RN-006: nome com 2 a 80 caracteres, sem espaços nas pontas', () => {
@@ -180,10 +191,10 @@ it('RN-008: perfil novo nasce ativo, sem arquivamento, sem telas ocultas e vendo
 it('fica bloqueado quando inativo ou arquivado', () => { /* restore com active false → isBlocked true; com archivedAt → true */ });
 ```
 
-- [ ] **Step 2:** `npx vitest run src/domain/profiles` → FAIL.
-- [ ] **Step 3:** implementar.
-- [ ] **Step 4:** → PASS.
-- [ ] **Step 5:** `git commit -m "feat(perfis): entidade de perfil com regras de nome"`
+- [x] **Step 2:** `npx vitest run src/domain/profiles` → FAIL.
+- [x] **Step 3:** implementar.
+- [x] **Step 4:** → PASS.
+- [x] **Step 5:** `git commit -m "feat(perfis): entidade de perfil com regras de nome"`
 
 ### Task 4: Persistência do perfil (Prisma)
 
@@ -240,7 +251,7 @@ model Profile {
 
 `allowedClientIds = null` no domínio ↔ `restrictClients = false` e lista vazia no banco.
 
-- [ ] **Step 1: testes que falham**: mapper (ida e volta preserva `allowedClientIds` `null` e lista) e e2e do repositório:
+- [x] **Step 1: testes que falham**: mapper (ida e volta preserva `allowedClientIds` `null` e lista) e e2e do repositório:
 
 ```ts
 it('cria uma vez só quando dois primeiros acessos chegam juntos', async () => {
@@ -251,10 +262,10 @@ it('cria uma vez só quando dois primeiros acessos chegam juntos', async () => {
 it('RF-012: devolve só id e nome dos ids pedidos', async () => { /* dois perfis, pede um → [{ id, name }] */ });
 ```
 
-- [ ] **Step 2:** `npm run test:e2e` → FAIL.
-- [ ] **Step 3:** com o Postgres do compose de pé, `npx prisma migrate dev --name profiles`; implementar o repositório; `createIfAbsent` usa `upsert` por `authSub` com `update: {}` e devolve o registro gravado. Limpar `profiles` no `beforeEach` do e2e.
-- [ ] **Step 4:** `npm test && npm run test:e2e` → PASS.
-- [ ] **Step 5:** `git commit -m "feat(perfis): persistência de perfis no Prisma"`
+- [x] **Step 2:** `npm run test:e2e` → FAIL.
+- [x] **Step 3:** com o Postgres do compose de pé, `npx prisma migrate dev --name profiles`; implementar o repositório; `createIfAbsent` usa `upsert` por `authSub` com `update: {}` e devolve o registro gravado. Limpar `profiles` no `beforeEach` do e2e.
+- [x] **Step 4:** `npm test && npm run test:e2e` → PASS.
+- [x] **Step 5:** `git commit -m "feat(perfis): persistência de perfis no Prisma"`
 
 ### Task 5: Casos de uso de perfil
 
@@ -273,7 +284,7 @@ it('RF-012: devolve só id e nome dos ids pedidos', async () => { /* dois perfis
   - `ListProfileNamesService.execute(ids: readonly string[]): Promise<{ id: string; name: string }[]>` (até 200 ids, sem repetidos)
   - Os três recebem o relógio pelo token `CLOCK` (criar `src/domain/clock.ts` `interface IClock { now(): Date }` e `src/infrastructure/time/system-clock.ts`, `time.module.ts`, `time.tokens.ts`).
 
-- [ ] **Step 1: testes que falham**
+- [x] **Step 1: testes que falham**
 
 ```ts
 it('RF-007: devolve o perfil existente sem criar outro', ...);
@@ -286,8 +297,8 @@ it('recusa identidade sem e-mail', async () => { await expect(service.execute({ 
 it('RN-006: a pessoa só renomeia o próprio perfil, com nome válido', ...);
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar e registrar `TimeModule` no `AppModule`. **Step 4:** → PASS.
-- [ ] **Step 5:** `git commit -m "feat(perfis): provisionamento no primeiro acesso e renomear o próprio perfil"`
+- [x] **Step 2:** → FAIL. **Step 3:** implementar e registrar `TimeModule` no `AppModule`. **Step 4:** → PASS.
+- [x] **Step 5:** `git commit -m "feat(perfis): provisionamento no primeiro acesso e renomear o próprio perfil"`
 
 ### Task 6: Verificação do token e guard global de autenticação
 
@@ -306,7 +317,7 @@ it('RN-006: a pessoa só renomeia o próprio perfil, com nome válido', ...);
   - `@Public()`; `type AuthenticatedRequest = Request & { profile?: Profile }`; `@CurrentProfile()` → `Profile`
   - `AuthenticationGuard`: rota pública passa; senão extrai, verifica, provisiona e grava `request.profile`; perfil bloqueado → `CodedHttpException(403, ACCESS_NOT_GRANTED, 'Seu acesso ainda não foi liberado. Fale com o administrador.')` (RF-006; a marca configurável entra no plano 3)
 
-- [ ] **Step 1: testes que falham** (e2e, com rota de teste criada só no módulo de teste ou usando `GET /me` da Task 8; aqui use um controller de teste registrado no `Test.createTestingModule`):
+- [x] **Step 1: testes que falham** (e2e, com rota de teste criada só no módulo de teste ou usando `GET /me` da Task 8; aqui use um controller de teste registrado no `Test.createTestingModule`):
 
 ```ts
 it('responde 401 sem token', () => request(server).get('/api/v1/rota-teste').expect(401));
@@ -320,8 +331,8 @@ it('health continua público', () => request(server).get('/api/v1/health').expec
 
 `base = { sub: 'sub-1', firebase_uid: 'fb-1', firebase_project: 'demo-nodu', email: 'ana@presencia.com.br', email_verified: true, name: 'Ana' }`.
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar; `setup-env.ts` define `AUTH_ISSUER = testIssuer.url`. **Step 4:** `npm test && npm run test:e2e` → PASS.
-- [ ] **Step 5:** `git commit -m "feat(autenticacao): validar o token do login central e provisionar o perfil"`
+- [x] **Step 2:** → FAIL. **Step 3:** implementar; `setup-env.ts` define `AUTH_ISSUER = testIssuer.url`. **Step 4:** `npm test && npm run test:e2e` → PASS.
+- [x] **Step 5:** `git commit -m "feat(autenticacao): validar o token do login central e provisionar o perfil"`
 
 ### Task 7: Guards de painel e de financeiro
 
@@ -334,7 +345,7 @@ it('health continua público', () => request(server).get('/api/v1/health').expec
 - Consumes: `panelLevel`, `meetsLevel`, `canSeeFinancial` (Task 2); `AuthenticatedRequest` (Task 6).
 - Produces: `@RequirePanel(panel: Panel, level: AccessLevel = 'read')`; `@RequireFinancial()`; `PanelAccessGuard` lança `CodedHttpException(403, PANEL_FORBIDDEN, 'Você não tem acesso a esta funcionalidade.')` e `(403, FINANCIAL_FORBIDDEN, 'Você não tem acesso a esta funcionalidade.')`. Rotas sem os decorators passam. Primeiro consumidor real: rotas do Comercial (M02).
 
-- [ ] **Step 1: testes que falham**, contexto de execução falso com `Reflector` real e handler decorado; `it.each` RNF-001 cobrindo, para cada painel, um papel permitido e um negado em `read` e em `full`, e:
+- [x] **Step 1: testes que falham**, contexto de execução falso com `Reflector` real e handler decorado; `it.each` RNF-001 cobrindo, para cada painel, um papel permitido e um negado em `read` e em `full`, e:
 
 ```ts
 it('RN-002: strategy lê o Comercial mas não escreve', () => {
@@ -345,8 +356,8 @@ it('RN-003: performance é barrado no financeiro', ...);
 it('rota sem exigência de painel passa para qualquer perfil autenticado', ...);
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.
-- [ ] **Step 5:** `git commit -m "feat(permissoes): guards de painel e de financeiro na API"`
+- [x] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.
+- [x] **Step 5:** `git commit -m "feat(permissoes): guards de painel e de financeiro na API"`
 
 ### Task 8: Rotas `/me` e `/profiles/names`
 
@@ -372,7 +383,7 @@ type MeResponse = {
 // GET /api/v1/profiles/names?ids=<uuid>,<uuid>  →  { id: string; name: string }[]
 ```
 
-- [ ] **Step 1: testes que falham** (e2e):
+- [x] **Step 1: testes que falham** (e2e):
 
 ```ts
 it('RF-011: devolve o próprio perfil com painéis calculados', async () => { /* admin → panels todos 'full', financial true */ });
@@ -382,8 +393,8 @@ it('PATCH /me com nome de 1 caractere responde 400 PROFILE_NAME_INVALID', ...);
 it('RF-012: nomes por lista de ids; id inválido responde 400', ...);
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar; schema do PATCH é `z.object({ name: z.string() }).strip()`; `ids` aceita 1 a 200 UUIDs. **Step 4:** `npm test && npm run test:e2e` → PASS.
-- [ ] **Step 5:** `git commit -m "feat(perfis): rotas do próprio perfil e de nomes de perfis"`
+- [x] **Step 2:** → FAIL. **Step 3:** implementar; schema do PATCH é `z.object({ name: z.string() }).strip()`; `ids` aceita 1 a 200 UUIDs. **Step 4:** `npm test && npm run test:e2e` → PASS.
+- [x] **Step 5:** `git commit -m "feat(perfis): rotas do próprio perfil e de nomes de perfis"`
 
 ### Task 9: ADR, requisitos e README
 
@@ -392,9 +403,9 @@ it('RF-012: nomes por lista de ids; id inválido responde 400', ...);
 - Modify: `docs/requisitos.md`: na coluna Observação de RF-003, RF-004, RN-010 e RN-011 acrescentar `Atendido pelo login central (ADR 0006).`
 - Modify: `README.md`: seção "Autenticação" (emissor, audience `api-nodu`, escopo `api`, respostas 401, 403 e 503, `INITIAL_ADMIN_EMAILS`)
 
-- [ ] **Step 1:** escrever os três arquivos; conferir `grep -n "[—–]" docs README.md` vazio.
-- [ ] **Step 2:** `git commit -m "docs(autenticacao): ADR de identidade e papéis e requisitos atendidos pelo login central"`
-- [ ] **Step 3:** `git push origin milestone/01-fundacao` e conferir o CI da branch verde (`gh run list -R usepresencia/api-nodu --branch milestone/01-fundacao --limit 1`).
+- [x] **Step 1:** escrever os três arquivos; conferir `grep -n "[—–]" docs README.md` vazio.
+- [x] **Step 2:** `git commit -m "docs(autenticacao): ADR de identidade e papéis e requisitos atendidos pelo login central"`
+- [x] **Step 3:** `git push origin milestone/01-fundacao` e conferir o CI da branch verde (`gh run list -R usepresencia/api-nodu --branch milestone/01-fundacao --limit 1`).
 
 ## Parte B: web-nodu
 
@@ -413,9 +424,9 @@ it('RF-012: nomes por lista de ids; id inválido responde 400', ...);
   - `sessionCookieName(): string` = `(https ? '__Host-' : '') + AUTH_CLIENT_ID + '-session'`
   - `LOGIN_PATH = '/api/auth/login'`, `HOME_PATH = '/inicio'`, `SESSION_ENDED_PATH = '/sessao-expirada'`, `ACCESS_DENIED_PATH = '/acesso-negado'`, `ACCESS_ERROR_PATH = '/erro-de-acesso'`, `REQUEST_PATH_HEADER = 'x-nodu-path'`, `loginPath(returnTo?: string): string`, `accessErrorPath(motivo: 'login' | 'indisponivel' | 'saida'): string`, `isSafeInternalPath(path: string): boolean` (começa com `/`, não com `//` nem `/\`)
 
-- [ ] **Step 1:** testes que falham: `serverEnv` recusa `APP_URL` ausente com mensagem `APP_URL` e sem vazar valores; `isSafeInternalPath` aceita `/inicio?x=1` e recusa `//exemplo.com`, `/\exemplo.com`, `https://exemplo.com`; `sessionCookieName` com e sem HTTPS.
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** `npm test` → PASS.
-- [ ] **Step 5:** `git commit -m "feat(autenticacao): ambiente do servidor e instância do login central"`
+- [x] **Step 1:** testes que falham: `serverEnv` recusa `APP_URL` ausente com mensagem `APP_URL` e sem vazar valores; `isSafeInternalPath` aceita `/inicio?x=1` e recusa `//exemplo.com`, `/\exemplo.com`, `https://exemplo.com`; `sessionCookieName` com e sem HTTPS.
+- [x] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** `npm test` → PASS.
+- [x] **Step 5:** `git commit -m "feat(autenticacao): ambiente do servidor e instância do login central"`
 
 ### Task 11: Rotas de login e retorno, saída e páginas de acesso
 
@@ -433,7 +444,7 @@ Textos (convenções, seção 11):
 - Erro de acesso: `login` → `Não foi possível entrar` / `O pedido de acesso expirou ou já foi usado.`; `indisponivel` → `A NODU está indisponível` / `Tente entrar novamente em instantes.`; `saida` → `Não foi possível sair` / `Sua sessão continua aberta. Tente sair de novo em instantes.`
 - Sessão expirada: `Sua sessão terminou` / `Entre de novo para continuar.`, link para `loginPath(returnTo)`.
 
-- [ ] **Step 1:** testes que falham, com `webAuth` mockado (`vi.mock('@/lib/auth/web-auth')`):
+- [x] **Step 1:** testes que falham, com `webAuth` mockado (`vi.mock('@/lib/auth/web-auth')`):
 
 ```ts
 it('RF-001: login redireciona ao auth e grava o cookie da transação', ...);
@@ -444,8 +455,8 @@ it('RF-002: sair grava o cookie de saída e vai ao logout do auth', ...);
 it('erro-de-acesso com motivo desconhecido mostra o texto de login inválido', ...);
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar (links com classes semânticas `bg-primary text-primary-foreground rounded-md`; sem componente de botão até o `@usepresencia/ui`). **Step 4:** → PASS; `npm run lint` sem cor fora do tema.
-- [ ] **Step 5:** `git commit -m "feat(autenticacao): login, retorno e saída pelo login central"`
+- [x] **Step 2:** → FAIL. **Step 3:** implementar (links com classes semânticas `bg-primary text-primary-foreground rounded-md`; sem componente de botão até o `@usepresencia/ui`). **Step 4:** → PASS; `npm run lint` sem cor fora do tema.
+- [x] **Step 5:** `git commit -m "feat(autenticacao): login, retorno e saída pelo login central"`
 
 ### Task 12: Cliente da API e sessão exigida
 
@@ -462,9 +473,9 @@ it('erro-de-acesso com motivo desconhecido mostra o texto de login inválido', .
   - `meSchema` (espelho de `MeResponse`), `type Me`
   - `requireSession = cache(async (): Promise<Me> => ...)`: 403 `ACCESS_NOT_GRANTED` → `redirect('/acesso-negado')`
 
-- [ ] **Step 1:** testes que falham, com `fetch` e `accessToken` mockados: envia `Authorization: Bearer t` para `${NODU_API_URL}/me`; 401 redireciona; 403 `ACCESS_NOT_GRANTED` redireciona a `/acesso-negado`; payload com papel desconhecido vira `ApiError` 502; perfil sem papéis é aceito (`panels` todos `null`).
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.
-- [ ] **Step 5:** `git commit -m "feat(autenticacao): cliente da API no servidor e sessão exigida"`
+- [x] **Step 1:** testes que falham, com `fetch` e `accessToken` mockados: envia `Authorization: Bearer t` para `${NODU_API_URL}/me`; 401 redireciona; 403 `ACCESS_NOT_GRANTED` redireciona a `/acesso-negado`; payload com papel desconhecido vira `ApiError` 502; perfil sem papéis é aceito (`panels` todos `null`).
+- [x] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.
+- [x] **Step 5:** `git commit -m "feat(autenticacao): cliente da API no servidor e sessão exigida"`
 
 ### Task 13: Proxy e área logada provisória
 
@@ -477,7 +488,7 @@ it('erro-de-acesso com motivo desconhecido mostra o texto de login inválido', .
 - Consumes: `sessionCookieName`, paths (Task 10); `requireSession` (Task 12); `logoutAction` (Task 11).
 - Produces: proxy público para `/api/auth`, `/api/health`, `/sessao-expirada`, `/erro-de-acesso`, `/acesso-negado`, `/c/` (portal, ADR 0002), `/robots.txt`, `/icon.svg`, `/favicon.ico`, `/brand/`; demais rotas sem o cookie de sessão → redirect para `loginPath(caminho + query)` só quando `isSafeInternalPath`; sempre grava `REQUEST_PATH_HEADER`. A página `/inicio` é provisória até o plano 4: mostra `Olá, {nome}`, os painéis liberados e, sem nenhum painel, o estado vazio `Seu acesso está ativo, mas ainda não há painéis liberados. Fale com o administrador.`, com o botão `Sair` (form com `logoutAction`).
 
-- [ ] **Step 1:** testes que falham:
+- [x] **Step 1:** testes que falham:
 
 ```ts
 it('RF-005: rota interna sem sessão vai para o login levando o caminho', () => { /* /operacional?x=1 → /api/auth/login?returnTo=%2Foperacional%3Fx%3D1 */ });
@@ -487,8 +498,8 @@ it('com o cookie de sessão a página segue', ...);
 it('início sem painéis mostra o estado vazio', ...);
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** `npm test && npm run build` → PASS (build com `SKIP_ENV_VALIDATION=1`; nenhuma variável é lida no build).
-- [ ] **Step 5:** `git commit -m "feat(autenticacao): proxy de sessão e início provisório"`
+- [x] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** `npm test && npm run build` → PASS (build com `SKIP_ENV_VALIDATION=1`; nenhuma variável é lida no build).
+- [x] **Step 5:** `git commit -m "feat(autenticacao): proxy de sessão e início provisório"`
 
 ### Task 14: Conferência de ponta a ponta
 
