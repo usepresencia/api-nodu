@@ -57,8 +57,8 @@ describe('UpdateUserAccessService', () => {
             entityId: 'p1',
             action: 'update',
         });
-        expect(JSON.stringify(audit.entries[0])).toContain('sales');
-        expect(JSON.stringify(audit.entries[0])).toContain('strategy');
+        expect(audit.entries[0]?.before).toMatchObject({ roles: ['sales'] });
+        expect(audit.entries[0]?.after).toMatchObject({ roles: ['strategy'] });
         expect(membership.sync).toHaveBeenCalledWith('fb-p1', 'strategy');
     });
 

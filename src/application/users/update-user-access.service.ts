@@ -4,8 +4,7 @@
  * @module update-user-access.service
  * @author presencia.com.br
  */
-import { profileAudit } from '@/application/profiles/profile-audit.js';
-import { productRole } from '@/domain/access/product-role.policy.js';
+import { commitProfileChange } from '@/application/users/commit-profile-change.js';
 import type { Role } from '@/domain/access/role.js';
 import type { Screen } from '@/domain/access/screen.js';
 import { assertNotSelfLockout } from '@/domain/access/self-protection.policy.js';
@@ -28,8 +27,8 @@ import { Inject, Injectable } from '@nestjs/common';
 export class UpdateUserAccessService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
-        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
-        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
+        @Inject(UNIT_OF_WORK) readonly unitOfWork: IUnitOfWork,
+        @Inject(PRODUCT_MEMBERSHIP) readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -54,16 +53,7 @@ export class UpdateUserAccessService {
         });
 
         profile.updateAccess({ ...input, roles }, this.clock.now());
-        await this.unitOfWork.run(async ({ profiles, audit }) => {
-            await profiles.save(profile);
-            await audit.append(profileAudit(profile, actorId));
-        });
-        if (profile.firebaseUid) {
-            await this.membership.sync(
-                profile.firebaseUid,
-                productRole(profile.roles, profile.isBlocked()),
-            );
-        }
+        await commitProfileChange(this, profile, actorId);
         return profile;
     }
 }

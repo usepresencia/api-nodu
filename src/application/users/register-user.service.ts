@@ -4,8 +4,7 @@
  * @module register-user.service
  * @author presencia.com.br
  */
-import { profileAudit } from '@/application/profiles/profile-audit.js';
-import { productRole } from '@/domain/access/product-role.policy.js';
+import { commitProfileChange } from '@/application/users/commit-profile-change.js';
 import type { Role } from '@/domain/access/role.js';
 import {
     IDENTITY_ACCOUNTS,
@@ -36,9 +35,9 @@ export class RegisterUserService {
 
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
-        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
+        @Inject(UNIT_OF_WORK) readonly unitOfWork: IUnitOfWork,
         @Inject(IDENTITY_ACCOUNTS) private readonly accounts: IIdentityAccounts,
-        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
+        @Inject(PRODUCT_MEMBERSHIP) readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -67,11 +66,7 @@ export class RegisterUserService {
             firebaseUid: uid,
             now: this.clock.now(),
         });
-        await this.unitOfWork.run(async ({ profiles, audit }) => {
-            await profiles.insert(profile);
-            await audit.append(profileAudit(profile, actorId));
-        });
-        await this.membership.sync(uid, productRole(roles, false));
+        await commitProfileChange(this, profile, actorId, 'insert');
         return profile;
     }
 

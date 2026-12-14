@@ -4,8 +4,7 @@
  * @module archive-user.service
  * @author presencia.com.br
  */
-import { profileAudit } from '@/application/profiles/profile-audit.js';
-import { productRole } from '@/domain/access/product-role.policy.js';
+import { commitProfileChange } from '@/application/users/commit-profile-change.js';
 import { assertNotSelfLockout } from '@/domain/access/self-protection.policy.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
@@ -26,8 +25,8 @@ import { Inject, Injectable } from '@nestjs/common';
 export class ArchiveUserService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
-        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
-        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
+        @Inject(UNIT_OF_WORK) readonly unitOfWork: IUnitOfWork,
+        @Inject(PRODUCT_MEMBERSHIP) readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -47,16 +46,7 @@ export class ArchiveUserService {
         });
 
         profile.archive(this.clock.now());
-        await this.unitOfWork.run(async ({ profiles, audit }) => {
-            await profiles.save(profile);
-            await audit.append(profileAudit(profile, actorId));
-        });
-        if (profile.firebaseUid) {
-            await this.membership.sync(
-                profile.firebaseUid,
-                productRole(profile.roles, profile.isBlocked()),
-            );
-        }
+        await commitProfileChange(this, profile, actorId);
         return profile;
     }
 }
