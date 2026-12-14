@@ -11,6 +11,7 @@ const now = new Date('2026-12-14T12:00:00.000Z');
 const base = Profile.create({
     id: 'p1',
     authSub: 's',
+    firebaseUid: null,
     email: 'ana@x.com',
     name: 'Ana',
     roles: [],

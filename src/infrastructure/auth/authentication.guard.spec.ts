@@ -11,7 +11,13 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
-const person = { sub: 's1', email: 'ana@x.com', emailVerified: true, name: 'Ana' };
+const person = {
+    sub: 's1',
+    firebaseUid: 'fb-1',
+    email: 'ana@x.com',
+    emailVerified: true,
+    name: 'Ana',
+};
 
 function context(headers: Record<string, string>, isPublic = false) {
     const request: Record<string, unknown> = { headers };
@@ -38,6 +44,7 @@ function guard(profile: Profile) {
 const active = Profile.create({
     id: 'p1',
     authSub: 's1',
+    firebaseUid: null,
     email: 'ana@x.com',
     name: 'Ana',
     roles: [],

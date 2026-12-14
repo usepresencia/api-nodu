@@ -16,7 +16,15 @@ import { randomUUID } from 'node:crypto';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const newProfile = (authSub: string, name = 'Ana', id = randomUUID()) =>
-    Profile.create({ id, authSub, email: `${authSub}@presencia.com.br`, name, roles: [], now });
+    Profile.create({
+        id,
+        authSub,
+        firebaseUid: null,
+        email: `${authSub}@presencia.com.br`,
+        name,
+        roles: [],
+        now,
+    });
 
 describe('ProfilePrismaRepository', () => {
     let moduleRef: TestingModule;

@@ -12,6 +12,7 @@ import { parseProfileName } from '@/domain/profiles/profile-name.js';
 export type ProfileProps = {
     id: string;
     authSub: string;
+    firebaseUid: string | null;
     email: string;
     name: string;
     roles: Role[];
@@ -36,6 +37,7 @@ export class Profile {
     static create(input: {
         id: string;
         authSub: string;
+        firebaseUid: string | null;
         email: string;
         name: string;
         roles: Role[];
@@ -63,6 +65,9 @@ export class Profile {
     }
     get authSub() {
         return this.props.authSub;
+    }
+    get firebaseUid() {
+        return this.props.firebaseUid;
     }
     get email() {
         return this.props.email;
@@ -103,8 +108,15 @@ export class Profile {
     }
 
     /** Liga o perfil a outra conta do login central (mesmo e-mail verificado). */
-    relink(authSub: string, now: Date): void {
+    relink(authSub: string, firebaseUid: string | null, now: Date): void {
         this.props.authSub = authSub;
+        this.props.firebaseUid = firebaseUid;
+        this.props.updatedAt = now;
+    }
+
+    /** Guarda o uid do Firebase da conta, quando o perfil ainda não o tem. */
+    attachFirebaseUid(firebaseUid: string, now: Date): void {
+        this.props.firebaseUid = firebaseUid;
         this.props.updatedAt = now;
     }
 

@@ -31,6 +31,7 @@ export class AuthenticationGuard implements CanActivate {
         );
         const profile = await this.provisioner.execute({
             sub: person.sub,
+            firebaseUid: person.firebaseUid,
             email: person.email,
             emailVerified: person.emailVerified,
             name: person.name,

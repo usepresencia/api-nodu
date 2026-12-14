@@ -20,6 +20,7 @@ function profile(roles: Role[], hiddenScreens: Screen[] = []) {
     const base = Profile.create({
         id: 'p',
         authSub: 's',
+        firebaseUid: null,
         email: 'a@x.com',
         name: 'Ana',
         roles,

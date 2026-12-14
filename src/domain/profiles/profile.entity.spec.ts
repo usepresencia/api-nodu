@@ -11,6 +11,7 @@ const now = new Date('2026-12-14T12:00:00.000Z');
 const props = (overrides: Partial<ProfileProps> = {}): ProfileProps => ({
     id: 'id-1',
     authSub: 'sub-1',
+    firebaseUid: 'fb-1',
     email: 'ana@presencia.com.br',
     name: 'Ana',
     roles: ['strategy'],
@@ -28,6 +29,7 @@ describe('Profile', () => {
         const profile = Profile.create({
             id: 'id',
             authSub: 'sub',
+            firebaseUid: 'fb',
             email: 'a@b.c',
             name: 'Ana',
             roles: [],
@@ -36,6 +38,7 @@ describe('Profile', () => {
         expect(profile.toProps()).toEqual({
             id: 'id',
             authSub: 'sub',
+            firebaseUid: 'fb',
             email: 'a@b.c',
             name: 'Ana',
             roles: [],
@@ -64,6 +67,12 @@ describe('Profile', () => {
         const profile = Profile.restore(props());
         expect(() => profile.rename('A', now)).toThrow('O nome precisa ter de 2 a 80 caracteres.');
         expect(profile.name).toBe('Ana');
+    });
+
+    it('troca a conta vinculada junto com o uid do Firebase', () => {
+        const profile = Profile.restore(props());
+        profile.relink('sub-2', 'fb-2', now);
+        expect(profile.toProps()).toMatchObject({ authSub: 'sub-2', firebaseUid: 'fb-2' });
     });
 
     it('RF-006: fica bloqueado quando inativo ou arquivado', () => {

@@ -27,6 +27,7 @@ enum Screen {
 model Profile {
   id               String    @id @db.Uuid
   authSub          String    @unique @map("auth_sub")
+  firebaseUid      String?   @unique @map("firebase_uid")
   email            String    @unique
   name             String
   roles            Role[]

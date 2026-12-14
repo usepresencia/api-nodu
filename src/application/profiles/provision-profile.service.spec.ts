@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { ProvisionProfileService } from '@/application/profiles/provision-profile.service.js';
+import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
@@ -12,8 +13,9 @@ const clock = { now: () => now };
 
 function setup(initialAdmins = '') {
     const repo = new InMemoryProfileRepository();
-    const service = new ProvisionProfileService(repo, clock, initialAdmins);
-    return { repo, service };
+    const membership = { sync: vi.fn().mockResolvedValue(undefined) };
+    const service = new ProvisionProfileService(repo, clock, membership, initialAdmins);
+    return { repo, service, membership };
 }
 
 describe('ProvisionProfileService', () => {
@@ -21,18 +23,34 @@ describe('ProvisionProfileService', () => {
         const { repo, service } = setup();
         const profile = await service.execute({
             sub: 's1',
+            firebaseUid: 'fb-s1',
             email: 'ana@x.com',
             emailVerified: true,
             name: 'Ana',
         });
-        expect(profile.toProps()).toMatchObject({ authSub: 's1', email: 'ana@x.com', name: 'Ana' });
+        expect(profile.toProps()).toMatchObject({
+            authSub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            name: 'Ana',
+        });
         expect(repo.rows.size).toBe(1);
     });
 
     it('RF-007: devolve o perfil existente sem criar outro', async () => {
         const { repo, service } = setup();
-        const first = await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
-        const again = await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        const first = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+        });
+        const again = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+        });
         expect(again.id).toBe(first.id);
         expect(repo.rows.size).toBe(1);
     });
@@ -41,6 +59,7 @@ describe('ProvisionProfileService', () => {
         const { service } = setup();
         const profile = await service.execute({
             sub: 's',
+            firebaseUid: 'fb-s',
             email: 'ana@x.com',
             emailVerified: true,
         });
@@ -51,6 +70,7 @@ describe('ProvisionProfileService', () => {
         const { service } = setup('Lucas@Presencia.com.br');
         const profile = await service.execute({
             sub: 's',
+            firebaseUid: 'fb-s',
             email: 'lucas@presencia.com.br',
             emailVerified: true,
         });
@@ -61,6 +81,7 @@ describe('ProvisionProfileService', () => {
         const { service } = setup('lucas@presencia.com.br');
         const profile = await service.execute({
             sub: 's',
+            firebaseUid: 'fb-s',
             email: 'lucas@presencia.com.br',
             emailVerified: false,
         });
@@ -71,6 +92,7 @@ describe('ProvisionProfileService', () => {
         const { service } = setup();
         const profile = await service.execute({
             sub: 's',
+            firebaseUid: 'fb-s',
             email: 'Ana@X.com',
             emailVerified: true,
         });
@@ -79,9 +101,15 @@ describe('ProvisionProfileService', () => {
 
     it('conta nova com o mesmo e-mail verificado é vinculada ao perfil existente', async () => {
         const { repo, service } = setup();
-        const first = await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        const first = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+        });
         const linked = await service.execute({
             sub: 's2',
+            firebaseUid: 'fb-s2',
             email: 'ANA@x.com',
             emailVerified: true,
         });
@@ -92,9 +120,19 @@ describe('ProvisionProfileService', () => {
 
     it('conta nova com e-mail já usado e não verificado responde CONFLICT', async () => {
         const { service } = setup();
-        await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+        });
         await expect(
-            service.execute({ sub: 's2', email: 'ana@x.com', emailVerified: false }),
+            service.execute({
+                sub: 's2',
+                firebaseUid: 'fb-s2',
+                email: 'ana@x.com',
+                emailVerified: false,
+            }),
         ).rejects.toMatchObject({
             code: 'CONFLICT',
             message: 'Já existe um perfil com este e-mail. Fale com o administrador.',
@@ -103,9 +141,15 @@ describe('ProvisionProfileService', () => {
 
     it('atualiza o e-mail verificado que mudou no login central', async () => {
         const { service } = setup();
-        await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+        });
         const updated = await service.execute({
             sub: 's1',
+            firebaseUid: 'fb-s1',
             email: 'ana@novo.com',
             emailVerified: true,
         });
@@ -114,21 +158,120 @@ describe('ProvisionProfileService', () => {
 
     it('não troca para e-mail não verificado nem para e-mail de outra pessoa', async () => {
         const { service } = setup();
-        await service.execute({ sub: 's1', email: 'ana@x.com', emailVerified: true });
-        await service.execute({ sub: 's2', email: 'bia@x.com', emailVerified: true });
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+        });
+        await service.execute({
+            sub: 's2',
+            firebaseUid: 'fb-s2',
+            email: 'bia@x.com',
+            emailVerified: true,
+        });
         const unverified = await service.execute({
             sub: 's1',
+            firebaseUid: 'fb-s1',
             email: 'ana@y.com',
             emailVerified: false,
         });
         expect(unverified.email).toBe('ana@x.com');
-        const taken = await service.execute({ sub: 's1', email: 'bia@x.com', emailVerified: true });
+        const taken = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'bia@x.com',
+            emailVerified: true,
+        });
         expect(taken.email).toBe('ana@x.com');
+    });
+
+    it('grava a pessoa nova com papel como membro do produto NODU', async () => {
+        const { service, membership } = setup('lucas@presencia.com.br');
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'lucas@presencia.com.br',
+            emailVerified: true,
+        });
+        expect(membership.sync).toHaveBeenCalledWith('fb-s1', 'admin');
+    });
+
+    it('pessoa nova sem papel sai da lista de membros', async () => {
+        const { service, membership } = setup();
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(membership.sync).toHaveBeenCalledWith('fb-s1', null);
+    });
+
+    it('perfil já conhecido não regrava o membro a cada acesso', async () => {
+        const { service, membership } = setup();
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        membership.sync.mockClear();
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(membership.sync).not.toHaveBeenCalled();
+    });
+
+    it('vínculo por e-mail grava o membro com o uid da conta nova', async () => {
+        const { service, membership } = setup();
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        const linked = await service.execute({
+            sub: 's2',
+            firebaseUid: 'fb-s2',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(linked.firebaseUid).toBe('fb-s2');
+        expect(membership.sync).toHaveBeenLastCalledWith('fb-s2', null);
+    });
+
+    it('perfil carregado sem uid do Firebase recebe o uid e é gravado como membro', async () => {
+        const { repo, service, membership } = setup();
+        await repo.save(
+            Profile.create({
+                id: 'p1',
+                authSub: 's1',
+                firebaseUid: null,
+                email: 'a@x.com',
+                name: 'Ana',
+                roles: ['strategy'],
+                now,
+            }),
+        );
+        const profile = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(profile.firebaseUid).toBe('fb-s1');
+        expect(membership.sync).toHaveBeenCalledWith('fb-s1', 'strategy');
     });
 
     it('recusa identidade sem e-mail', async () => {
         const { service } = setup();
-        await expect(service.execute({ sub: 's', emailVerified: true })).rejects.toMatchObject({
+        await expect(
+            service.execute({ sub: 's', firebaseUid: 'fb-s', emailVerified: true }),
+        ).rejects.toMatchObject({
             code: 'ACCESS_NOT_GRANTED',
             message: 'Sua conta não informou um e-mail. Fale com o administrador.',
         });

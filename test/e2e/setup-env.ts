@@ -13,4 +13,8 @@ if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL ??= 'postgresql://nodu:nodu@localhost:5432/nodu?schema=public';
 process.env.AUTH_ISSUER = testIssuer.url;
+process.env.FIREBASE_PROJECT_ID = process.env.GCLOUD_PROJECT ?? 'demo-nodu';
+process.env.NODU_WORKSPACE_ID = 'agencia-teste';
+process.env.NODU_WORKSPACE_NAME = 'Agência Teste';
+process.env.INITIAL_ADMIN_EMAILS = 'admin@presencia.com.br';
 process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:3000';

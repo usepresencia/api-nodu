@@ -51,6 +51,7 @@
         "@usepresencia/auth": "^0.2.0",
         "dotenv": "^18.0.10",
         "express": "^5.3.0",
+        "firebase-admin": "^13.10.0",
         "pg": "^8.23.1",
         "prisma": "^7.10.1",
         "reflect-metadata": "^0.2.2",

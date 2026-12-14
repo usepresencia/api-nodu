@@ -18,11 +18,15 @@ import { createTokenVerifier, TokenError, type AuthenticatedPerson } from '@usep
 const AUDIENCE = 'api-nodu';
 const SCOPE = 'api';
 
-/** Verifica assinatura, emissor, audience `api-nodu`, escopo `api` e validade do token. */
+/**
+ * Verifica assinatura, emissor, audience `api-nodu`, escopo `api`, validade do token e se ele é do
+ * mesmo projeto Firebase da API.
+ */
 @Injectable()
 export class AccessTokenVerifier {
     private readonly logger = new Logger(AccessTokenVerifier.name);
     private readonly check: (token: string) => Promise<AuthenticatedPerson>;
+    private readonly firebaseProject: string;
 
     constructor(config: ConfigService<Env, true>) {
         this.check = createTokenVerifier({
@@ -30,6 +34,7 @@ export class AccessTokenVerifier {
             audience: AUDIENCE,
             scopes: [SCOPE],
         });
+        this.firebaseProject = config.get('FIREBASE_PROJECT_ID', { infer: true });
     }
 
     /**
@@ -39,9 +44,14 @@ export class AccessTokenVerifier {
      *   ServiceUnavailableException chaves do login central indisponíveis
      */
     async verify(token: string): Promise<AuthenticatedPerson> {
-        return this.check(token).catch((error: unknown) => {
+        const person = await this.check(token).catch((error: unknown) => {
             throw this.refusal(error);
         });
+        if (person.firebaseProject !== this.firebaseProject) {
+            this.logger.warn('Token de outro projeto do Firebase');
+            throw new UnauthorizedException('Entre novamente para continuar.');
+        }
+        return person;
     }
 
     private refusal(error: unknown): unknown {

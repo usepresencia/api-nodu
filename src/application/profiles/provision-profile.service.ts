@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { INITIAL_ADMIN_EMAILS, parseInitialAdmins } from '@/config/initial-admins.config.js';
+import { productRole } from '@/domain/access/product-role.policy.js';
 import type { Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
@@ -15,12 +16,17 @@ import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
+import {
+    type IProductMembership,
+    PRODUCT_MEMBERSHIP,
+} from '@/domain/workspaces/product-membership.gateway.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 /** Dados da pessoa autenticada pelo login central. */
 export type AuthenticatedIdentity = {
     sub: string;
+    firebaseUid: string;
     email?: string;
     emailVerified: boolean;
     name?: string;
@@ -34,6 +40,7 @@ export class ProvisionProfileService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(CLOCK) private readonly clock: IClock,
+        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(INITIAL_ADMIN_EMAILS) initialAdmins: string | undefined,
     ) {
         this.initialAdmins = parseInitialAdmins(initialAdmins);
@@ -53,21 +60,45 @@ export class ProvisionProfileService {
         }
         const email = identity.email.toLowerCase();
         const existing = await this.profiles.findByAuthSub(identity.sub);
-        if (existing) return this.refreshEmail(existing, email, identity.emailVerified);
+        if (existing) {
+            const refreshed = await this.refreshEmail(existing, email, identity.emailVerified);
+            return refreshed.firebaseUid ? refreshed : this.attachFirebaseUid(refreshed, identity);
+        }
 
         const sameEmail = await this.profiles.findByEmail(email);
-        if (sameEmail) return this.relink(sameEmail, identity);
+        if (sameEmail) return this.syncMembership(await this.relink(sameEmail, identity));
 
-        return this.profiles.createIfAbsent(
+        const created = await this.profiles.createIfAbsent(
             Profile.create({
                 id: randomUUID(),
                 authSub: identity.sub,
+                firebaseUid: identity.firebaseUid,
                 email,
                 name: displayNameFrom(identity.name, email),
                 roles: this.initialRoles(email, identity.emailVerified),
                 now: this.clock.now(),
             }),
         );
+        return this.syncMembership(created);
+    }
+
+    private async syncMembership(profile: Profile): Promise<Profile> {
+        if (profile.firebaseUid) {
+            await this.membership.sync(
+                profile.firebaseUid,
+                productRole(profile.roles, profile.isBlocked()),
+            );
+        }
+        return profile;
+    }
+
+    private async attachFirebaseUid(
+        profile: Profile,
+        identity: AuthenticatedIdentity,
+    ): Promise<Profile> {
+        profile.attachFirebaseUid(identity.firebaseUid, this.clock.now());
+        await this.profiles.save(profile);
+        return this.syncMembership(profile);
     }
 
     private async relink(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
@@ -77,7 +108,7 @@ export class ProvisionProfileService {
                 'Já existe um perfil com este e-mail. Fale com o administrador.',
             );
         }
-        profile.relink(identity.sub, this.clock.now());
+        profile.relink(identity.sub, identity.firebaseUid, this.clock.now());
         await this.profiles.save(profile);
         return profile;
     }

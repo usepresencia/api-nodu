@@ -17,6 +17,7 @@ describe('ListProfileNamesService', () => {
             Profile.create({
                 id: 'p1',
                 authSub: 's',
+                firebaseUid: null,
                 email: 'a@x.com',
                 name: 'Ana',
                 roles: [],

@@ -9,6 +9,9 @@ import { parseEnv } from '@/config/parse-env.js';
 const VALID = {
     DATABASE_URL: 'postgresql://nodu:nodu@localhost:5432/nodu',
     AUTH_ISSUER: 'https://auth.web.presencia.com.br',
+    FIREBASE_PROJECT_ID: 'demo-nodu',
+    NODU_WORKSPACE_ID: 'agencia',
+    NODU_WORKSPACE_NAME: 'Presencia',
 };
 
 describe('parseEnv', () => {
@@ -33,6 +36,25 @@ describe('parseEnv', () => {
 
     it('recusa o ambiente sem AUTH_ISSUER válido', () => {
         expect(() => parseEnv({ ...VALID, AUTH_ISSUER: 'não é url' })).toThrow(/AUTH_ISSUER/);
+    });
+
+    it('converte as quebras de linha da chave privada do Firebase', () => {
+        const env = parseEnv({
+            ...VALID,
+            FIREBASE_CLIENT_EMAIL: 'svc@demo.iam.gserviceaccount.com',
+            FIREBASE_PRIVATE_KEY: 'linha1\\nlinha2',
+        });
+        expect(env.FIREBASE_PRIVATE_KEY).toBe('linha1\nlinha2');
+    });
+
+    it('exige o e-mail e a chave da conta de serviço juntos', () => {
+        expect(() => parseEnv({ ...VALID, FIREBASE_PRIVATE_KEY: 'chave' })).toThrow(
+            /FIREBASE_CLIENT_EMAIL/,
+        );
+    });
+
+    it('recusa id de workspace com caracteres inválidos', () => {
+        expect(() => parseEnv({ ...VALID, NODU_WORKSPACE_ID: 'a/b' })).toThrow(/NODU_WORKSPACE_ID/);
     });
 
     it('recusa NODE_ENV desconhecido', () => {

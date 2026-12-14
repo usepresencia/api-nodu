@@ -11,6 +11,7 @@ const now = new Date('2026-12-14T12:00:00.000Z');
 const props = (allowedClientIds: string[] | null): ProfileProps => ({
     id: 'id-1',
     authSub: 'sub-1',
+    firebaseUid: null,
     email: 'ana@presencia.com.br',
     name: 'Ana',
     roles: ['strategy'],
