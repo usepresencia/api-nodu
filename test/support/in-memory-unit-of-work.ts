@@ -1,0 +1,47 @@
+/**
+ * Unidade de trabalho e trilha de auditoria em memória para os testes unitários.
+ *
+ * @module in-memory-unit-of-work
+ * @author presencia.com.br
+ */
+import type { AuditEntry } from '@/domain/audit/audit-entry.js';
+import type {
+    AuditRecord,
+    IAuditLogRepository,
+} from '@/domain/repositories/audit-log.repository.interface.js';
+import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
+import type {
+    IUnitOfWork,
+    TransactionalRepositories,
+} from '@/domain/repositories/unit-of-work.interface.js';
+
+/** Guarda as entradas num vetor. */
+export class InMemoryAuditLogRepository implements IAuditLogRepository {
+    readonly entries: AuditEntry[] = [];
+
+    append(entry: AuditEntry): Promise<void> {
+        this.entries.push(entry);
+        return Promise.resolve();
+    }
+
+    latest(limit: number): Promise<AuditRecord[]> {
+        const records = this.entries.map((entry, index) => ({
+            ...entry,
+            id: String(index + 1),
+            createdAt: new Date(0),
+        }));
+        return Promise.resolve(records.reverse().slice(0, limit));
+    }
+}
+
+/** Passa os repositórios em memória adiante, sem transação real. */
+export class InMemoryUnitOfWork implements IUnitOfWork {
+    constructor(
+        readonly profiles: IProfileRepository,
+        readonly audit: InMemoryAuditLogRepository = new InMemoryAuditLogRepository(),
+    ) {}
+
+    run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T> {
+        return work({ profiles: this.profiles, audit: this.audit });
+    }
+}

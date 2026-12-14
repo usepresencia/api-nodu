@@ -4,6 +4,7 @@
  * @module rename-own-profile.service
  * @author presencia.com.br
  */
+import { profileAudit } from '@/application/profiles/profile-audit.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
@@ -12,6 +13,7 @@ import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
+import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 
 /** Renomeia o perfil da própria pessoa. */
@@ -19,11 +21,12 @@ import { Inject, Injectable } from '@nestjs/common';
 export class RenameOwnProfileService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
+        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
     /**
-     * Troca o nome e grava.
+     * Troca o nome e grava junto com a auditoria.
      *
      * @throws DomainError `NOT_FOUND` sem perfil; `PROFILE_NAME_INVALID` com nome inválido
      */
@@ -31,7 +34,10 @@ export class RenameOwnProfileService {
         const profile = await this.profiles.findById(profileId);
         if (!profile) throw new DomainError(ErrorCode.NOT_FOUND, 'Nenhuma informação encontrada.');
         profile.rename(name, this.clock.now());
-        await this.profiles.save(profile);
+        await this.unitOfWork.run(async ({ profiles, audit }) => {
+            await profiles.save(profile);
+            await audit.append(profileAudit(profile, profile.id));
+        });
         return profile;
     }
 }

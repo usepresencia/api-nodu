@@ -7,6 +7,7 @@
 import { ProvisionProfileService } from '@/application/profiles/provision-profile.service.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const clock = { now: () => now };
@@ -14,8 +15,9 @@ const clock = { now: () => now };
 function setup(initialAdmins = '') {
     const repo = new InMemoryProfileRepository();
     const membership = { sync: vi.fn().mockResolvedValue(undefined) };
-    const service = new ProvisionProfileService(repo, clock, membership, initialAdmins);
-    return { repo, service, membership };
+    const unitOfWork = new InMemoryUnitOfWork(repo);
+    const service = new ProvisionProfileService(repo, unitOfWork, clock, membership, initialAdmins);
+    return { repo, service, membership, audit: unitOfWork.audit };
 }
 
 describe('ProvisionProfileService', () => {
@@ -35,6 +37,91 @@ describe('ProvisionProfileService', () => {
             name: 'Ana',
         });
         expect(repo.rows.size).toBe(1);
+    });
+
+    it('RF-022: criar o perfil no primeiro acesso grava insert em profiles com a própria pessoa como autor', async () => {
+        const { service, audit } = setup();
+        const profile = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+            name: 'Ana',
+        });
+        expect(audit.entries).toHaveLength(1);
+        expect(audit.entries[0]).toMatchObject({
+            actorId: profile.id,
+            origin: 'user',
+            entity: 'profiles',
+            entityId: profile.id,
+            action: 'insert',
+            before: null,
+            after: { name: 'Ana', email: 'ana@x.com', authSub: 's1' },
+        });
+    });
+
+    it('RF-022: acesso que não muda nada não grava auditoria', async () => {
+        const { service, audit } = setup();
+        const identity = {
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'ana@x.com',
+            emailVerified: true,
+        };
+        await service.execute(identity);
+        await service.execute(identity);
+        expect(audit.entries).toHaveLength(1);
+    });
+
+    it('RF-022: vínculo por e-mail grava update com a conta antiga e a nova', async () => {
+        const { service, audit } = setup();
+        const first = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        await service.execute({
+            sub: 's2',
+            firebaseUid: 'fb-s2',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(audit.entries).toHaveLength(2);
+        expect(audit.entries[1]).toMatchObject({
+            actorId: first.id,
+            action: 'update',
+            before: { authSub: 's1' },
+            after: { authSub: 's2' },
+        });
+    });
+
+    it('RF-022: atribuir o uid do Firebase a um perfil que não o tinha grava update', async () => {
+        const { repo, service, audit } = setup();
+        await repo.save(
+            Profile.create({
+                id: 'p1',
+                authSub: 's1',
+                firebaseUid: null,
+                email: 'a@x.com',
+                name: 'Ana',
+                roles: [],
+                now,
+            }),
+        );
+        await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(audit.entries).toHaveLength(1);
+        expect(audit.entries[0]).toMatchObject({
+            actorId: 'p1',
+            action: 'update',
+            before: { firebaseUid: null },
+            after: { firebaseUid: 'fb-s1' },
+        });
     });
 
     it('RF-007: devolve o perfil existente sem criar outro', async () => {

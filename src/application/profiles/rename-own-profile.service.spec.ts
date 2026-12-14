@@ -7,6 +7,7 @@
 import { RenameOwnProfileService } from '@/application/profiles/rename-own-profile.service.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 
 const created = new Date('2026-12-14T12:00:00.000Z');
 const now = new Date('2026-12-15T12:00:00.000Z');
@@ -24,7 +25,9 @@ async function setup() {
             now: created,
         }),
     );
-    return { repo, service: new RenameOwnProfileService(repo, { now: () => now }) };
+    const unitOfWork = new InMemoryUnitOfWork(repo);
+    const service = new RenameOwnProfileService(repo, unitOfWork, { now: () => now });
+    return { repo, service, audit: unitOfWork.audit };
 }
 
 describe('RenameOwnProfileService', () => {
@@ -38,12 +41,28 @@ describe('RenameOwnProfileService', () => {
         });
     });
 
+    it('RF-022: renomear grava update com antes e depois', async () => {
+        const { service, audit } = await setup();
+        await service.execute('p1', 'Ana Souza');
+        expect(audit.entries).toHaveLength(1);
+        expect(audit.entries[0]).toMatchObject({
+            actorId: 'p1',
+            origin: 'user',
+            entity: 'profiles',
+            entityId: 'p1',
+            action: 'update',
+            before: { name: 'Ana' },
+            after: { name: 'Ana Souza' },
+        });
+    });
+
     it('RN-006: nome inválido não grava nada', async () => {
-        const { repo, service } = await setup();
+        const { repo, service, audit } = await setup();
         await expect(service.execute('p1', 'A')).rejects.toMatchObject({
             code: 'PROFILE_NAME_INVALID',
         });
         expect((await repo.findById('p1'))?.name).toBe('Ana');
+        expect(audit.entries).toEqual([]);
     });
 
     it('perfil inexistente responde NOT_FOUND', async () => {

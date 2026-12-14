@@ -29,8 +29,14 @@ export class Profile {
     /** `updatedAt` gravado no banco quando o perfil foi lido, para detectar edição concorrente. */
     readonly persistedUpdatedAt: Date;
 
-    private constructor(private props: ProfileProps) {
+    private readonly persisted: ProfileProps | null;
+
+    private constructor(
+        private props: ProfileProps,
+        loaded: boolean,
+    ) {
         this.persistedUpdatedAt = props.updatedAt;
+        this.persisted = loaded ? { ...props } : null;
     }
 
     /** Cria o perfil de quem entra pela primeira vez: ativo, sem telas ocultas e sem restrição de clientes. */
@@ -44,15 +50,18 @@ export class Profile {
         now: Date;
     }): Profile {
         const { now, ...identity } = input;
-        return new Profile({
-            ...identity,
-            active: true,
-            archivedAt: null,
-            hiddenScreens: [],
-            allowedClientIds: null,
-            createdAt: now,
-            updatedAt: now,
-        });
+        return new Profile(
+            {
+                ...identity,
+                active: true,
+                archivedAt: null,
+                hiddenScreens: [],
+                allowedClientIds: null,
+                createdAt: now,
+                updatedAt: now,
+            },
+            false,
+        );
     }
 
     /** Cria o pré-cadastro de quem ainda não entrou: ativo, sem `authSub` (ligado no primeiro login). */
@@ -65,21 +74,24 @@ export class Profile {
         now: Date;
     }): Profile {
         const { now, ...identity } = input;
-        return new Profile({
-            ...identity,
-            authSub: null,
-            active: true,
-            archivedAt: null,
-            hiddenScreens: [],
-            allowedClientIds: null,
-            createdAt: now,
-            updatedAt: now,
-        });
+        return new Profile(
+            {
+                ...identity,
+                authSub: null,
+                active: true,
+                archivedAt: null,
+                hiddenScreens: [],
+                allowedClientIds: null,
+                createdAt: now,
+                updatedAt: now,
+            },
+            false,
+        );
     }
 
     /** Reconstrói um perfil vindo do banco. */
     static restore(props: ProfileProps): Profile {
-        return new Profile({ ...props });
+        return new Profile({ ...props }, true);
     }
 
     get id() {
@@ -174,6 +186,11 @@ export class Profile {
     /** Indica se o perfil está inativo ou arquivado e não pode entrar. */
     isBlocked(): boolean {
         return !this.props.active || this.props.archivedAt !== null;
+    }
+
+    /** Estado lido do banco (nulo para o perfil criado em memória), base do `before` da auditoria. */
+    persistedProps(): ProfileProps | null {
+        return this.persisted ? { ...this.persisted } : null;
     }
 
     /** Cópia das propriedades, para persistência. */

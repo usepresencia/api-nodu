@@ -55,6 +55,22 @@ describe('Profile', () => {
         expect(Profile.restore(props()).toProps()).toEqual(props());
     });
 
+    it('RF-022: guarda o estado lido do banco, e o perfil novo não tem nenhum', () => {
+        const loaded = Profile.restore(props());
+        loaded.rename('Ana Paula', new Date('2026-12-15T12:00:00.000Z'));
+        expect(loaded.persistedProps()).toEqual(props());
+        const created = Profile.create({
+            id: 'id',
+            authSub: 'sub',
+            firebaseUid: null,
+            email: 'a@b.c',
+            name: 'Ana',
+            roles: [],
+            now,
+        });
+        expect(created.persistedProps()).toBeNull();
+    });
+
     it('RN-006: renomeia com nome válido e atualiza a data', () => {
         const profile = Profile.restore(props());
         const later = new Date('2026-12-15T12:00:00.000Z');

@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { INITIAL_ADMIN_EMAILS, parseInitialAdmins } from '@/application/profiles/initial-admins.js';
+import { profileAudit } from '@/application/profiles/profile-audit.js';
 import { productRole } from '@/domain/access/product-role.policy.js';
 import type { Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
@@ -17,6 +18,7 @@ import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
+import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
 import {
     type IProductMembership,
     PRODUCT_MEMBERSHIP,
@@ -43,6 +45,7 @@ export class ProvisionProfileService {
 
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
+        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
         @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(INITIAL_ADMIN_EMAILS) initialAdmins: string | undefined,
@@ -69,17 +72,21 @@ export class ProvisionProfileService {
         const sameEmail = await this.profiles.findByEmail(email);
         if (sameEmail) return this.syncMembership(await this.relink(sameEmail, identity));
 
-        const created = await this.profiles.createIfAbsent(
-            Profile.create({
-                id: randomUUID(),
-                authSub: identity.sub,
-                firebaseUid: identity.firebaseUid,
-                email,
-                name: displayNameFrom(identity.name, email),
-                roles: this.initialRoles(email, identity.emailVerified),
-                now: this.clock.now(),
-            }),
-        );
+        const draft = Profile.create({
+            id: randomUUID(),
+            authSub: identity.sub,
+            firebaseUid: identity.firebaseUid,
+            email,
+            name: displayNameFrom(identity.name, email),
+            roles: this.initialRoles(email, identity.emailVerified),
+            now: this.clock.now(),
+        });
+        const created = await this.unitOfWork.run(async ({ profiles, audit }) => {
+            const stored = await profiles.createIfAbsent(draft);
+            // Só audita quando esta chamada criou; se outro acesso criou antes, não há mudança nossa.
+            if (stored.id === draft.id) await audit.append(profileAudit(draft, draft.id));
+            return stored;
+        });
         return this.syncMembership(created);
     }
 
@@ -117,7 +124,7 @@ export class ProvisionProfileService {
         identity: AuthenticatedIdentity,
     ): Promise<Profile> {
         profile.attachFirebaseUid(identity.firebaseUid, this.clock.now());
-        await this.profiles.save(profile);
+        await this.saveWithAudit(profile);
         return this.syncMembership(profile);
     }
 
@@ -127,7 +134,7 @@ export class ProvisionProfileService {
         }
         const previousUid = profile.firebaseUid;
         profile.relink(identity.sub, identity.firebaseUid, this.clock.now());
-        await this.profiles.save(profile);
+        await this.saveWithAudit(profile);
         if (previousUid && previousUid !== identity.firebaseUid) {
             await this.membership.sync(previousUid, null);
         }
@@ -142,8 +149,16 @@ export class ProvisionProfileService {
         if (!emailVerified || profile.email === email) return profile;
         if (await this.profiles.findByEmail(email)) return profile;
         profile.changeEmail(email, this.clock.now());
-        await this.profiles.save(profile);
+        await this.saveWithAudit(profile);
         return profile;
+    }
+
+    /** Grava a mudança e a auditoria na mesma transação; o autor é a própria pessoa do acesso. */
+    private async saveWithAudit(profile: Profile): Promise<void> {
+        await this.unitOfWork.run(async ({ profiles, audit }) => {
+            await profiles.save(profile);
+            await audit.append(profileAudit(profile, profile.id));
+        });
     }
 
     private initialRoles(email: string, emailVerified: boolean): Role[] {

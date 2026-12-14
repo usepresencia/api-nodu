@@ -11,8 +11,7 @@ import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 
 const concurrentChange = () =>
     new DomainError(
@@ -20,13 +19,9 @@ const concurrentChange = () =>
         'Este perfil foi alterado por outra pessoa. Recarregue a página e tente novamente.',
     );
 
-const isUniqueViolation = (error: unknown) =>
-    error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-
-/** Implementação Prisma do `IProfileRepository`. */
-@Injectable()
+/** Implementação Prisma do `IProfileRepository`; recebe o cliente ou o cliente de uma transação. */
 export class ProfilePrismaRepository implements IProfileRepository {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: Prisma.TransactionClient | PrismaService) {}
 
     async findByAuthSub(authSub: string): Promise<Profile | null> {
         const row = await this.prisma.profile.findUnique({ where: { authSub } });
@@ -46,20 +41,20 @@ export class ProfilePrismaRepository implements IProfileRepository {
     async createIfAbsent(profile: Profile): Promise<Profile> {
         const authSub = profile.authSub;
         if (authSub === null) throw new Error('createIfAbsent exige um perfil com authSub.');
-        const data = toPersistence(profile);
-        try {
-            const row = await this.prisma.profile.upsert({
-                where: { authSub },
-                create: { ...data, createdAt: profile.createdAt, updatedAt: profile.updatedAt },
-                update: {},
-            });
-            return toDomain(row);
-        } catch (error) {
-            if (!isUniqueViolation(error)) throw error;
-            const existing = await this.findByAuthSub(authSub);
-            if (!existing) throw emailInUse();
-            return existing;
-        }
+        // `skipDuplicates` vira ON CONFLICT DO NOTHING: sem erro, a transação não é abortada pelo banco.
+        await this.prisma.profile.createMany({
+            data: [
+                {
+                    ...toPersistence(profile),
+                    createdAt: profile.createdAt,
+                    updatedAt: profile.updatedAt,
+                },
+            ],
+            skipDuplicates: true,
+        });
+        const stored = await this.findByAuthSub(authSub);
+        if (!stored) throw emailInUse();
+        return stored;
     }
 
     async save(profile: Profile): Promise<void> {
