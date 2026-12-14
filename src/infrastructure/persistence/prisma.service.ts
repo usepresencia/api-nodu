@@ -19,7 +19,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             connectionString: config.get('DATABASE_URL', { infer: true }),
             max: config.get('PG_POOL_MAX', { infer: true }),
         });
-        super({ adapter: new PrismaPg(pool) });
+        super({ adapter: new PrismaPg(pool, { disposeExternalPool: true }) });
     }
 
     async onModuleInit() {

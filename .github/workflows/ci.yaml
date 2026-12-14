@@ -2,7 +2,7 @@ name: CI
 
 on:
     push:
-        branches: ['develop', 'main']
+        branches: ['develop', 'main', 'milestone/**']
     pull_request:
         branches: ['develop', 'main']
 
@@ -73,7 +73,7 @@ jobs:
               run: npm run typecheck
 
             - name: Check code formatting
-              run: npx prettier '**/*.{css,scss,yaml,yml,ts,js,jsx,tsx,json,md}' --check
+              run: npm run format:check
 
             - name: Run tests with coverage
               run: npm run test:cov
