@@ -85,4 +85,48 @@ describe('ProfilePrismaRepository', () => {
 
         expect(await repo.findNames([ana.id])).toEqual([{ id: ana.id, name: 'Ana' }]);
     });
+
+    it('RF-008: insere o pré-cadastro e o mesmo e-mail responde CONFLICT, mesmo arquivado', async () => {
+        const pre = (id: string, email: string, name: string) =>
+            Profile.preRegister({
+                id,
+                email,
+                name,
+                roles: ['sales'],
+                firebaseUid: `fb-${id}`,
+                now,
+            });
+        const ana = pre(randomUUID(), 'ana@x.com', 'Ana');
+        await repo.insert(ana);
+        expect((await repo.findByEmail('ana@x.com'))?.authSub).toBeNull();
+
+        ana.archive(now);
+        await repo.save(ana);
+        await expect(repo.insert(pre(randomUUID(), 'ana@x.com', 'Outra'))).rejects.toMatchObject({
+            code: 'CONFLICT',
+            message: 'Já existe um perfil com este e-mail. Fale com o administrador.',
+        });
+    });
+
+    it('RF-010: lista por nome conforme o arquivamento e conta os ativos', async () => {
+        const pre = (email: string, name: string) =>
+            Profile.preRegister({
+                id: randomUUID(),
+                email,
+                name,
+                roles: [],
+                firebaseUid: `fb-${email}`,
+                now,
+            });
+        const zeca = pre('z@x.com', 'Zeca');
+        const bia = pre('b@x.com', 'Bia');
+        const ana = pre('a@x.com', 'Ana');
+        for (const p of [zeca, bia, ana]) await repo.insert(p);
+        ana.archive(now);
+        await repo.save(ana);
+
+        expect((await repo.list({ archived: false })).map(p => p.name)).toEqual(['Bia', 'Zeca']);
+        expect((await repo.list({ archived: true })).map(p => p.name)).toEqual(['Ana']);
+        expect(await repo.countActive()).toBe(2);
+    });
 });

@@ -7,6 +7,7 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 
 /** Guarda cópias dos perfis num mapa, com a mesma semântica do repositório Prisma. */
@@ -35,6 +36,27 @@ export class InMemoryProfileRepository implements IProfileRepository {
         if (existing) return existing;
         this.rows.set(profile.id, Profile.restore(profile.toProps()));
         return Profile.restore(profile.toProps());
+    }
+
+    insert(profile: Profile): Promise<void> {
+        if ([...this.rows.values()].some(p => p.email === profile.email)) {
+            return Promise.reject(emailInUse());
+        }
+        this.rows.set(profile.id, Profile.restore(profile.toProps()));
+        return Promise.resolve();
+    }
+
+    list(filter: { archived: boolean }): Promise<Profile[]> {
+        const found = [...this.rows.values()]
+            .filter(p => (p.archivedAt !== null) === filter.archived)
+            .sort((a, b) => a.name.localeCompare(b.name));
+        return Promise.resolve(found.map(p => Profile.restore(p.toProps())));
+    }
+
+    countActive(): Promise<number> {
+        return Promise.resolve(
+            [...this.rows.values()].filter(p => p.archivedAt === null && p.active).length,
+        );
     }
 
     save(profile: Profile): Promise<void> {

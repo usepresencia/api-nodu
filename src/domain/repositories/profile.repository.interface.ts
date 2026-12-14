@@ -25,6 +25,16 @@ export interface IProfileRepository {
      * @throws DomainError `CONFLICT` se o perfil mudou no banco depois de lido
      */
     save(profile: Profile): Promise<void>;
+    /**
+     * Grava um perfil novo (pré-cadastro).
+     *
+     * @throws DomainError `CONFLICT` se o e-mail já pertence a outro perfil
+     */
+    insert(profile: Profile): Promise<void>;
+    /** Perfis arquivados ou não, ordenados por nome. */
+    list(filter: { archived: boolean }): Promise<Profile[]>;
+    /** Quantos perfis não arquivados estão ativos. */
+    countActive(): Promise<number>;
     /** Só id e nome dos perfis pedidos. */
     findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]>;
 }

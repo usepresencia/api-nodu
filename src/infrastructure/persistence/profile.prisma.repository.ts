@@ -11,7 +11,7 @@ import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 
 const concurrentChange = () =>
     new DomainError(
@@ -55,6 +55,35 @@ export class ProfilePrismaRepository implements IProfileRepository {
         const stored = await this.findByAuthSub(authSub);
         if (!stored) throw emailInUse();
         return stored;
+    }
+
+    async insert(profile: Profile): Promise<void> {
+        try {
+            await this.prisma.profile.create({
+                data: {
+                    ...toPersistence(profile),
+                    createdAt: profile.createdAt,
+                    updatedAt: profile.updatedAt,
+                },
+            });
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+                throw emailInUse();
+            }
+            throw error;
+        }
+    }
+
+    async list(filter: { archived: boolean }): Promise<Profile[]> {
+        const rows = await this.prisma.profile.findMany({
+            where: { archivedAt: filter.archived ? { not: null } : null },
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        });
+        return rows.map(toDomain);
+    }
+
+    countActive(): Promise<number> {
+        return this.prisma.profile.count({ where: { archivedAt: null, active: true } });
     }
 
     async save(profile: Profile): Promise<void> {

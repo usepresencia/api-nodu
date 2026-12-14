@@ -6,6 +6,7 @@
  */
 import type { Env } from '@/config/env.schema.js';
 import { type App, cert, getApps, initializeApp } from 'firebase-admin/app';
+import { type Auth, getAuth } from 'firebase-admin/auth';
 import { type Firestore, getFirestore } from 'firebase-admin/firestore';
 
 const APP_NAME = 'api-nodu';
@@ -36,4 +37,9 @@ function firebaseApp(config: FirebaseConfig): App {
  */
 export function createFirestore(config: FirebaseConfig): Firestore {
     return getFirestore(firebaseApp(config));
+}
+
+/** Firebase Auth do projeto configurado (ou o emulador, quando `FIREBASE_AUTH_EMULATOR_HOST` existe). */
+export function createAuth(config: FirebaseConfig): Auth {
+    return getAuth(firebaseApp(config));
 }
