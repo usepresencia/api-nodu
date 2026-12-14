@@ -25,7 +25,7 @@ enum Screen {
 
 model Profile {
   id               String    @id @db.Uuid
-  authSub          String    @unique @map("auth_sub")
+  authSub          String?   @unique @map("auth_sub")
   firebaseUid      String?   @unique @map("firebase_uid")
   email            String    @unique
   name             String
@@ -38,5 +38,63 @@ model Profile {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
+  accessLogs AccessLog[]
+
   @@map("profiles")
+}
+
+enum AuditOrigin {
+  user
+  client_link
+  cron
+  integration
+}
+
+enum AuditAction {
+  insert
+  update
+}
+
+enum AccessKind {
+  login
+  portal
+}
+
+enum AccessWho {
+  team
+  client
+}
+
+/// Trilha de auditoria somente inserção (RN-034).
+model AuditLog {
+  id        BigInt      @id @default(autoincrement())
+  actorId   String?     @map("actor_id") @db.Uuid
+  origin    AuditOrigin
+  entity    String
+  entityId  String      @map("entity_id") @db.Uuid
+  action    AuditAction
+  before    Json?
+  after     Json?
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+/// Registro de acessos somente inserção (RN-034).
+model AccessLog {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurredAt DateTime   @default(now()) @map("occurred_at")
+  kind       AccessKind
+  who        AccessWho
+  profileId  String?    @map("profile_id") @db.Uuid
+  profile    Profile?   @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  city       String?
+  region     String?
+  country    String?
+  device     String
+  ipPrefix   String?    @map("ip_prefix")
+
+  @@index([occurredAt])
+  @@map("access_log")
 }

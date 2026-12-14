@@ -42,4 +42,11 @@ describe('profile.prisma.mapper', () => {
         };
         expect(toDomain(row as Parameters<typeof toDomain>[0]).toProps()).toEqual(props(allowed));
     });
+
+    it('RF-008: pré-cadastro sem authSub faz a ida e volta com authSub nulo', () => {
+        const pre = Profile.restore({ ...props(null), authSub: null, firebaseUid: 'fb-1' });
+        const row = { ...toPersistence(pre), createdAt: now, updatedAt: now };
+        expect(row.authSub).toBeNull();
+        expect(toDomain(row as Parameters<typeof toDomain>[0]).toProps().authSub).toBeNull();
+    });
 });

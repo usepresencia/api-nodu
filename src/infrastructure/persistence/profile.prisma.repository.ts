@@ -44,17 +44,19 @@ export class ProfilePrismaRepository implements IProfileRepository {
     }
 
     async createIfAbsent(profile: Profile): Promise<Profile> {
+        const authSub = profile.authSub;
+        if (authSub === null) throw new Error('createIfAbsent exige um perfil com authSub.');
         const data = toPersistence(profile);
         try {
             const row = await this.prisma.profile.upsert({
-                where: { authSub: profile.authSub },
+                where: { authSub },
                 create: { ...data, createdAt: profile.createdAt, updatedAt: profile.updatedAt },
                 update: {},
             });
             return toDomain(row);
         } catch (error) {
             if (!isUniqueViolation(error)) throw error;
-            const existing = await this.findByAuthSub(profile.authSub);
+            const existing = await this.findByAuthSub(authSub);
             if (!existing) throw emailInUse();
             return existing;
         }

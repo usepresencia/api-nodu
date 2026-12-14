@@ -11,6 +11,7 @@ import type { MeResponse } from '@/presentation/me/me.mapper.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { resetDatabase } from './support/database.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -37,7 +38,7 @@ describe('Rotas /me e /profiles/names', () => {
     });
 
     beforeEach(async () => {
-        await prisma.profile.deleteMany();
+        await resetDatabase(prisma);
     });
 
     afterAll(async () => {

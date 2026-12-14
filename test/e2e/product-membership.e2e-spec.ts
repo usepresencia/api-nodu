@@ -12,6 +12,7 @@ import { Test } from '@nestjs/testing';
 import { clearEmulators } from '@test/e2e/support/firebase-emulator.js';
 import { emulatorFirestore } from '@test/e2e/support/firestore.js';
 import request from 'supertest';
+import { resetDatabase } from './support/database.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -43,7 +44,7 @@ describe('Membros do produto NODU no Firestore', () => {
     });
 
     beforeEach(async () => {
-        await prisma.profile.deleteMany();
+        await resetDatabase(prisma);
     });
 
     afterAll(async () => {

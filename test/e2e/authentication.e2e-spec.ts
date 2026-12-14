@@ -11,6 +11,7 @@ import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { resetDatabase } from './support/database.js';
 import { testIssuer } from './support/test-issuer.js';
 
 @Controller('rota-teste')
@@ -46,7 +47,7 @@ describe('Autenticação', () => {
     });
 
     beforeEach(async () => {
-        await prisma.profile.deleteMany();
+        await resetDatabase(prisma);
     });
 
     afterAll(async () => {

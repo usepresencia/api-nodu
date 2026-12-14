@@ -13,6 +13,7 @@ import {
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
+import { resetDatabase } from './support/database.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const newProfile = (authSub: string, name = 'Ana', id = randomUUID()) =>
@@ -39,7 +40,7 @@ describe('ProfilePrismaRepository', () => {
     });
 
     beforeEach(async () => {
-        await prisma.profile.deleteMany();
+        await resetDatabase(prisma);
     });
 
     afterAll(async () => {

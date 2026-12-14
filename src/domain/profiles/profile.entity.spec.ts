@@ -80,4 +80,47 @@ describe('Profile', () => {
         expect(Profile.restore(props({ active: false })).isBlocked()).toBe(true);
         expect(Profile.restore(props({ archivedAt: now })).isBlocked()).toBe(true);
     });
+
+    it('RF-008: pré-cadastro nasce ativo, com os papéis e sem sub do login', () => {
+        const p = Profile.preRegister({
+            id: 'p1',
+            email: 'ana@x.com',
+            name: 'Ana',
+            roles: ['sales'],
+            firebaseUid: 'fb-1',
+            now,
+        });
+        expect(p.toProps()).toMatchObject({
+            authSub: null,
+            firebaseUid: 'fb-1',
+            roles: ['sales'],
+            active: true,
+            archivedAt: null,
+        });
+    });
+
+    it('RF-009: troca papéis, ativo e telas ocultas', () => {
+        const later = new Date('2026-12-15T12:00:00.000Z');
+        const p = Profile.restore(props());
+        p.updateAccess(
+            { roles: ['admin', 'sales'], active: false, hiddenScreens: ['traffic'] },
+            later,
+        );
+        expect(p.toProps()).toMatchObject({
+            roles: ['admin', 'sales'],
+            active: false,
+            hiddenScreens: ['traffic'],
+            updatedAt: later,
+        });
+    });
+
+    it('RF-061: arquivar preenche archivedAt e restaurar limpa', () => {
+        const later = new Date('2026-12-15T12:00:00.000Z');
+        const p = Profile.restore(props());
+        p.archive(later);
+        expect(p.archivedAt).toEqual(later);
+        expect(p.isBlocked()).toBe(true);
+        p.restore(later);
+        expect(p.archivedAt).toBeNull();
+    });
 });

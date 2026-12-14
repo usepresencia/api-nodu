@@ -29,6 +29,8 @@ export class InMemoryProfileRepository implements IProfileRepository {
     }
 
     async createIfAbsent(profile: Profile): Promise<Profile> {
+        if (profile.authSub === null)
+            throw new Error('createIfAbsent exige um perfil com authSub.');
         const existing = await this.findByAuthSub(profile.authSub);
         if (existing) return existing;
         this.rows.set(profile.id, Profile.restore(profile.toProps()));

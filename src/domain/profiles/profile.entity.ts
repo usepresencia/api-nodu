@@ -11,7 +11,7 @@ import { parseProfileName } from '@/domain/profiles/profile-name.js';
 /** Propriedades persistidas de um perfil. */
 export type ProfileProps = {
     id: string;
-    authSub: string;
+    authSub: string | null;
     firebaseUid: string | null;
     email: string;
     name: string;
@@ -46,6 +46,28 @@ export class Profile {
         const { now, ...identity } = input;
         return new Profile({
             ...identity,
+            active: true,
+            archivedAt: null,
+            hiddenScreens: [],
+            allowedClientIds: null,
+            createdAt: now,
+            updatedAt: now,
+        });
+    }
+
+    /** Cria o pré-cadastro de quem ainda não entrou: ativo, sem `authSub` (ligado no primeiro login). */
+    static preRegister(input: {
+        id: string;
+        email: string;
+        name: string;
+        roles: Role[];
+        firebaseUid: string;
+        now: Date;
+    }): Profile {
+        const { now, ...identity } = input;
+        return new Profile({
+            ...identity,
+            authSub: null,
             active: true,
             archivedAt: null,
             hiddenScreens: [],
@@ -123,6 +145,29 @@ export class Profile {
     /** Troca o e-mail pelo e-mail verificado que veio do login central. */
     changeEmail(email: string, now: Date): void {
         this.props.email = email;
+        this.props.updatedAt = now;
+    }
+
+    /** Troca papéis, situação ativa e telas ocultas. */
+    updateAccess(
+        input: { roles: Role[]; active: boolean; hiddenScreens: Screen[] },
+        now: Date,
+    ): void {
+        this.props.roles = input.roles;
+        this.props.active = input.active;
+        this.props.hiddenScreens = input.hiddenScreens;
+        this.props.updatedAt = now;
+    }
+
+    /** Arquiva o perfil (exclusão lógica). */
+    archive(now: Date): void {
+        this.props.archivedAt = now;
+        this.props.updatedAt = now;
+    }
+
+    /** Tira o perfil do arquivo. */
+    restore(now: Date): void {
+        this.props.archivedAt = null;
         this.props.updatedAt = now;
     }
 
