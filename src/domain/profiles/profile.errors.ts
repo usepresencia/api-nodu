@@ -13,3 +13,6 @@ export const emailInUse = () =>
         ErrorCode.CONFLICT,
         'Já existe um perfil com este e-mail. Fale com o administrador.',
     );
+
+/** Não existe perfil com o id informado. */
+export const profileNotFound = () => new DomainError(ErrorCode.NOT_FOUND, 'Pessoa não encontrada.');
