@@ -1,0 +1,129 @@
+/**
+ * Teste e2e das rotas de administração de usuários.
+ *
+ * @module users.e2e-spec
+ * @author presencia.com.br
+ */
+import { AppModule } from '@/app.module.js';
+import { configureApp } from '@/app.setup.js';
+import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
+import type { UserResponse } from '@/presentation/users/users.mapper.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { resetDatabase } from './support/database.js';
+import { testIssuer } from './support/test-issuer.js';
+
+const claims = (sub: string, email: string) => ({
+    sub,
+    firebase_uid: `fb-${sub}`,
+    firebase_project: 'demo-nodu',
+    email,
+    email_verified: true,
+    name: 'Pessoa',
+});
+
+describe('Rotas /users', () => {
+    let app: NestExpressApplication;
+    let prisma: PrismaService;
+    const admin = `Bearer ${testIssuer.sign(claims('sub-admin', 'admin@presencia.com.br'))}`;
+    const salesToken = `Bearer ${testIssuer.sign(claims('sub-sales', 'vendas@presencia.com.br'))}`;
+    const http = () => request(app.getHttpServer());
+
+    beforeAll(async () => {
+        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+        app = moduleRef.createNestApplication<NestExpressApplication>();
+        configureApp(app);
+        await app.init();
+        prisma = app.get(PrismaService);
+    });
+
+    beforeEach(async () => {
+        await resetDatabase(prisma);
+        await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+    });
+
+    afterAll(async () => {
+        await app.close();
+    });
+
+    const register = (email: string) =>
+        http()
+            .post('/api/v1/users')
+            .set('Authorization', admin)
+            .send({ name: 'Nova Pessoa', email, roles: ['sales'] });
+
+    it('RF-008: admin cadastra e a pessoa aparece pendente na lista', async () => {
+        const created = await register('nova@presencia.com.br').expect(201);
+        expect(created.body).toMatchObject({ email: 'nova@presencia.com.br', pending: true });
+        const list = await http().get('/api/v1/users').set('Authorization', admin).expect(200);
+        const body = list.body as { users: UserResponse[]; activeCount: number };
+        expect(body.users.find(u => u.email === 'nova@presencia.com.br')).toMatchObject({
+            pending: true,
+            roles: ['sales'],
+        });
+        expect(body.activeCount).toBe(2);
+    });
+
+    it('RF-010: sales recebe 403 FORBIDDEN em GET /users', async () => {
+        await http().get('/api/v1/me').set('Authorization', salesToken).expect(200);
+        await prisma.profile.updateMany({
+            where: { email: 'vendas@presencia.com.br' },
+            data: { roles: ['sales'] },
+        });
+        const response = await http()
+            .get('/api/v1/users')
+            .set('Authorization', salesToken)
+            .expect(403);
+        expect(response.body).toMatchObject({ code: 'FORBIDDEN' });
+    });
+
+    it('RN-007: PATCH tirando o próprio admin responde 409 CONFLICT', async () => {
+        const me = await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+        const response = await http()
+            .patch(`/api/v1/users/${(me.body as { id: string }).id}`)
+            .set('Authorization', admin)
+            .send({ roles: ['sales'], active: true, hiddenScreens: [] })
+            .expect(409);
+        expect(response.body).toMatchObject({ code: 'CONFLICT' });
+    });
+
+    it('RF-061: arquivar some da lista; restaurar volta', async () => {
+        const created = await register('saida@presencia.com.br').expect(201);
+        const id = (created.body as UserResponse).id;
+        const emails = async (archived: boolean) =>
+            (
+                (
+                    await http()
+                        .get(`/api/v1/users?archived=${archived}`)
+                        .set('Authorization', admin)
+                        .expect(200)
+                ).body as { users: UserResponse[] }
+            ).users.map(u => u.email);
+
+        const archivedRes = await http()
+            .post(`/api/v1/users/${id}/archive`)
+            .set('Authorization', admin)
+            .expect(201);
+        expect((archivedRes.body as UserResponse).archivedAt).not.toBeNull();
+        expect(await emails(false)).not.toContain('saida@presencia.com.br');
+        expect(await emails(true)).toContain('saida@presencia.com.br');
+
+        await http().post(`/api/v1/users/${id}/restore`).set('Authorization', admin).expect(201);
+        expect(await emails(false)).toContain('saida@presencia.com.br');
+    });
+
+    it('campo desconhecido no corpo responde 400 VALIDATION_ERROR', async () => {
+        const response = await http()
+            .post('/api/v1/users')
+            .set('Authorization', admin)
+            .send({ name: 'Ana', email: 'a@x.com', roles: [], extra: 1 })
+            .expect(400);
+        expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+    });
+
+    it('id que não é UUID e archived inválido respondem 400 VALIDATION_ERROR', async () => {
+        await http().post('/api/v1/users/xyz/archive').set('Authorization', admin).expect(400);
+        await http().get('/api/v1/users?archived=talvez').set('Authorization', admin).expect(400);
+    });
+});
