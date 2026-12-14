@@ -41,6 +41,14 @@ describe('ProfilePrismaRepository.createIfAbsent', () => {
         expect(findUnique).toHaveBeenCalledWith({ where: { authSub: 's1' } });
     });
 
+    it('responde CONFLICT quando a chave única que esbarrou é o e-mail de outro perfil', async () => {
+        const repo = repositoryWith({
+            upsert: vi.fn().mockRejectedValue(duplicated),
+            findUnique: vi.fn().mockResolvedValue(null),
+        });
+        await expect(repo.createIfAbsent(profile)).rejects.toMatchObject({ code: 'CONFLICT' });
+    });
+
     it('repassa outros erros do banco', async () => {
         const repo = repositoryWith({
             upsert: vi.fn().mockRejectedValue(new Error('conexão perdida')),

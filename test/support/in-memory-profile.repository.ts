@@ -4,6 +4,8 @@
  * @module in-memory-profile.repository
  * @author presencia.com.br
  */
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 
@@ -36,7 +38,9 @@ export class InMemoryProfileRepository implements IProfileRepository {
     save(profile: Profile): Promise<void> {
         const stored = this.rows.get(profile.id);
         if (stored && stored.updatedAt.getTime() !== profile.persistedUpdatedAt.getTime()) {
-            return Promise.reject(new Error('Perfil alterado depois de lido'));
+            return Promise.reject(
+                new DomainError(ErrorCode.CONFLICT, 'Perfil alterado depois de lido'),
+            );
         }
         this.rows.set(profile.id, Profile.restore(profile.toProps()));
         return Promise.resolve();

@@ -4,15 +4,15 @@
  * @module profile.prisma.repository
  * @author presencia.com.br
  */
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
+import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
 
 const concurrentChange = () =>
     new DomainError(
@@ -53,10 +53,9 @@ export class ProfilePrismaRepository implements IProfileRepository {
             });
             return toDomain(row);
         } catch (error) {
-            const existing = isUniqueViolation(error)
-                ? await this.findByAuthSub(profile.authSub)
-                : null;
-            if (!existing) throw error;
+            if (!isUniqueViolation(error)) throw error;
+            const existing = await this.findByAuthSub(profile.authSub);
+            if (!existing) throw emailInUse();
             return existing;
         }
     }

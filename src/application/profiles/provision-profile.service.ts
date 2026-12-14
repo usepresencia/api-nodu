@@ -4,7 +4,7 @@
  * @module provision-profile.service
  * @author presencia.com.br
  */
-import { INITIAL_ADMIN_EMAILS, parseInitialAdmins } from '@/config/initial-admins.config.js';
+import { INITIAL_ADMIN_EMAILS, parseInitialAdmins } from '@/application/profiles/initial-admins.js';
 import { productRole } from '@/domain/access/product-role.policy.js';
 import type { Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
@@ -12,6 +12,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
@@ -22,6 +23,9 @@ import {
 } from '@/domain/workspaces/product-membership.gateway.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+
+const isConflict = (error: unknown) =>
+    error instanceof DomainError && error.code === ErrorCode.CONFLICT;
 
 /** Dados da pessoa autenticada pelo login central. */
 export type AuthenticatedIdentity = {
@@ -60,10 +64,7 @@ export class ProvisionProfileService {
         }
         const email = identity.email.toLowerCase();
         const existing = await this.profiles.findByAuthSub(identity.sub);
-        if (existing) {
-            const refreshed = await this.refreshEmail(existing, email, identity.emailVerified);
-            return refreshed.firebaseUid ? refreshed : this.attachFirebaseUid(refreshed, identity);
-        }
+        if (existing) return this.updateExisting(existing, email, identity);
 
         const sameEmail = await this.profiles.findByEmail(email);
         if (sameEmail) return this.syncMembership(await this.relink(sameEmail, identity));
@@ -80,6 +81,25 @@ export class ProvisionProfileService {
             }),
         );
         return this.syncMembership(created);
+    }
+
+    private async updateExisting(
+        profile: Profile,
+        email: string,
+        identity: AuthenticatedIdentity,
+    ): Promise<Profile> {
+        try {
+            const refreshed = await this.refreshEmail(profile, email, identity.emailVerified);
+            return refreshed.firebaseUid
+                ? refreshed
+                : await this.attachFirebaseUid(refreshed, identity);
+        } catch (error) {
+            const current = isConflict(error)
+                ? await this.profiles.findByAuthSub(identity.sub)
+                : null;
+            if (!current) throw error;
+            return current;
+        }
     }
 
     private async syncMembership(profile: Profile): Promise<Profile> {
@@ -103,13 +123,14 @@ export class ProvisionProfileService {
 
     private async relink(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
         if (!identity.emailVerified) {
-            throw new DomainError(
-                ErrorCode.CONFLICT,
-                'Já existe um perfil com este e-mail. Fale com o administrador.',
-            );
+            throw emailInUse();
         }
+        const previousUid = profile.firebaseUid;
         profile.relink(identity.sub, identity.firebaseUid, this.clock.now());
         await this.profiles.save(profile);
+        if (previousUid && previousUid !== identity.firebaseUid) {
+            await this.membership.sync(previousUid, null);
+        }
         return profile;
     }
 

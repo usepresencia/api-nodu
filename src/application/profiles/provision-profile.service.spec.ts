@@ -244,6 +244,29 @@ describe('ProvisionProfileService', () => {
         expect(membership.sync).toHaveBeenLastCalledWith('fb-s2', null);
     });
 
+    it('vínculo por e-mail tira o uid antigo da lista de membros', async () => {
+        const { repo, service, membership } = setup();
+        await repo.save(
+            Profile.create({
+                id: 'p1',
+                authSub: 's1',
+                firebaseUid: 'fb-s1',
+                email: 'a@x.com',
+                name: 'Ana',
+                roles: ['strategy'],
+                now,
+            }),
+        );
+        await service.execute({
+            sub: 's2',
+            firebaseUid: 'fb-s2',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(membership.sync).toHaveBeenCalledWith('fb-s1', null);
+        expect(membership.sync).toHaveBeenLastCalledWith('fb-s2', 'strategy');
+    });
+
     it('perfil carregado sem uid do Firebase recebe o uid e é gravado como membro', async () => {
         const { repo, service, membership } = setup();
         await repo.save(
@@ -265,6 +288,35 @@ describe('ProvisionProfileService', () => {
         });
         expect(profile.firebaseUid).toBe('fb-s1');
         expect(membership.sync).toHaveBeenCalledWith('fb-s1', 'strategy');
+    });
+
+    it('perfil gravado por outro acesso entre a leitura e a gravação não responde CONFLICT', async () => {
+        const { repo, service } = setup();
+        await repo.save(
+            Profile.create({
+                id: 'p1',
+                authSub: 's1',
+                firebaseUid: null,
+                email: 'a@x.com',
+                name: 'Ana',
+                roles: [],
+                now,
+            }),
+        );
+        const save = repo.save.bind(repo);
+        vi.spyOn(repo, 'save').mockImplementationOnce(async profile => {
+            const concurrent = await repo.findByAuthSub('s1');
+            concurrent!.attachFirebaseUid('fb-s1', new Date(now.getTime() + 1000));
+            await save(concurrent!);
+            return save(profile);
+        });
+        const profile = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'a@x.com',
+            emailVerified: true,
+        });
+        expect(profile.firebaseUid).toBe('fb-s1');
     });
 
     it('recusa identidade sem e-mail', async () => {
