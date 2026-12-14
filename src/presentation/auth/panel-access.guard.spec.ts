@@ -11,6 +11,7 @@ import { Profile } from '@/domain/profiles/profile.entity.js';
 import { PanelAccessGuard } from '@/presentation/auth/panel-access.guard.js';
 import { RequireFinancial } from '@/presentation/auth/require-financial.decorator.js';
 import { RequirePanel } from '@/presentation/auth/require-panel.decorator.js';
+import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
@@ -110,5 +111,44 @@ describe('PanelAccessGuard', () => {
         expect(() => guard.canActivate(contextFor(RequirePanel('sales'), undefined))).toThrow(
             expect.objectContaining({ code: 'PANEL_FORBIDDEN' }),
         );
+    });
+
+    it('RF-023: acessos liberados para admin e strategy', () => {
+        const decorate = RequireRoles('admin', 'strategy');
+        expect(guard.canActivate(contextFor(decorate, profile(['strategy'])))).toBe(true);
+        expect(guard.canActivate(contextFor(decorate, profile(['admin'])))).toBe(true);
+    });
+
+    it('sales recebe 403 FORBIDDEN', () => {
+        expect(() =>
+            guard.canActivate(contextFor(RequireRoles('admin', 'strategy'), profile(['sales']))),
+        ).toThrow(
+            expect.objectContaining({
+                code: 'FORBIDDEN',
+                message: 'Você não tem acesso a esta funcionalidade.',
+            }),
+        );
+    });
+
+    it('rota com exigência de papel e sem perfil é negada', () => {
+        expect(() => guard.canActivate(contextFor(RequireRoles('admin'), undefined))).toThrow(
+            expect.objectContaining({ code: 'FORBIDDEN' }),
+        );
+    });
+
+    it('rota sem exigência passa', () => {
+        expect(guard.canActivate(contextFor(null, profile(['sales'])))).toBe(true);
+    });
+
+    it('painel e papel exigidos juntos: os dois precisam passar', () => {
+        const both: MethodDecorator = (t, k, d) => {
+            RequirePanel('sales', 'read')(t, k, d);
+            RequireRoles('admin')(t, k, d);
+        };
+        expect(guard.canActivate(contextFor(both, profile(['admin'])))).toBe(true);
+        expect(() => guard.canActivate(contextFor(both, profile(['strategy'])))).toThrow(
+            expect.objectContaining({ code: 'FORBIDDEN' }),
+        );
+        expect(() => guard.canActivate(contextFor(both, profile(['admin'], ['sales'])))).toThrow();
     });
 });
