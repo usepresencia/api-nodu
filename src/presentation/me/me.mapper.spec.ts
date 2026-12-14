@@ -17,12 +17,13 @@ const base = Profile.create({
     roles: [],
     now,
 });
+const workspace = { id: 'presencia', name: 'Presencia' };
 const with_ = (roles: Profile['roles'], hiddenScreens: Profile['hiddenScreens'] = []) =>
     Profile.restore({ ...base.toProps(), roles: [...roles], hiddenScreens: [...hiddenScreens] });
 
 describe('toMeResponse', () => {
     it('RF-011: admin vê os três painéis completos e o financeiro', () => {
-        expect(toMeResponse(with_(['admin']))).toEqual({
+        expect(toMeResponse(with_(['admin']), workspace)).toEqual({
             id: 'p1',
             email: 'ana@x.com',
             name: 'Ana',
@@ -30,18 +31,19 @@ describe('toMeResponse', () => {
             panels: { sales: 'full', operations: 'full', traffic: 'full' },
             financial: true,
             hiddenScreens: [],
+            workspace: { id: 'presencia', name: 'Presencia' },
         });
     });
 
     it('perfil sem papéis tem todos os painéis nulos e sem financeiro', () => {
-        expect(toMeResponse(with_([]))).toMatchObject({
+        expect(toMeResponse(with_([]), workspace)).toMatchObject({
             panels: { sales: null, operations: null, traffic: null },
             financial: false,
         });
     });
 
     it('RN-004: telas ocultas aparecem e zeram o painel', () => {
-        expect(toMeResponse(with_(['strategy'], ['traffic']))).toMatchObject({
+        expect(toMeResponse(with_(['strategy'], ['traffic']), workspace)).toMatchObject({
             panels: { sales: 'read', operations: 'full', traffic: null },
             hiddenScreens: ['traffic'],
         });

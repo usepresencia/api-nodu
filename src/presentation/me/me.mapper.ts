@@ -10,6 +10,9 @@ import type { Role } from '@/domain/access/role.js';
 import type { Screen } from '@/domain/access/screen.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 
+/** Empresa (workspace) da agência que usa a NODU. */
+export type MeWorkspace = { id: string; name: string };
+
 /** Corpo de `GET /me` e `PATCH /me`. */
 export type MeResponse = {
     id: string;
@@ -19,10 +22,11 @@ export type MeResponse = {
     panels: Record<Panel, AccessLevel | null>;
     financial: boolean;
     hiddenScreens: Screen[];
+    workspace: MeWorkspace;
 };
 
 /** Monta a resposta do próprio perfil com os níveis de cada painel já calculados. */
-export function toMeResponse(profile: Profile): MeResponse {
+export function toMeResponse(profile: Profile, workspace: MeWorkspace): MeResponse {
     const panels = Object.fromEntries(
         PANELS.map(panel => [panel, panelLevel(profile.roles, panel, profile.hiddenScreens)]),
     ) as Record<Panel, AccessLevel | null>;
@@ -34,5 +38,6 @@ export function toMeResponse(profile: Profile): MeResponse {
         panels,
         financial: canSeeFinancial(profile.roles, profile.hiddenScreens),
         hiddenScreens: [...profile.hiddenScreens],
+        workspace,
     };
 }

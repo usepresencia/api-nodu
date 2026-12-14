@@ -58,6 +58,17 @@ describe('Rotas /me e /profiles/names', () => {
         });
     });
 
+    it('devolve a empresa da NODU, a mesma da tela de produtos do login central', async () => {
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        expect((response.body as MeResponse).workspace).toEqual({
+            id: 'agencia-teste',
+            name: 'Agência Teste',
+        });
+    });
+
     it('RF-011: admin vê os painéis calculados', async () => {
         await http().get('/api/v1/me').set('Authorization', `Bearer ${token}`).expect(200);
         await prisma.profile.updateMany({ data: { roles: ['admin'] } });
