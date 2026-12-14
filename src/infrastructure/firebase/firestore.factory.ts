@@ -1,5 +1,5 @@
 /**
- * Criação do Firestore do Admin SDK a partir da configuração.
+ * Criação do Firestore e do Auth do Admin SDK a partir da configuração.
  *
  * @module firestore.factory
  * @author presencia.com.br

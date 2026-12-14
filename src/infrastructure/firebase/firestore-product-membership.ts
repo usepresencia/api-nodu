@@ -6,6 +6,7 @@
  */
 import type { Env } from '@/config/env.schema.js';
 import type { Role } from '@/domain/access/role.js';
+import { describeError } from '@/domain/errors/describe-error.js';
 import type { IProductMembership } from '@/domain/workspaces/product-membership.gateway.js';
 import { FIRESTORE } from '@/infrastructure/firebase/firebase.tokens.js';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
@@ -51,7 +52,7 @@ export class FirestoreProductMembership implements IProductMembership, OnApplica
             });
             await this.createIfAbsent(this.product(), { status: 'active', createdAt: now });
         } catch (error) {
-            this.logger.error(`Falha ao registrar o workspace da NODU: ${(error as Error).name}`);
+            this.logger.error(`Falha ao registrar o workspace da NODU: ${describeError(error)}`);
         }
     }
 
@@ -65,7 +66,7 @@ export class FirestoreProductMembership implements IProductMembership, OnApplica
             const now = FieldValue.serverTimestamp();
             await ref.set({ uid: firebaseUid, role, updatedAt: now }, { merge: true });
         } catch (error) {
-            this.logger.error(`Falha ao gravar o membro da NODU: ${(error as Error).name}`);
+            this.logger.error(`Falha ao gravar o membro da NODU: ${describeError(error)}`);
         }
     }
 

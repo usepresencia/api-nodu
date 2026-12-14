@@ -29,4 +29,24 @@ describe('ZodValidationPipe', () => {
             });
         }
     });
+
+    it('as mensagens de campo saem em português', () => {
+        const messages = (schema: z.ZodType, value: unknown) => {
+            try {
+                new ZodValidationPipe(schema).transform(value, { type: 'body' });
+            } catch (error) {
+                const { errors } = (error as BadRequestException).getResponse() as {
+                    errors: Record<string, string[]>;
+                };
+                return Object.values(errors).flat();
+            }
+            return [];
+        };
+        expect(messages(z.object({ email: z.email() }), { email: 'ana@presencia' })).toEqual([
+            'Informe um e-mail válido.',
+        ]);
+        expect(messages(z.object({ name: z.string() }), { name: 1 })[0]).toMatch(
+            /^Entrada inválida/,
+        );
+    });
 });

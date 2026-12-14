@@ -34,9 +34,10 @@ export class RenameOwnProfileService {
         const profile = await this.profiles.findById(profileId);
         if (!profile) throw new DomainError(ErrorCode.NOT_FOUND, 'Nenhuma informação encontrada.');
         profile.rename(name, this.clock.now());
+        const entry = profileAudit(profile, profile.id);
         await this.unitOfWork.run(async ({ profiles, audit }) => {
             await profiles.save(profile);
-            await audit.append(profileAudit(profile, profile.id));
+            await audit.append(entry);
         });
         return profile;
     }

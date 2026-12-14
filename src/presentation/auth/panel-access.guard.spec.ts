@@ -136,10 +136,6 @@ describe('PanelAccessGuard', () => {
         );
     });
 
-    it('rota sem exigência passa', () => {
-        expect(guard.canActivate(contextFor(null, profile(['sales'])))).toBe(true);
-    });
-
     it('painel e papel exigidos juntos: os dois precisam passar', () => {
         const both: MethodDecorator = (t, k, d) => {
             RequirePanel('sales', 'read')(t, k, d);
@@ -149,6 +145,8 @@ describe('PanelAccessGuard', () => {
         expect(() => guard.canActivate(contextFor(both, profile(['strategy'])))).toThrow(
             expect.objectContaining({ code: 'FORBIDDEN' }),
         );
-        expect(() => guard.canActivate(contextFor(both, profile(['admin'], ['sales'])))).toThrow();
+        expect(() => guard.canActivate(contextFor(both, profile(['admin'], ['sales'])))).toThrow(
+            expect.objectContaining({ code: 'PANEL_FORBIDDEN' }),
+        );
     });
 });

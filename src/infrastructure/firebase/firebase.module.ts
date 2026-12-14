@@ -14,7 +14,7 @@ import { createAuth, createFirestore } from '@/infrastructure/firebase/firestore
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-/** Disponibiliza o `IProductMembership` gravado no Firestore. */
+/** Disponibiliza o `IProductMembership` (Firestore) e o `IIdentityAccounts` (Auth) do Firebase. */
 @Global()
 @Module({
     providers: [

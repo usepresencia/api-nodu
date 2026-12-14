@@ -108,6 +108,11 @@ describe('Rotas /users', () => {
         expect((archivedRes.body as UserResponse).archivedAt).not.toBeNull();
         expect(await emails(false)).not.toContain('saida@presencia.com.br');
         expect(await emails(true)).toContain('saida@presencia.com.br');
+        const row = await prisma.profile.findFirstOrThrow({
+            where: { email: 'saida@presencia.com.br' },
+        });
+        expect(row.archivedAt).not.toBeNull();
+        expect(row.updatedAt).toEqual(row.archivedAt);
 
         await http().post(`/api/v1/users/${id}/restore`).set('Authorization', admin).expect(200);
         expect(await emails(false)).toContain('saida@presencia.com.br');
@@ -174,7 +179,39 @@ describe('Rotas /users', () => {
     });
 
     it('id que não é UUID e archived inválido respondem 400 VALIDATION_ERROR', async () => {
-        await http().post('/api/v1/users/xyz/archive').set('Authorization', admin).expect(400);
-        await http().get('/api/v1/users?archived=talvez').set('Authorization', admin).expect(400);
+        const codes = [
+            await http().post('/api/v1/users/xyz/archive').set('Authorization', admin).expect(400),
+            await http()
+                .patch('/api/v1/users/xyz')
+                .set('Authorization', admin)
+                .send({ roles: [], active: true, hiddenScreens: [] })
+                .expect(400),
+            await http()
+                .get('/api/v1/users?archived=talvez')
+                .set('Authorization', admin)
+                .expect(400),
+        ].map(response => (response.body as { code: string }).code);
+        expect(codes).toEqual(['VALIDATION_ERROR', 'VALIDATION_ERROR', 'VALIDATION_ERROR']);
+    });
+
+    it('e-mail inválido volta com a mensagem de campo em português', async () => {
+        const response = await register('ana@presencia').expect(400);
+        expect((response.body as { errors: { email: string[] } }).errors.email).toEqual([
+            'Informe um e-mail válido.',
+        ]);
+    });
+
+    it('arquivar de novo não muda a data do arquivamento nem audita', async () => {
+        const created = await register('dupla@presencia.com.br').expect(201);
+        const id = (created.body as UserResponse).id;
+        const archive = () =>
+            http().post(`/api/v1/users/${id}/archive`).set('Authorization', admin).expect(200);
+        await archive();
+        const first = await prisma.profile.findUniqueOrThrow({ where: { id } });
+        const audits = await prisma.auditLog.count();
+        await archive();
+        const second = await prisma.profile.findUniqueOrThrow({ where: { id } });
+        expect(second.archivedAt).toEqual(first.archivedAt);
+        expect(await prisma.auditLog.count()).toBe(audits);
     });
 });

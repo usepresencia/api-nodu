@@ -4,6 +4,7 @@
  * @module profile.entity.spec
  * @author presencia.com.br
  */
+import type { Role } from '@/domain/access/role.js';
 import { Profile, type ProfileProps } from '@/domain/profiles/profile.entity.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
@@ -138,5 +139,38 @@ describe('Profile', () => {
         expect(p.isBlocked()).toBe(true);
         p.restore(later);
         expect(p.archivedAt).toBeNull();
+    });
+
+    describe('Profile: estado gravado', () => {
+        it('archive e restore informam se mudaram algo e não regravam a data', () => {
+            const first = new Date('2026-12-15T12:00:00.000Z');
+            const second = new Date('2026-12-16T12:00:00.000Z');
+            const p = Profile.restore(props());
+            expect(p.restore(first)).toBe(false);
+            expect(p.updatedAt).toEqual(now);
+            expect(p.archive(first)).toBe(true);
+            expect(p.archive(second)).toBe(false);
+            expect(p.archivedAt).toEqual(first);
+            expect(p.updatedAt).toEqual(first);
+            expect(p.restore(second)).toBe(true);
+            expect(p.archivedAt).toBeNull();
+        });
+
+        it('markPersisted renova o estado gravado e a data de leitura', () => {
+            const later = new Date('2026-12-15T12:00:00.000Z');
+            const p = Profile.restore(props());
+            p.rename('Ana Paula', later);
+            p.markPersisted();
+            expect(p.persistedUpdatedAt).toEqual(later);
+            expect(p.persistedProps()).toMatchObject({ name: 'Ana Paula', updatedAt: later });
+        });
+
+        it('o estado gravado não compartilha vetores com o perfil', () => {
+            const p = Profile.restore(props({ roles: ['sales'], hiddenScreens: ['traffic'] }));
+            const roles = p.roles as Role[];
+            roles.push('admin');
+            expect(p.persistedProps()?.roles).toEqual(['sales']);
+            expect(p.persistedProps()?.hiddenScreens).toEqual(['traffic']);
+        });
     });
 });

@@ -115,4 +115,29 @@ describe('Autenticação', () => {
     it('health continua público', async () => {
         await request(app.getHttpServer()).get('/api/v1/health').expect(200);
     });
+
+    it('RF-022: o primeiro acesso grava uma linha insert em audit_log com a própria pessoa como autor', async () => {
+        await get(testIssuer.sign(base)).expect(200);
+        const profile = await prisma.profile.findFirstOrThrow();
+        const rows = await prisma.auditLog.findMany();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+            actorId: profile.id,
+            entity: 'profiles',
+            entityId: profile.id,
+            action: 'insert',
+            before: null,
+        });
+    });
+
+    it('RF-022: a troca de e-mail do login central grava update em audit_log', async () => {
+        await get(testIssuer.sign(base)).expect(200);
+        await get(testIssuer.sign({ ...base, email: 'ana@novo.com.br' })).expect(200);
+        const rows = await prisma.auditLog.findMany({ orderBy: { id: 'asc' } });
+        expect(rows.map(r => r.action)).toEqual(['insert', 'update']);
+        expect(rows[1]).toMatchObject({
+            before: { email: 'ana@presencia.com.br' },
+            after: { email: 'ana@novo.com.br' },
+        });
+    });
 });

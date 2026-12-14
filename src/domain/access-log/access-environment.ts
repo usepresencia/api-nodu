@@ -37,8 +37,16 @@ export function describeDevice(userAgent = ''): string {
 
 /** Guarda só o começo do IP (ex.: 177.10.20.x); IP ausente ou malformado vira nulo. */
 export function truncateIp(ip = ''): string | null {
-    const v4 = /^(\d+\.\d+\.\d+)\.\d+$/.exec(ip);
+    const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+)\.\d+$/i.exec(ip);
     if (v4) return `${v4[1]}.x`;
-    const parts = ip.split(':');
-    return parts.length > 3 ? `${parts.slice(0, 3).join(':')}::x` : null;
+    const [head = '', tail, ...extra] = ip.split('::');
+    if (extra.length > 0) return null;
+    const groups = head === '' ? [] : head.split(':');
+    const rest = tail === undefined || tail === '' ? [] : tail.split(':');
+    // Sem `::` são os 8 grupos escritos; com `::` os grupos que faltam são zeros.
+    const all = tail === undefined ? groups : [...groups, ...Array<string>(8).fill('0'), ...rest];
+    if (tail === undefined ? all.length !== 8 : groups.length + rest.length > 7) return null;
+    const prefix = all.slice(0, 3);
+    if (!prefix.every(group => /^[0-9a-f]{1,4}$/i.test(group))) return null;
+    return prefix.every(group => /^0+$/.test(group)) ? null : `${prefix.join(':')}::x`;
 }

@@ -25,8 +25,8 @@ import { Inject, Injectable } from '@nestjs/common';
 export class ArchiveUserService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
-        @Inject(UNIT_OF_WORK) readonly unitOfWork: IUnitOfWork,
-        @Inject(PRODUCT_MEMBERSHIP) readonly membership: IProductMembership,
+        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
+        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -45,8 +45,12 @@ export class ArchiveUserService {
             archived: true,
         });
 
-        profile.archive(this.clock.now());
-        await commitProfileChange(this, profile, actorId);
+        if (!profile.archive(this.clock.now())) return profile;
+        await commitProfileChange(
+            { unitOfWork: this.unitOfWork, membership: this.membership },
+            profile,
+            actorId,
+        );
         return profile;
     }
 }

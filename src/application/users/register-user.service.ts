@@ -11,6 +11,7 @@ import {
     type IIdentityAccounts,
 } from '@/domain/auth/identity-accounts.gateway.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
+import { describeError } from '@/domain/errors/describe-error.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { parseProfileName } from '@/domain/profiles/profile-name.js';
@@ -35,9 +36,9 @@ export class RegisterUserService {
 
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
-        @Inject(UNIT_OF_WORK) readonly unitOfWork: IUnitOfWork,
+        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(IDENTITY_ACCOUNTS) private readonly accounts: IIdentityAccounts,
-        @Inject(PRODUCT_MEMBERSHIP) readonly membership: IProductMembership,
+        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -66,7 +67,12 @@ export class RegisterUserService {
             firebaseUid: uid,
             now: this.clock.now(),
         });
-        await commitProfileChange(this, profile, actorId, 'insert');
+        await commitProfileChange(
+            { unitOfWork: this.unitOfWork, membership: this.membership },
+            profile,
+            actorId,
+            'insert',
+        );
         return profile;
     }
 
@@ -74,10 +80,8 @@ export class RegisterUserService {
         try {
             return await this.accounts.ensureAccount(email, name);
         } catch (error) {
-            const code = (error as { code?: unknown }).code;
-            const detail = typeof code === 'string' ? ` (${code})` : '';
             this.logger.error(
-                `Falha ao garantir a conta do login central: ${(error as Error).name}${detail}`,
+                `Falha ao garantir a conta do login central: ${describeError(error)}`,
             );
             throw new DomainError(
                 ErrorCode.SERVICE_UNAVAILABLE,

@@ -4,6 +4,7 @@
  * @module list-accesses.service
  * @author presencia.com.br
  */
+import { namesById } from '@/application/audit/resolve-names.js';
 import {
     ACCESS_LOG_REPOSITORY,
     type AccessRecord,
@@ -31,9 +32,9 @@ export class ListAccessesService {
     /** Do mais novo para o mais antigo, com a pessoa resolvida. */
     async execute(): Promise<AccessItem[]> {
         const records = await this.accessLog.latest(LIMIT);
-        const ids = records.flatMap(r => (r.profileId ? [r.profileId] : []));
-        const names = new Map(
-            (await this.profiles.findNames([...new Set(ids)])).map(p => [p.id, p]),
+        const names = await namesById(
+            this.profiles,
+            records.map(r => r.profileId),
         );
         return records.map(r => ({
             ...r,

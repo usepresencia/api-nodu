@@ -27,8 +27,8 @@ import { Inject, Injectable } from '@nestjs/common';
 export class UpdateUserAccessService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
-        @Inject(UNIT_OF_WORK) readonly unitOfWork: IUnitOfWork,
-        @Inject(PRODUCT_MEMBERSHIP) readonly membership: IProductMembership,
+        @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
+        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -52,8 +52,15 @@ export class UpdateUserAccessService {
             archived: profile.archivedAt !== null,
         });
 
-        profile.updateAccess({ ...input, roles }, this.clock.now());
-        await commitProfileChange(this, profile, actorId);
+        profile.updateAccess(
+            { ...input, roles, hiddenScreens: [...new Set(input.hiddenScreens)] },
+            this.clock.now(),
+        );
+        await commitProfileChange(
+            { unitOfWork: this.unitOfWork, membership: this.membership },
+            profile,
+            actorId,
+        );
         return profile;
     }
 }

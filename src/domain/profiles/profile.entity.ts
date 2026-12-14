@@ -24,19 +24,36 @@ export type ProfileProps = {
     updatedAt: Date;
 };
 
+const cloneProps = (props: ProfileProps): ProfileProps => ({
+    ...props,
+    roles: [...props.roles],
+    hiddenScreens: [...props.hiddenScreens],
+    allowedClientIds: props.allowedClientIds ? [...props.allowedClientIds] : null,
+});
+
 /** Perfil da equipe; nunca é apagado, só desativado ou arquivado. */
 export class Profile {
-    /** `updatedAt` gravado no banco quando o perfil foi lido, para detectar edição concorrente. */
-    readonly persistedUpdatedAt: Date;
+    private persisted: ProfileProps | null;
 
-    private readonly persisted: ProfileProps | null;
+    private lastPersistedUpdatedAt: Date;
 
     private constructor(
         private props: ProfileProps,
         loaded: boolean,
     ) {
-        this.persistedUpdatedAt = props.updatedAt;
-        this.persisted = loaded ? { ...props } : null;
+        this.lastPersistedUpdatedAt = props.updatedAt;
+        this.persisted = loaded ? cloneProps(props) : null;
+    }
+
+    /** `updatedAt` gravado no banco quando o perfil foi lido, para detectar edição concorrente. */
+    get persistedUpdatedAt(): Date {
+        return this.lastPersistedUpdatedAt;
+    }
+
+    /** Passa a tratar o estado atual como o gravado; o repositório chama depois de gravar com êxito. */
+    markPersisted(): void {
+        this.lastPersistedUpdatedAt = this.props.updatedAt;
+        this.persisted = cloneProps(this.props);
     }
 
     /** Cria o perfil de quem entra pela primeira vez: ativo, sem telas ocultas e sem restrição de clientes. */
@@ -91,7 +108,7 @@ export class Profile {
 
     /** Reconstrói um perfil vindo do banco. */
     static restore(props: ProfileProps): Profile {
-        return new Profile({ ...props }, true);
+        return new Profile(cloneProps(props), true);
     }
 
     get id() {
@@ -171,16 +188,20 @@ export class Profile {
         this.props.updatedAt = now;
     }
 
-    /** Arquiva o perfil (exclusão lógica). */
-    archive(now: Date): void {
+    /** Arquiva o perfil (exclusão lógica); já arquivado, nada muda. Devolve se mudou algo. */
+    archive(now: Date): boolean {
+        if (this.props.archivedAt !== null) return false;
         this.props.archivedAt = now;
         this.props.updatedAt = now;
+        return true;
     }
 
-    /** Tira o perfil do arquivo. */
-    restore(now: Date): void {
+    /** Tira o perfil do arquivo; fora do arquivo, nada muda. Devolve se mudou algo. */
+    restore(now: Date): boolean {
+        if (this.props.archivedAt === null) return false;
         this.props.archivedAt = null;
         this.props.updatedAt = now;
+        return true;
     }
 
     /** Indica se o perfil está inativo ou arquivado e não pode entrar. */
@@ -190,11 +211,11 @@ export class Profile {
 
     /** Estado lido do banco (nulo para o perfil criado em memória), base do `before` da auditoria. */
     persistedProps(): ProfileProps | null {
-        return this.persisted ? { ...this.persisted } : null;
+        return this.persisted ? cloneProps(this.persisted) : null;
     }
 
     /** Cópia das propriedades, para persistência. */
     toProps(): ProfileProps {
-        return { ...this.props };
+        return cloneProps(this.props);
     }
 }

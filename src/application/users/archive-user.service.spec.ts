@@ -5,10 +5,10 @@
  * @author presencia.com.br
  */
 import { ArchiveUserService } from '@/application/users/archive-user.service.js';
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import type { IProductMembership } from '@/domain/workspaces/product-membership.gateway.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+import { seedTeam } from '@test/support/seed-team.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 
@@ -17,21 +17,7 @@ async function setup() {
     const unitOfWork = new InMemoryUnitOfWork(repo);
     const membership = { sync: vi.fn().mockResolvedValue(undefined) } satisfies IProductMembership;
     const service = new ArchiveUserService(repo, unitOfWork, membership, { now: () => now });
-    for (const [id, roles] of [
-        ['admin-1', ['admin']],
-        ['p1', ['sales']],
-    ] as const) {
-        await repo.insert(
-            Profile.preRegister({
-                id,
-                email: `${id}@x.com`,
-                name: id,
-                roles: [...roles],
-                firebaseUid: `fb-${id}`,
-                now,
-            }),
-        );
-    }
+    await seedTeam(repo, now);
     return { repo, service, audit: unitOfWork.audit, membership };
 }
 
@@ -65,5 +51,19 @@ describe('ArchiveUserService', () => {
         await expect(service.execute('admin-1', 'nada')).rejects.toMatchObject({
             code: 'NOT_FOUND',
         });
+    });
+
+    it('arquivar quem já está arquivado não muda a data, não audita nem sincroniza', async () => {
+        const { repo, service, audit, membership } = await setup();
+        const earlier = new Date('2026-12-01T12:00:00.000Z');
+        const archived = (await repo.findById('p1'))!;
+        archived.archive(earlier);
+        await repo.save(archived);
+
+        const result = await service.execute('admin-1', 'p1');
+        expect(result.archivedAt).toEqual(earlier);
+        expect((await repo.findById('p1'))?.archivedAt).toEqual(earlier);
+        expect(audit.entries).toHaveLength(0);
+        expect(membership.sync).not.toHaveBeenCalled();
     });
 });

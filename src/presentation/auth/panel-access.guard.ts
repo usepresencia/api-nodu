@@ -21,7 +21,7 @@ import { Reflector } from '@nestjs/core';
 
 const DENIED = 'Você não tem acesso a esta funcionalidade.';
 
-/** Nega com 403 quem não tem o nível no painel o acesso ao financeiro ou o papel exigidos. */
+/** Nega com 403 quem não tem o nível no painel, o acesso ao financeiro ou o papel exigidos. */
 @Injectable()
 export class PanelAccessGuard implements CanActivate {
     constructor(private readonly reflector: Reflector) {}

@@ -155,9 +155,10 @@ export class ProvisionProfileService {
 
     /** Grava a mudança e a auditoria na mesma transação; o autor é a própria pessoa do acesso. */
     private async saveWithAudit(profile: Profile): Promise<void> {
+        const entry = profileAudit(profile, profile.id);
         await this.unitOfWork.run(async ({ profiles, audit }) => {
             await profiles.save(profile);
-            await audit.append(profileAudit(profile, profile.id));
+            await audit.append(entry);
         });
     }
 

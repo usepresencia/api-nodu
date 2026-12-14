@@ -7,6 +7,7 @@
 import { AppModule } from '@/app.module.js';
 import { configureApp } from '@/app.setup.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -85,12 +86,23 @@ describe('Rotas /accesses e /audit', () => {
     });
 
     it('RN-036: falha ao gravar não muda a resposta 204', async () => {
+        const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
         await prisma.$executeRawUnsafe('ALTER TABLE access_log RENAME TO access_log_off');
         try {
             await login(sales).expect(204);
         } finally {
             await prisma.$executeRawUnsafe('ALTER TABLE access_log_off RENAME TO access_log');
         }
+        // A gravação foi tentada e falhou: o erro vai para o log, sem dado pessoal.
+        const messages = logged.mock.calls.map(call => String(call[0]));
+        expect(messages.some(m => m.startsWith('Falha ao registrar o login: '))).toBe(true);
+        expect(messages.join(' ')).not.toContain('vendas@presencia.com.br');
+        logged.mockRestore();
+    });
+
+    it('POST /accesses sem corpo responde 204 e grava o login', async () => {
+        await http().post('/api/v1/accesses').set('Authorization', sales).expect(204);
+        expect(await prisma.accessLog.count()).toBe(1);
     });
 
     it('corpo inválido em POST /accesses responde 400 VALIDATION_ERROR', async () => {
@@ -147,5 +159,48 @@ describe('Rotas /accesses e /audit', () => {
         expect(typeof items[0]?.id).toBe('string');
         expect(items[0]).toHaveProperty('before');
         expect(items[0]?.after).toBeDefined();
+    });
+
+    it('RF-023: a alteração traz o autor (id e nome), mesmo arquivado', async () => {
+        const salesProfile = await prisma.profile.findFirstOrThrow({
+            where: { email: 'vendas@presencia.com.br' },
+        });
+        await http()
+            .post('/api/v1/users')
+            .set('Authorization', admin)
+            .send({ name: 'Nova Pessoa', email: 'nova@presencia.com.br', roles: [] })
+            .expect(201);
+        await prisma.auditLog.create({
+            data: {
+                actorId: salesProfile.id,
+                origin: 'user',
+                entity: 'profiles',
+                entityId: salesProfile.id,
+                action: 'update',
+            },
+        });
+        await prisma.profile.update({
+            where: { id: salesProfile.id },
+            data: { archivedAt: new Date() },
+        });
+
+        const response = await http()
+            .get('/api/v1/audit/changes')
+            .set('Authorization', admin)
+            .expect(200);
+        const items = response.body as {
+            actor: { id: string; name: string } | null;
+            entityId: string;
+            action: string;
+        }[];
+        const adminProfile = await prisma.profile.findFirstOrThrow({
+            where: { email: 'admin@presencia.com.br' },
+        });
+        const registered = items.find(
+            i => i.action === 'insert' && i.actor?.id === adminProfile.id,
+        );
+        expect(registered?.actor).toEqual({ id: adminProfile.id, name: adminProfile.name });
+        const byArchived = items.find(i => i.actor?.id === salesProfile.id);
+        expect(byArchived?.actor).toEqual({ id: salesProfile.id, name: salesProfile.name });
     });
 });

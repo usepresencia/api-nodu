@@ -6,6 +6,7 @@
  */
 import { describeDevice, truncateIp } from '@/domain/access-log/access-environment.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
+import { describeError } from '@/domain/errors/describe-error.js';
 import {
     ACCESS_LOG_REPOSITORY,
     type IAccessLogRepository,
@@ -42,7 +43,7 @@ export class RecordLoginService {
                 since,
             );
         } catch (error) {
-            this.logger.error(`Falha ao registrar o login: ${(error as Error).name}`);
+            this.logger.error(`Falha ao registrar o login: ${describeError(error)}`);
         }
     }
 }

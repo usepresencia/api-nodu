@@ -20,9 +20,11 @@ export async function commitProfileChange(
     actorId: string,
     write: 'save' | 'insert' = 'save',
 ): Promise<void> {
+    // A auditoria sai do estado lido antes da gravação: depois dela o repositório renova esse estado.
+    const entry = profileAudit(profile, actorId);
     await deps.unitOfWork.run(async ({ profiles, audit }) => {
         await profiles[write](profile);
-        await audit.append(profileAudit(profile, actorId));
+        await audit.append(entry);
     });
     if (profile.firebaseUid) {
         await deps.membership.sync(

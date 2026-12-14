@@ -4,6 +4,7 @@
  * @module list-changes.service
  * @author presencia.com.br
  */
+import { namesById } from '@/application/audit/resolve-names.js';
 import {
     AUDIT_LOG_REPOSITORY,
     type AuditRecord,
@@ -31,9 +32,9 @@ export class ListChangesService {
     /** Da mais nova para a mais antiga, com o autor resolvido. */
     async execute(): Promise<ChangeItem[]> {
         const records = await this.audit.latest(LIMIT);
-        const ids = records.flatMap(r => (r.actorId ? [r.actorId] : []));
-        const names = new Map(
-            (await this.profiles.findNames([...new Set(ids)])).map(p => [p.id, p]),
+        const names = await namesById(
+            this.profiles,
+            records.map(r => r.actorId),
         );
         return records.map(r => ({
             ...r,

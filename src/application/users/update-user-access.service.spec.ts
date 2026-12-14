@@ -5,10 +5,10 @@
  * @author presencia.com.br
  */
 import { UpdateUserAccessService } from '@/application/users/update-user-access.service.js';
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import type { IProductMembership } from '@/domain/workspaces/product-membership.gateway.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+import { seedTeam } from '@test/support/seed-team.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 
@@ -17,21 +17,7 @@ async function setup() {
     const unitOfWork = new InMemoryUnitOfWork(repo);
     const membership = { sync: vi.fn().mockResolvedValue(undefined) } satisfies IProductMembership;
     const service = new UpdateUserAccessService(repo, unitOfWork, membership, { now: () => now });
-    for (const [id, roles] of [
-        ['admin-1', ['admin']],
-        ['p1', ['sales']],
-    ] as const) {
-        await repo.insert(
-            Profile.preRegister({
-                id,
-                email: `${id}@x.com`,
-                name: id,
-                roles: [...roles],
-                firebaseUid: `fb-${id}`,
-                now,
-            }),
-        );
-    }
+    await seedTeam(repo, now);
     return { repo, service, audit: unitOfWork.audit, membership };
 }
 
@@ -113,5 +99,15 @@ describe('UpdateUserAccessService', () => {
         await expect(
             service.execute('admin-1', 'nada', { roles: [], active: true, hiddenScreens: [] }),
         ).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Pessoa não encontrada.' });
+    });
+
+    it('telas ocultas repetidas são gravadas uma vez só', async () => {
+        const { repo, service } = await setup();
+        await service.execute('admin-1', 'p1', {
+            roles: ['sales'],
+            active: true,
+            hiddenScreens: ['financial', 'traffic', 'financial'],
+        });
+        expect((await repo.findById('p1'))?.hiddenScreens).toEqual(['financial', 'traffic']);
     });
 });

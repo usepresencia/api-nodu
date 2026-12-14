@@ -7,7 +7,7 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-import { emailInUse } from '@/domain/profiles/profile.errors.js';
+import { emailInUse, firebaseUidInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
@@ -66,9 +66,13 @@ export class ProfilePrismaRepository implements IProfileRepository {
                     updatedAt: profile.updatedAt,
                 },
             });
+            profile.markPersisted();
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-                throw emailInUse();
+                // O adaptador do driver informa o índice violado em `meta`; sem ele vale o e-mail.
+                throw JSON.stringify(error.meta ?? {}).includes('firebase_uid')
+                    ? firebaseUidInUse()
+                    : emailInUse();
             }
             throw error;
         }
@@ -93,6 +97,7 @@ export class ProfilePrismaRepository implements IProfileRepository {
             data: { ...data, updatedAt: profile.updatedAt },
         });
         if (count === 0) throw concurrentChange();
+        profile.markPersisted();
     }
 
     async findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]> {

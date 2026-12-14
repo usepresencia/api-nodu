@@ -7,7 +7,7 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import { emailInUse } from '@/domain/profiles/profile.errors.js';
+import { emailInUse, firebaseUidInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 
 /** Guarda cópias dos perfis num mapa, com a mesma semântica do repositório Prisma. */
@@ -42,14 +42,21 @@ export class InMemoryProfileRepository implements IProfileRepository {
         if ([...this.rows.values()].some(p => p.email === profile.email)) {
             return Promise.reject(emailInUse());
         }
+        if (
+            profile.firebaseUid &&
+            [...this.rows.values()].some(p => p.firebaseUid === profile.firebaseUid)
+        ) {
+            return Promise.reject(firebaseUidInUse());
+        }
         this.rows.set(profile.id, Profile.restore(profile.toProps()));
+        profile.markPersisted();
         return Promise.resolve();
     }
 
     list(filter: { archived: boolean }): Promise<Profile[]> {
         const found = [...this.rows.values()]
             .filter(p => (p.archivedAt !== null) === filter.archived)
-            .sort((a, b) => a.name.localeCompare(b.name));
+            .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
         return Promise.resolve(found.map(p => Profile.restore(p.toProps())));
     }
 
@@ -67,6 +74,7 @@ export class InMemoryProfileRepository implements IProfileRepository {
             );
         }
         this.rows.set(profile.id, Profile.restore(profile.toProps()));
+        profile.markPersisted();
         return Promise.resolve();
     }
 

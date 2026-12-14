@@ -42,9 +42,20 @@ describe('truncateIp', () => {
         expect(truncateIp('')).toBeNull();
     });
 
+    it('RN-037: IPv6 comprimido ganha os zeros que faltam no prefixo', () => {
+        expect(truncateIp('2804:14c::1')).toBe('2804:14c:0::x');
+        expect(truncateIp('2804::1')).toBe('2804:0:0::x');
+    });
+
+    it('RN-037: IPv4 mapeado em IPv6 é truncado como IPv4', () => {
+        expect(truncateIp('::ffff:177.10.20.30')).toBe('177.10.20.x');
+    });
+
     it('RN-037: IP malformado ou curto vira nulo', () => {
         expect(truncateIp('abc')).toBeNull();
         expect(truncateIp('1.2.3')).toBeNull();
         expect(truncateIp('::1')).toBeNull();
+        expect(truncateIp('1:2:3:4:5:6:7:8:9')).toBeNull();
+        expect(truncateIp('zz:1:2:3')).toBeNull();
     });
 });

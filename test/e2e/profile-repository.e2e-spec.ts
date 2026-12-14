@@ -129,4 +129,44 @@ describe('ProfilePrismaRepository', () => {
         expect((await repo.list({ archived: true })).map(p => p.name)).toEqual(['Ana']);
         expect(await repo.countActive()).toBe(2);
     });
+
+    it('createIfAbsent recusa perfil sem authSub', async () => {
+        const pre = Profile.preRegister({
+            id: randomUUID(),
+            email: 'pre@x.com',
+            name: 'Pré',
+            roles: [],
+            firebaseUid: 'fb-pre',
+            now,
+        });
+        await expect(repo.createIfAbsent(pre)).rejects.toThrow('createIfAbsent exige');
+    });
+
+    it('conta do login central já ligada a outro perfil responde CONFLICT sem falar de e-mail', async () => {
+        const pre = (email: string) =>
+            Profile.preRegister({
+                id: randomUUID(),
+                email,
+                name: 'Pessoa',
+                roles: [],
+                firebaseUid: 'fb-repetido',
+                now,
+            });
+        await repo.insert(pre('um@x.com'));
+        await expect(repo.insert(pre('dois@x.com'))).rejects.toMatchObject({
+            code: 'CONFLICT',
+            message:
+                'Esta conta do login central já está ligada a outra pessoa. Fale com o administrador.',
+        });
+    });
+
+    it('grava de novo o mesmo perfil lido, sem CONFLICT, depois de renovar o estado gravado', async () => {
+        const created = await repo.createIfAbsent(newProfile('sub-6'));
+        const profile = (await repo.findById(created.id))!;
+        profile.rename('Primeira', new Date('2026-12-15T10:00:00.000Z'));
+        await repo.save(profile);
+        profile.rename('Segunda', new Date('2026-12-15T11:00:00.000Z'));
+        await repo.save(profile);
+        expect((await repo.findById(created.id))?.name).toBe('Segunda');
+    });
 });

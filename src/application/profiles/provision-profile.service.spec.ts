@@ -12,11 +12,11 @@ import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 const now = new Date('2026-12-14T12:00:00.000Z');
 const clock = { now: () => now };
 
-function setup(initialAdmins = '') {
+function setup(initialAdmins = '', clk: { now: () => Date } = clock) {
     const repo = new InMemoryProfileRepository();
     const membership = { sync: vi.fn().mockResolvedValue(undefined) };
     const unitOfWork = new InMemoryUnitOfWork(repo);
-    const service = new ProvisionProfileService(repo, unitOfWork, clock, membership, initialAdmins);
+    const service = new ProvisionProfileService(repo, unitOfWork, clk, membership, initialAdmins);
     return { repo, service, membership, audit: unitOfWork.audit };
 }
 
@@ -414,6 +414,45 @@ describe('ProvisionProfileService', () => {
         ).rejects.toMatchObject({
             code: 'ACCESS_NOT_GRANTED',
             message: 'Sua conta não informou um e-mail. Fale com o administrador.',
+        });
+    });
+
+    it('troca de e-mail e uid do Firebase no mesmo acesso gravam os dois, cada um com o antes certo', async () => {
+        let tick = 0;
+        const { repo, service, audit } = setup('', {
+            now: () => new Date(now.getTime() + tick++ * 1000),
+        });
+        await repo.save(
+            Profile.create({
+                id: 'p1',
+                authSub: 's1',
+                firebaseUid: null,
+                email: 'a@x.com',
+                name: 'Ana',
+                roles: [],
+                now,
+            }),
+        );
+
+        const profile = await service.execute({
+            sub: 's1',
+            firebaseUid: 'fb-s1',
+            email: 'b@x.com',
+            emailVerified: true,
+        });
+        expect(profile.email).toBe('b@x.com');
+        expect(profile.firebaseUid).toBe('fb-s1');
+        const stored = (await repo.findByAuthSub('s1'))!;
+        expect(stored.email).toBe('b@x.com');
+        expect(stored.firebaseUid).toBe('fb-s1');
+        expect(audit.entries).toHaveLength(2);
+        expect(audit.entries[0]).toMatchObject({
+            before: { email: 'a@x.com' },
+            after: { email: 'b@x.com' },
+        });
+        expect(audit.entries[1]).toMatchObject({
+            before: { email: 'b@x.com', firebaseUid: null },
+            after: { email: 'b@x.com', firebaseUid: 'fb-s1' },
         });
     });
 });
