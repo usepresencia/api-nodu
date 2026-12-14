@@ -4,6 +4,7 @@
  * @module prisma-unit-of-work
  * @author presencia.com.br
  */
+import type { Profile } from '@/domain/profiles/profile.entity.js';
 import type { IAuditLogRepository } from '@/domain/repositories/audit-log.repository.interface.js';
 import type {
     IUnitOfWork,
@@ -26,9 +27,16 @@ export class PrismaUnitOfWork implements IUnitOfWork {
         private readonly auditFactory: AuditRepositoryFactory = defaultAuditFactory,
     ) {}
 
-    run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T> {
-        return this.prisma.$transaction(tx =>
-            work({ profiles: new ProfilePrismaRepository(tx), audit: this.auditFactory(tx) }),
+    async run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T> {
+        const written: Profile[] = [];
+        const result = await this.prisma.$transaction(tx =>
+            work({
+                profiles: new ProfilePrismaRepository(tx, written),
+                audit: this.auditFactory(tx),
+            }),
         );
+        // Só com o commit feito o estado gravado dos perfis é renovado.
+        for (const profile of written) profile.markPersisted();
+        return result;
     }
 }

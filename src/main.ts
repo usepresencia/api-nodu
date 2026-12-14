@@ -7,11 +7,13 @@
 import { AppModule } from '@/app.module.js';
 import { configureApp } from '@/app.setup.js';
 import type { Env } from '@/config/env.schema.js';
+import { configureZodLocale } from '@/config/zod-locale.js';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
+    configureZodLocale();
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
     app.enableShutdownHooks();
     configureApp(app);

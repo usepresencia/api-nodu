@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { AppModule } from '@/app.module.js';
+import { profileAudit } from '@/application/profiles/profile-audit.js';
 import { RenameOwnProfileService } from '@/application/profiles/rename-own-profile.service.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import {
@@ -15,7 +16,7 @@ import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
-import { UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
+import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
 import { PrismaUnitOfWork } from '@/infrastructure/persistence/prisma-unit-of-work.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -92,5 +93,34 @@ describe('auditoria do perfil', () => {
         ).rejects.toThrow('auditoria indisponível');
 
         expect((await prisma.profile.findUnique({ where: { id: profile.id } }))?.name).toBe('Ana');
+    });
+
+    it('o estado gravado da instância só é renovado depois do commit', async () => {
+        const failing: IAuditLogRepository = {
+            append: () => Promise.reject(new Error('auditoria indisponível')),
+            latest: () => Promise.resolve([]),
+        };
+        await boot(failing);
+        const seeded = await seedProfile(moduleRef.get<IProfileRepository>(PROFILE_REPOSITORY));
+        const unitOfWork = moduleRef.get<IUnitOfWork>(UNIT_OF_WORK);
+        const profile = (await moduleRef
+            .get<IProfileRepository>(PROFILE_REPOSITORY)
+            .findById(seeded.id))!;
+        const readAt = profile.persistedUpdatedAt;
+
+        profile.rename('Ana Souza', new Date('2026-12-15T10:00:00.000Z'));
+        await expect(
+            unitOfWork.run(async ({ profiles, audit }) => {
+                await profiles.save(profile);
+                await audit.append(profileAudit(profile, profile.id));
+            }),
+        ).rejects.toThrow('auditoria indisponível');
+        expect(profile.persistedUpdatedAt).toEqual(readAt);
+        expect(profile.persistedProps()?.name).toBe('Ana');
+
+        const ok = new PrismaUnitOfWork(prisma);
+        await ok.run(({ profiles }) => profiles.save(profile));
+        expect(profile.persistedUpdatedAt).toEqual(profile.updatedAt);
+        expect(profile.persistedProps()?.name).toBe('Ana Souza');
     });
 });

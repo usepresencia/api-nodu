@@ -19,9 +19,24 @@ const concurrentChange = () =>
         'Este perfil foi alterado por outra pessoa. Recarregue a página e tente novamente.',
     );
 
-/** Implementação Prisma do `IProfileRepository`; recebe o cliente ou o cliente de uma transação. */
+/**
+ * Implementação Prisma do `IProfileRepository`; recebe o cliente ou o cliente de uma transação.
+ *
+ * Depois de gravar, o perfil passa a tratar o estado novo como o gravado (`markPersisted`). Fora de
+ * transação isso vale na hora; numa transação o repositório só anota o perfil em `written`, e
+ * quem abriu a transação o marca depois do commit (um desfazer não deixa o perfil com um
+ * estado que o banco não tem).
+ */
 export class ProfilePrismaRepository implements IProfileRepository {
-    constructor(private readonly prisma: Prisma.TransactionClient | PrismaService) {}
+    constructor(
+        private readonly prisma: Prisma.TransactionClient | PrismaService,
+        private readonly written?: Profile[],
+    ) {}
+
+    private wasWritten(profile: Profile): void {
+        if (this.written) this.written.push(profile);
+        else profile.markPersisted();
+    }
 
     async findByAuthSub(authSub: string): Promise<Profile | null> {
         const row = await this.prisma.profile.findUnique({ where: { authSub } });
@@ -66,7 +81,7 @@ export class ProfilePrismaRepository implements IProfileRepository {
                     updatedAt: profile.updatedAt,
                 },
             });
-            profile.markPersisted();
+            this.wasWritten(profile);
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
                 // O adaptador do driver informa o índice violado em `meta`; sem ele vale o e-mail.
@@ -97,7 +112,7 @@ export class ProfilePrismaRepository implements IProfileRepository {
             data: { ...data, updatedAt: profile.updatedAt },
         });
         if (count === 0) throw concurrentChange();
-        profile.markPersisted();
+        this.wasWritten(profile);
     }
 
     async findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]> {

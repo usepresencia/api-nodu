@@ -4,6 +4,7 @@
  * @module setup-env
  * @author presencia.com.br
  */
+import { configureZodLocale } from '@/config/zod-locale.js';
 import { testIssuer } from './support/test-issuer.js';
 
 if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST) {
@@ -18,3 +19,5 @@ process.env.NODU_WORKSPACE_ID = 'agencia-teste';
 process.env.NODU_WORKSPACE_NAME = 'Agência Teste';
 process.env.INITIAL_ADMIN_EMAILS = 'admin@presencia.com.br';
 process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:3000';
+
+configureZodLocale();
