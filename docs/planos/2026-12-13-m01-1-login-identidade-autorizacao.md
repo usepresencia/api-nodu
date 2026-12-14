@@ -22,7 +22,7 @@
 ## Pré-requisitos (fora do código, feitos por quem administra a org e o auth)
 
 - [x] **P1.** No GitHub: Packages > `@usepresencia/auth` > Package settings > Manage Actions access: adicionar `api-nodu` e `web-nodu` com leitura. Sem isso o `npm ci` do CI falha.
-- [ ] **P2.** No `api-auth-presencia`, cadastrar o client em `AUTH_CLIENTS`: `clientId` `web-nodu`, callback `https://<dominio-web>/api/auth/callback` e `http://localhost:3000/api/auth/callback`, retorno do logout = endereço do web, resource `urn:presencia:api-nodu`, audience `api-nodu`, scope `api`, claims `email` e `name`. Guardar `clientSecret` para o `.env.local` do web.
+- [x] **P2.** No `api-auth-presencia`, cadastrar o produto `nodu` no catálogo `products/{produto}` do Firestore (`docker exec -i auth-api node scripts/products.mjs save < nodu.json`): `clientId` `web-nodu`, callback `https://nodu.web.presencia.com.br/api/auth/callback` e `http://localhost:3000/api/auth/callback`, retorno do logout `https://nodu.web.presencia.com.br` e `http://localhost:3000`, resource `urn:presencia:api-nodu`, audience `api-nodu`, scope `api`. E-mail e nome já vão no token de acesso. O segredo fica na VPS em `/srv/auth/secrets/web-nodu.client-secret` e vai para o `AUTH_CLIENT_SECRET` do `.env.local` do web.
 - [ ] **P3.** Redis local para o web: `docker compose up -d redis` na web-nodu (porta 6380).
 
 ## Global Constraints
