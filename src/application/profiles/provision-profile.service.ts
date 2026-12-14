@@ -13,7 +13,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import { emailInUse } from '@/domain/profiles/profile.errors.js';
+import { emailNotVerified } from '@/domain/profiles/profile.errors.js';
 import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
@@ -56,7 +56,7 @@ export class ProvisionProfileService {
     /**
      * Localiza ou cria o perfil; conta nova com e-mail verificado já cadastrado é vinculada a ele.
      *
-     * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail; `CONFLICT` com e-mail já usado e não verificado
+     * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail; `EMAIL_NOT_VERIFIED` com e-mail já cadastrado e não verificado
      */
     async execute(identity: AuthenticatedIdentity): Promise<Profile> {
         if (!identity.email) {
@@ -130,7 +130,7 @@ export class ProvisionProfileService {
 
     private async relink(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
         if (!identity.emailVerified) {
-            throw emailInUse();
+            throw emailNotVerified();
         }
         const previousUid = profile.firebaseUid;
         profile.relink(identity.sub, identity.firebaseUid, this.clock.now());

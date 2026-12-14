@@ -103,4 +103,19 @@ describe('RegisterUserService', () => {
         expect(audit.entries).toEqual([]);
         expect(membership.sync).not.toHaveBeenCalled();
     });
+
+    it('RF-008: o log da falha do Firebase traz o código e nunca a mensagem', async () => {
+        const logged = vi.spyOn(Logger.prototype, 'error');
+        const failure = Object.assign(new Error('ana@x.com sem permissão'), {
+            code: 'auth/insufficient-permission',
+        });
+        const { service } = setup(vi.fn().mockRejectedValue(failure));
+        await expect(
+            service.execute('admin-1', { name: 'Ana', email: 'ana@x.com', roles: [] }),
+        ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+        const message = String(logged.mock.calls[0]?.[0]);
+        expect(message).toContain('Error');
+        expect(message).toContain('auth/insufficient-permission');
+        expect(message).not.toContain('ana@x.com');
+    });
 });

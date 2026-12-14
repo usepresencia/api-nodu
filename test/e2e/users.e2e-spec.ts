@@ -104,13 +104,64 @@ describe('Rotas /users', () => {
         const archivedRes = await http()
             .post(`/api/v1/users/${id}/archive`)
             .set('Authorization', admin)
-            .expect(201);
+            .expect(200);
         expect((archivedRes.body as UserResponse).archivedAt).not.toBeNull();
         expect(await emails(false)).not.toContain('saida@presencia.com.br');
         expect(await emails(true)).toContain('saida@presencia.com.br');
 
-        await http().post(`/api/v1/users/${id}/restore`).set('Authorization', admin).expect(201);
+        await http().post(`/api/v1/users/${id}/restore`).set('Authorization', admin).expect(200);
         expect(await emails(false)).toContain('saida@presencia.com.br');
+    });
+
+    describe('RN-007: o próprio admin não se tranca para fora', () => {
+        const snapshot = async () => ({
+            profiles: await prisma.profile.findMany({ orderBy: { email: 'asc' } }),
+            audit: await prisma.auditLog.count(),
+        });
+        const selfId = async () => {
+            const me = await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+            return (me.body as { id: string }).id;
+        };
+
+        it('arquivar a si mesmo responde 409 CONFLICT e não grava nem audita', async () => {
+            const id = await selfId();
+            const before = await snapshot();
+            const response = await http()
+                .post(`/api/v1/users/${id}/archive`)
+                .set('Authorization', admin)
+                .expect(409);
+            expect(response.body).toMatchObject({ code: 'CONFLICT' });
+            expect(await snapshot()).toEqual(before);
+        });
+
+        it('desativar a si mesmo responde 409 CONFLICT e não grava nem audita', async () => {
+            const id = await selfId();
+            const before = await snapshot();
+            const response = await http()
+                .patch(`/api/v1/users/${id}`)
+                .set('Authorization', admin)
+                .send({ roles: ['admin'], active: false, hiddenScreens: [] })
+                .expect(409);
+            expect(response.body).toMatchObject({ code: 'CONFLICT' });
+            expect(await snapshot()).toEqual(before);
+        });
+    });
+
+    it('conta com o e-mail pré-cadastrado, mas não verificado, não vincula o perfil', async () => {
+        await register('lenta@presencia.com.br').expect(201);
+        const unverified = testIssuer.sign({
+            ...claims('sub-lenta', 'lenta@presencia.com.br'),
+            email_verified: false,
+        });
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${unverified}`)
+            .expect(403);
+        expect(response.body).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+        const profile = await prisma.profile.findFirstOrThrow({
+            where: { email: 'lenta@presencia.com.br' },
+        });
+        expect(profile.authSub).toBeNull();
     });
 
     it('campo desconhecido no corpo responde 400 VALIDATION_ERROR', async () => {

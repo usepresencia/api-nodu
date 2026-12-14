@@ -23,7 +23,7 @@ import {
     updateUserAccessSchema,
     userIdSchema,
 } from '@/presentation/users/users.schemas.js';
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 
 const idPipe = new ZodValidationPipe(userIdSchema);
 
@@ -65,6 +65,7 @@ export class UsersController {
     }
 
     @Post(':id/archive')
+    @HttpCode(200)
     async archive(
         @CurrentProfile() actor: Profile,
         @Param('id', idPipe) id: string,
@@ -73,6 +74,7 @@ export class UsersController {
     }
 
     @Post(':id/restore')
+    @HttpCode(200)
     async restore(
         @CurrentProfile() actor: Profile,
         @Param('id', idPipe) id: string,

@@ -96,12 +96,12 @@ describe('Autenticação', () => {
         expect(await prisma.profile.count()).toBe(1);
     });
 
-    it('outra conta com o mesmo e-mail não verificado recebe 409', async () => {
+    it('outra conta com o mesmo e-mail não verificado recebe 403 EMAIL_NOT_VERIFIED', async () => {
         await get(testIssuer.sign(base)).expect(200);
         const response = await get(
             testIssuer.sign({ ...base, sub: 'sub-2', email_verified: false }),
-        ).expect(409);
-        expect(response.body).toMatchObject({ code: 'CONFLICT' });
+        ).expect(403);
+        expect(response.body).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
     });
 
     it('RF-006: perfil inativo recebe 403 ACCESS_NOT_GRANTED', async () => {

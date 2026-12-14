@@ -20,6 +20,7 @@ describe('statusForCode', () => {
         [ErrorCode.PANEL_FORBIDDEN, 403],
         [ErrorCode.FINANCIAL_FORBIDDEN, 403],
         [ErrorCode.PROFILE_NAME_INVALID, 400],
+        [ErrorCode.EMAIL_NOT_VERIFIED, 403],
     ])('mapeia %s para %i', (code, status) => {
         expect(statusForCode(code)).toBe(status);
     });

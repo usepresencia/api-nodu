@@ -205,7 +205,7 @@ describe('ProvisionProfileService', () => {
         expect(repo.rows.size).toBe(1);
     });
 
-    it('conta nova com e-mail já usado e não verificado responde CONFLICT', async () => {
+    it('conta nova com e-mail já usado e não verificado responde EMAIL_NOT_VERIFIED', async () => {
         const { service } = setup();
         await service.execute({
             sub: 's1',
@@ -221,8 +221,9 @@ describe('ProvisionProfileService', () => {
                 emailVerified: false,
             }),
         ).rejects.toMatchObject({
-            code: 'CONFLICT',
-            message: 'Já existe um perfil com este e-mail. Fale com o administrador.',
+            code: 'EMAIL_NOT_VERIFIED',
+            message:
+                'Confirme seu e-mail para entrar: use “Esqueci minha senha” no login para confirmar o e-mail e definir a senha.',
         });
     });
 

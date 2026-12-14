@@ -74,8 +74,10 @@ export class RegisterUserService {
         try {
             return await this.accounts.ensureAccount(email, name);
         } catch (error) {
+            const code = (error as { code?: unknown }).code;
+            const detail = typeof code === 'string' ? ` (${code})` : '';
             this.logger.error(
-                `Falha ao garantir a conta do login central: ${(error as Error).name}`,
+                `Falha ao garantir a conta do login central: ${(error as Error).name}${detail}`,
             );
             throw new DomainError(
                 ErrorCode.SERVICE_UNAVAILABLE,
