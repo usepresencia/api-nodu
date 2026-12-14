@@ -34,10 +34,7 @@ export const envSchema = z
         /** Conta de serviço do Admin SDK; sem ela vale a credencial padrão da aplicação. */
         FIREBASE_CLIENT_EMAIL: optionalText,
         FIREBASE_PRIVATE_KEY: optionalText,
-        /**
-         * Emulador do Firestore em desenvolvimento. Precisa passar pela validação para o
-         * `ConfigModule` levá-lo ao `process.env`, onde o Admin SDK o procura.
-         */
+        /** Emulador do Firestore em desenvolvimento, lido pelo Admin SDK no `process.env`. */
         FIRESTORE_EMULATOR_HOST: optionalText,
 
         /** Empresa (workspace) da agência no Firestore, onde ficam os membros do produto `nodu`. */

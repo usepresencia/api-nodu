@@ -39,12 +39,3 @@ export function canSeeFinancial(roles: readonly Role[], hiddenScreens: readonly 
     if (hiddenScreens.includes('financial')) return false;
     return roles.some(role => FINANCIAL_ROLES.includes(role));
 }
-
-/** Clientes liberados: nulo vale todos (admin, sem restrição ou lista vazia). */
-export function normalizeAllowedClients(
-    roles: readonly Role[],
-    ids: readonly string[] | null,
-): string[] | null {
-    if (roles.includes('admin') || ids === null || ids.length === 0) return null;
-    return [...new Set(ids)];
-}

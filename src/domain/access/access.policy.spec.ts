@@ -4,12 +4,7 @@
  * @module access.policy.spec
  * @author presencia.com.br
  */
-import {
-    canSeeFinancial,
-    meetsLevel,
-    normalizeAllowedClients,
-    panelLevel,
-} from '@/domain/access/access.policy.js';
+import { canSeeFinancial, meetsLevel, panelLevel } from '@/domain/access/access.policy.js';
 import type { AccessLevel, Panel } from '@/domain/access/panel.js';
 import type { Role } from '@/domain/access/role.js';
 
@@ -73,23 +68,5 @@ describe('canSeeFinancial', () => {
 
     it('RN-004: financeiro oculto esconde até do admin', () => {
         expect(canSeeFinancial(['admin'], ['financial'])).toBe(false);
-    });
-});
-
-describe('normalizeAllowedClients', () => {
-    it('RN-005: sem restrição vê todos', () => {
-        expect(normalizeAllowedClients(['strategy'], null)).toBeNull();
-    });
-
-    it('RN-005: lista vazia vale todos', () => {
-        expect(normalizeAllowedClients(['strategy'], [])).toBeNull();
-    });
-
-    it('RN-005: admin ignora a restrição', () => {
-        expect(normalizeAllowedClients(['admin', 'strategy'], ['a'])).toBeNull();
-    });
-
-    it('RN-005: mantém a lista sem repetidos', () => {
-        expect(normalizeAllowedClients(['strategy'], ['a', 'a', 'b'])).toEqual(['a', 'b']);
     });
 });
