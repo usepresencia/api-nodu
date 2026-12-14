@@ -1,0 +1,25 @@
+# 0010. Pré-cadastro por e-mail com conta no Firebase
+
+## Contexto
+
+O registro mestre (RF-008) deixava pendente como o Admin cadastra uma pessoa. O legado criava o usuário no Supabase com uma senha provisória. Na reescrita o login é do login central (ADR 0006), e a NODU não guarda nem define senhas. As opções eram um convite no IdP ou um pré-cadastro por e-mail. O dono aprovou o pré-cadastro.
+
+## Decisão
+
+- O Admin informa nome, e-mail e papéis em `POST /api/v1/users`. A api-nodu cria o perfil sem `authSub`.
+- Antes da transação, a API garante a conta no Firebase da Presencia: `getUserByEmail` e, se não existir, `createUser({ email, displayName, emailVerified: true })`, sem senha.
+- A pessoa define a senha em "Esqueci minha senha" do login central, o que prova a posse do e-mail.
+- No primeiro login, o vínculo por e-mail verificado liga o `sub` ao perfil ([ADR 0007](0007-vinculo-de-perfil-por-email-verificado.md)).
+- Como o `firebaseUid` já existe no cadastro, a pessoa vira membro da NODU no Firestore nesse momento, e a NODU aparece em `/produtos` desde o primeiro login ([ADR 0009](0009-nodu-na-tela-de-produtos-do-login-central.md)).
+- Dentro de uma transação do Postgres, uma violação de unicidade a aborta. Por isso a criação do perfil usa `createMany({ skipDuplicates: true })` e lê o registro de novo.
+
+## Consequências
+
+- A NODU não gera, envia nem guarda senha provisória.
+- A API passa a escrever no Firebase Auth, além do Firestore, e precisa da conta de serviço com essa permissão.
+- Se a conta no Firebase for criada e a transação falhar, a conta fica sem perfil. Ela não dá acesso, e uma nova tentativa a reaproveita por `getUserByEmail`.
+- Perfil pré-cadastrado só passa a ter `authSub` depois do primeiro login.
+
+## Status
+
+Aceita (14/12/2026).

@@ -6,7 +6,7 @@ Substitui o backend do ERP legado (`luizantoniotrx/erp-presencia`, Next.js + Sup
 
 ## Situação
 
-Login pelo login central, perfis, papéis e acesso por painel, membros da NODU no Firestore para a tela de produtos, rota de saúde, testes unitários e e2e com Firebase Emulators. O plano de trabalho está nas milestones e issues desta repo e no quadro [NODU: Reescrita do ERP](https://github.com/orgs/usepresencia/projects/7).
+Login pelo login central, perfis, papéis e acesso por painel, administração de usuários (pré-cadastro, edição, arquivar e restaurar), auditoria das mudanças de perfil e registro de acessos, membros da NODU no Firestore para a tela de produtos, rota de saúde, testes unitários e e2e com Firebase Emulators. O plano de trabalho está nas milestones e issues desta repo e no quadro [NODU: Reescrita do ERP](https://github.com/orgs/usepresencia/projects/7).
 
 | Documento                                              | Conteúdo                                                                                |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
@@ -44,6 +44,18 @@ Perfil ativo com papel vira membro do produto `nodu` em `workspaces/{NODU_WORKSP
 | `GET /api/v1/me`                  | Próprio perfil com o nível em cada painel e o acesso ao financeiro |
 | `PATCH /api/v1/me`                | Troca o próprio nome (2 a 80 caracteres)                           |
 | `GET /api/v1/profiles/names?ids=` | Id e nome de até 200 perfis                                        |
+
+Administração de usuários, auditoria e registro de acesso ([ADR 0010](docs/adr/0010-pre-cadastro-por-email-com-conta-no-firebase.md) e [ADR 0011](docs/adr/0011-auditoria-por-unidade-de-trabalho.md)). As rotas de papel respondem 403 `FORBIDDEN` a quem não o tem:
+
+| Rota                                          | Quem              | O que faz                                                     |
+| --------------------------------------------- | ----------------- | ------------------------------------------------------------- |
+| `GET /api/v1/users?archived=`                 | Admin             | Lista as pessoas, ativas ou arquivadas                        |
+| `POST /api/v1/users`                          | Admin             | Pré-cadastra pessoa (nome, e-mail e papéis) e garante a conta |
+| `PATCH /api/v1/users/:id`                     | Admin             | Edita papéis e acessos                                        |
+| `POST /api/v1/users/:id/archive` e `/restore` | Admin             | Arquiva e restaura (exclusão lógica)                          |
+| `POST /api/v1/accesses`                       | Logado            | Registra o login (204, repetição em 30 min conta uma vez)     |
+| `GET /api/v1/audit/changes`                   | Admin             | Últimas 80 mudanças auditadas                                 |
+| `GET /api/v1/audit/accesses`                  | Admin, Estratégia | Últimos 80 acessos                                            |
 
 ## Rodando localmente
 
