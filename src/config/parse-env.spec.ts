@@ -34,6 +34,22 @@ describe('parseEnv', () => {
         expect(() => parseEnv({})).toThrow(/Ambiente inválido: DATABASE_URL/);
     });
 
+    it('mantém o FIRESTORE_EMULATOR_HOST para o Admin SDK achar o emulador', () => {
+        expect(parseEnv({ ...VALID, FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' })).toMatchObject({
+            FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+        });
+    });
+
+    it('recusa o emulador do Firestore em produção', () => {
+        expect(() =>
+            parseEnv({
+                ...VALID,
+                NODE_ENV: 'production',
+                FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+            }),
+        ).toThrow(/FIRESTORE_EMULATOR_HOST/);
+    });
+
     it('recusa o ambiente sem AUTH_ISSUER válido', () => {
         expect(() => parseEnv({ ...VALID, AUTH_ISSUER: 'não é url' })).toThrow(/AUTH_ISSUER/);
     });

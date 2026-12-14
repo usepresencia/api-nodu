@@ -34,6 +34,11 @@ export const envSchema = z
         /** Conta de serviço do Admin SDK; sem ela vale a credencial padrão da aplicação. */
         FIREBASE_CLIENT_EMAIL: optionalText,
         FIREBASE_PRIVATE_KEY: optionalText,
+        /**
+         * Emulador do Firestore em desenvolvimento. Precisa passar pela validação para o
+         * `ConfigModule` levá-lo ao `process.env`, onde o Admin SDK o procura.
+         */
+        FIRESTORE_EMULATOR_HOST: optionalText,
 
         /** Empresa (workspace) da agência no Firestore, onde ficam os membros do produto `nodu`. */
         NODU_WORKSPACE_ID: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'NODU_WORKSPACE_ID inválido'),
@@ -42,6 +47,10 @@ export const envSchema = z
     .refine(env => Boolean(env.FIREBASE_CLIENT_EMAIL) === Boolean(env.FIREBASE_PRIVATE_KEY), {
         message: 'FIREBASE_CLIENT_EMAIL e FIREBASE_PRIVATE_KEY devem ser definidas juntas',
         path: ['FIREBASE_CLIENT_EMAIL'],
+    })
+    .refine(env => env.NODE_ENV !== 'production' || !env.FIRESTORE_EMULATOR_HOST, {
+        message: 'FIRESTORE_EMULATOR_HOST não pode ser usada em produção',
+        path: ['FIRESTORE_EMULATOR_HOST'],
     });
 
 /** Variáveis de ambiente já validadas. */
