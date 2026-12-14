@@ -10,7 +10,9 @@ O registro mestre (RF-008) deixava pendente como o Admin cadastra uma pessoa. O 
 - Antes da transação, a API garante a conta no Firebase da Presencia: `getUserByEmail` e, se não existir, `createUser({ email, displayName, emailVerified: true })`, sem senha.
 - A pessoa define a senha em "Esqueci minha senha" do login central, o que prova a posse do e-mail.
 - No primeiro login, o vínculo por e-mail verificado liga o `sub` ao perfil ([ADR 0007](0007-vinculo-de-perfil-por-email-verificado.md)).
-- Como o `firebaseUid` já existe no cadastro, a pessoa vira membro da NODU no Firestore nesse momento, e a NODU aparece em `/produtos` desde o primeiro login ([ADR 0009](0009-nodu-na-tela-de-produtos-do-login-central.md)).
+- Como o `firebaseUid` já existe no cadastro, a pessoa vira membro da NODU no Firestore já no pré-cadastro, e a NODU aparece em `/produtos` desde o primeiro login ([ADR 0009](0009-nodu-na-tela-de-produtos-do-login-central.md)).
+- E-mail já usado por qualquer perfil, mesmo arquivado, é recusado com `CONFLICT` ("Já existe um perfil com este e-mail. Fale com o administrador.") antes de qualquer chamada ao Firebase.
+- Falha no Firebase responde `SERVICE_UNAVAILABLE` ("Não foi possível concluir esta operação.") e nenhum perfil é gravado.
 - Dentro de uma transação do Postgres, uma violação de unicidade a aborta. Por isso a criação do perfil usa `createMany({ skipDuplicates: true })` e lê o registro de novo.
 
 ## Consequências
