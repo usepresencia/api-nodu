@@ -4,7 +4,7 @@
  * @module bearer-token.spec
  * @author presencia.com.br
  */
-import { extractBearerToken } from '@/infrastructure/auth/bearer-token.js';
+import { extractBearerToken } from '@/presentation/auth/bearer-token.js';
 import { UnauthorizedException } from '@nestjs/common';
 
 describe('extractBearerToken', () => {

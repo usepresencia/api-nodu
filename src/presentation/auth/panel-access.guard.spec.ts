@@ -8,9 +8,9 @@ import type { AccessLevel, Panel } from '@/domain/access/panel.js';
 import type { Role } from '@/domain/access/role.js';
 import type { Screen } from '@/domain/access/screen.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import { PanelAccessGuard } from '@/infrastructure/auth/panel-access.guard.js';
-import { RequireFinancial } from '@/infrastructure/auth/require-financial.decorator.js';
-import { RequirePanel } from '@/infrastructure/auth/require-panel.decorator.js';
+import { PanelAccessGuard } from '@/presentation/auth/panel-access.guard.js';
+import { RequireFinancial } from '@/presentation/auth/require-financial.decorator.js';
+import { RequirePanel } from '@/presentation/auth/require-panel.decorator.js';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 

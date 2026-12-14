@@ -8,7 +8,7 @@ import {
     CORRELATION_HEADER,
     correlationIdMiddleware,
     resolveCorrelationId,
-} from '@/infrastructure/logging/correlation-id.js';
+} from '@/presentation/common/correlation-id.js';
 import type { NextFunction, Request, Response } from 'express';
 
 const UUID = /^[0-9a-f-]{36}$/;

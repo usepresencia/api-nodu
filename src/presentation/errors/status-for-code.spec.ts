@@ -1,10 +1,11 @@
 /**
  * Testes do mapa de códigos de erro para status HTTP.
  *
- * @module error-codes.spec
+ * @module status-for-code.spec
  * @author presencia.com.br
  */
-import { ErrorCode, statusForCode } from '@/domain/errors/error-codes.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { statusForCode } from '@/presentation/errors/status-for-code.js';
 
 describe('statusForCode', () => {
     it.each([

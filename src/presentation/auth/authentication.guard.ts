@@ -5,13 +5,16 @@
  * @author presencia.com.br
  */
 import { ProvisionProfileService } from '@/application/profiles/provision-profile.service.js';
+import {
+    ACCESS_TOKEN_VERIFIER,
+    type IAccessTokenVerifier,
+} from '@/domain/auth/access-token.gateway.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
-import { AccessTokenVerifier } from '@/infrastructure/auth/access-token.verifier.js';
-import type { AuthenticatedRequest } from '@/infrastructure/auth/auth-request.types.js';
-import { extractBearerToken } from '@/infrastructure/auth/bearer-token.js';
-import { isPublicRoute } from '@/infrastructure/auth/is-public-route.js';
-import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
+import type { AuthenticatedRequest } from '@/presentation/auth/auth-request.types.js';
+import { extractBearerToken } from '@/presentation/auth/bearer-token.js';
+import { isPublicRoute } from '@/presentation/auth/is-public-route.js';
+import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 /** Autentica toda rota que não seja `@Public()` e barra perfil inativo ou arquivado. */
@@ -19,7 +22,7 @@ import { Reflector } from '@nestjs/core';
 export class AuthenticationGuard implements CanActivate {
     constructor(
         private readonly reflector: Reflector,
-        private readonly verifier: AccessTokenVerifier,
+        @Inject(ACCESS_TOKEN_VERIFIER) private readonly verifier: IAccessTokenVerifier,
         private readonly provisioner: ProvisionProfileService,
     ) {}
 

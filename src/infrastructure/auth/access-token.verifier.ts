@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import type { Env } from '@/config/env.schema.js';
+import type { IAccessTokenVerifier } from '@/domain/auth/access-token.gateway.js';
 import {
     ForbiddenException,
     Injectable,
@@ -23,7 +24,7 @@ const SCOPE = 'api';
  * mesmo projeto Firebase da API.
  */
 @Injectable()
-export class AccessTokenVerifier {
+export class AccessTokenVerifier implements IAccessTokenVerifier {
     private readonly logger = new Logger(AccessTokenVerifier.name);
     private readonly check: (token: string) => Promise<AuthenticatedPerson>;
     private readonly firebaseProject: string;

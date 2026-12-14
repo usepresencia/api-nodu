@@ -4,7 +4,7 @@
  * @module is-public-route
  * @author presencia.com.br
  */
-import { IS_PUBLIC_KEY } from '@/infrastructure/auth/public.decorator.js';
+import { IS_PUBLIC_KEY } from '@/presentation/auth/public.decorator.js';
 import type { ExecutionContext } from '@nestjs/common';
 import type { Reflector } from '@nestjs/core';
 

@@ -1,7 +1,7 @@
 /**
  * Lista de e-mails que nascem administradores no primeiro acesso.
  *
- * @module initial-admins.config
+ * @module initial-admins
  * @author presencia.com.br
  */
 

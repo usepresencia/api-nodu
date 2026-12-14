@@ -5,7 +5,8 @@
  * @author presencia.com.br
  */
 import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode, statusForCode } from '@/domain/errors/error-codes.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { statusForCode } from '@/presentation/errors/status-for-code.js';
 import { HttpException } from '@nestjs/common';
 
 const CODE_BY_STATUS: Record<number, ErrorCode> = {

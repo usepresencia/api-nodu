@@ -1,10 +1,10 @@
 /**
  * Testes da lista de e-mails dos administradores iniciais.
  *
- * @module initial-admins.config.spec
+ * @module initial-admins.spec
  * @author presencia.com.br
  */
-import { parseInitialAdmins } from '@/config/initial-admins.config.js';
+import { parseInitialAdmins } from '@/application/profiles/initial-admins.js';
 
 describe('parseInitialAdmins', () => {
     it('separa por vírgula, apara e põe em minúsculas', () => {

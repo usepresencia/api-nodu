@@ -1,0 +1,24 @@
+/**
+ * Contrato de quem valida o access token emitido pelo login central.
+ *
+ * @module access-token.gateway
+ * @author presencia.com.br
+ */
+
+/** Token de injeção do `IAccessTokenVerifier`. */
+export const ACCESS_TOKEN_VERIFIER = Symbol('IAccessTokenVerifier');
+
+/** Pessoa identificada por um access token válido. */
+export type VerifiedPerson = {
+    sub: string;
+    firebaseUid: string;
+    email?: string;
+    emailVerified: boolean;
+    name?: string;
+};
+
+/** Valida o access token e identifica a pessoa. */
+export interface IAccessTokenVerifier {
+    /** Devolve a pessoa do token ou lança o erro que explica a recusa. */
+    verify(token: string): Promise<VerifiedPerson>;
+}

@@ -5,8 +5,8 @@
  * @author presencia.com.br
  */
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import { AuthenticationGuard } from '@/infrastructure/auth/authentication.guard.js';
-import { IS_PUBLIC_KEY } from '@/infrastructure/auth/public.decorator.js';
+import { AuthenticationGuard } from '@/presentation/auth/authentication.guard.js';
+import { IS_PUBLIC_KEY } from '@/presentation/auth/public.decorator.js';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
@@ -37,7 +37,7 @@ function guard(profile: Profile) {
     return {
         verify,
         execute,
-        guard: new AuthenticationGuard(new Reflector(), { verify } as never, { execute } as never),
+        guard: new AuthenticationGuard(new Reflector(), { verify }, { execute } as never),
     };
 }
 

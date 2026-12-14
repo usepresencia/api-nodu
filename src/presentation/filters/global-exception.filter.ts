@@ -6,7 +6,7 @@
  */
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
-import { CORRELATION_HEADER } from '@/infrastructure/logging/correlation-id.js';
+import { CORRELATION_HEADER } from '@/presentation/common/correlation-id.js';
 import { classifyException } from '@/presentation/errors/exception-classifier.js';
 import {
     type ArgumentsHost,

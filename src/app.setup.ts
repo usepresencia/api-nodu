@@ -6,7 +6,10 @@
  */
 import { buildCorsOptions, parseCorsOrigins } from '@/config/cors.config.js';
 import type { Env } from '@/config/env.schema.js';
-import { correlationIdMiddleware } from '@/infrastructure/logging/correlation-id.js';
+import {
+    CORRELATION_HEADER,
+    correlationIdMiddleware,
+} from '@/presentation/common/correlation-id.js';
 import { GlobalExceptionFilter } from '@/presentation/filters/global-exception.filter.js';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -18,7 +21,9 @@ export function configureApp(app: NestExpressApplication): void {
     app.use(correlationIdMiddleware);
     app.setGlobalPrefix('api/v1');
     app.enableCors(
-        buildCorsOptions(parseCorsOrigins(config.get('CORS_ALLOWED_ORIGINS', { infer: true }))),
+        buildCorsOptions(parseCorsOrigins(config.get('CORS_ALLOWED_ORIGINS', { infer: true })), [
+            CORRELATION_HEADER,
+        ]),
     );
     app.useGlobalFilters(new GlobalExceptionFilter());
 }

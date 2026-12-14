@@ -38,7 +38,26 @@ describe('regra de dependência das camadas', () => {
     });
 
     it('a aplicação depende só do domínio', () => {
-        expect(forbiddenImports('application', ['@/infrastructure', '@/presentation'])).toEqual([]);
+        expect(
+            forbiddenImports('application', ['@/config', '@/infrastructure', '@/presentation']),
+        ).toEqual([]);
+    });
+
+    it('a apresentação depende só da aplicação e do domínio', () => {
+        expect(forbiddenImports('presentation', ['@/infrastructure'])).toEqual([]);
+    });
+
+    it('a configuração não depende das camadas', () => {
+        expect(
+            forbiddenImports('config', ['@/application', '@/infrastructure', '@/presentation']),
+        ).toEqual([]);
+    });
+
+    it('o domínio não conhece status HTTP', () => {
+        const http = sourceFiles(join('src', 'domain')).filter(file =>
+            /\b(40[0-9]|50[0-9])\b/.test(readFileSync(file, 'utf8')),
+        );
+        expect(http).toEqual([]);
     });
 
     it('a infraestrutura não depende da apresentação', () => {

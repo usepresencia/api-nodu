@@ -6,7 +6,7 @@
  */
 import { RenameOwnProfileService } from '@/application/profiles/rename-own-profile.service.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-import { CurrentProfile } from '@/infrastructure/auth/current-profile.decorator.js';
+import { CurrentProfile } from '@/presentation/auth/current-profile.decorator.js';
 import { type MeResponse, toMeResponse } from '@/presentation/me/me.mapper.js';
 import { type RenameMeInput, renameMeSchema } from '@/presentation/me/me.schemas.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';

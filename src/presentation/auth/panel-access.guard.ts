@@ -8,12 +8,12 @@ import { canSeeFinancial, meetsLevel, panelLevel } from '@/domain/access/access.
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-import type { AuthenticatedRequest } from '@/infrastructure/auth/auth-request.types.js';
-import { REQUIRED_FINANCIAL_KEY } from '@/infrastructure/auth/require-financial.decorator.js';
+import type { AuthenticatedRequest } from '@/presentation/auth/auth-request.types.js';
+import { REQUIRED_FINANCIAL_KEY } from '@/presentation/auth/require-financial.decorator.js';
 import {
     type PanelRequirement,
     REQUIRED_PANEL_KEY,
-} from '@/infrastructure/auth/require-panel.decorator.js';
+} from '@/presentation/auth/require-panel.decorator.js';
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 

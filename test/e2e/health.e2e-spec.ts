@@ -6,7 +6,7 @@
  */
 import { AppModule } from '@/app.module.js';
 import { configureApp } from '@/app.setup.js';
-import { CORRELATION_HEADER } from '@/infrastructure/logging/correlation-id.js';
+import { CORRELATION_HEADER } from '@/presentation/common/correlation-id.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { clearEmulators } from '@test/e2e/support/firebase-emulator.js';
