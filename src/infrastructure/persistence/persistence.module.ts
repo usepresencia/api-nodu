@@ -5,9 +5,11 @@
  * @author presencia.com.br
  */
 import { DATABASE_HEALTH } from '@/domain/health/database-health.gateway.js';
+import { ACCESS_LOG_REPOSITORY } from '@/domain/repositories/access-log.repository.interface.js';
 import { AUDIT_LOG_REPOSITORY } from '@/domain/repositories/audit-log.repository.interface.js';
 import { PROFILE_REPOSITORY } from '@/domain/repositories/profile.repository.interface.js';
 import { UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
+import { AccessLogPrismaRepository } from '@/infrastructure/persistence/access-log.prisma.repository.js';
 import { AuditLogPrismaRepository } from '@/infrastructure/persistence/audit-log.prisma.repository.js';
 import { PrismaDatabaseHealth } from '@/infrastructure/persistence/prisma-database.health.js';
 import { PrismaUnitOfWork } from '@/infrastructure/persistence/prisma-unit-of-work.js';
@@ -30,12 +32,23 @@ import { Global, Module } from '@nestjs/common';
             inject: [PrismaService],
         },
         {
+            provide: ACCESS_LOG_REPOSITORY,
+            useFactory: (prisma: PrismaService) => new AccessLogPrismaRepository(prisma),
+            inject: [PrismaService],
+        },
+        {
             provide: UNIT_OF_WORK,
             useFactory: (prisma: PrismaService) => new PrismaUnitOfWork(prisma),
             inject: [PrismaService],
         },
         { provide: DATABASE_HEALTH, useClass: PrismaDatabaseHealth },
     ],
-    exports: [PROFILE_REPOSITORY, AUDIT_LOG_REPOSITORY, UNIT_OF_WORK, DATABASE_HEALTH],
+    exports: [
+        PROFILE_REPOSITORY,
+        AUDIT_LOG_REPOSITORY,
+        ACCESS_LOG_REPOSITORY,
+        UNIT_OF_WORK,
+        DATABASE_HEALTH,
+    ],
 })
 export class PersistenceModule {}

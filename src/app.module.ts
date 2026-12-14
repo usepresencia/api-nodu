@@ -10,6 +10,7 @@ import { FirebaseModule } from '@/infrastructure/firebase/firebase.module.js';
 import { PersistenceModule } from '@/infrastructure/persistence/persistence.module.js';
 import { PrismaModule } from '@/infrastructure/persistence/prisma.module.js';
 import { TimeModule } from '@/infrastructure/time/time.module.js';
+import { AuditModule } from '@/presentation/audit/audit.module.js';
 import { AuthModule } from '@/presentation/auth/auth.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
 import { MeModule } from '@/presentation/me/me.module.js';
@@ -32,6 +33,7 @@ import { ConfigModule } from '@nestjs/config';
         MeModule,
         ProfilesModule,
         UsersModule,
+        AuditModule,
     ],
 })
 export class AppModule {}

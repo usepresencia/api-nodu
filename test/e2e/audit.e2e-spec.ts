@@ -1,0 +1,151 @@
+/**
+ * Teste e2e do registro de acessos e da leitura do registro do sistema.
+ *
+ * @module audit.e2e-spec
+ * @author presencia.com.br
+ */
+import { AppModule } from '@/app.module.js';
+import { configureApp } from '@/app.setup.js';
+import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { resetDatabase } from './support/database.js';
+import { testIssuer } from './support/test-issuer.js';
+
+const claims = (sub: string, email: string) => ({
+    sub,
+    firebase_uid: `fb-${sub}`,
+    firebase_project: 'demo-nodu',
+    email,
+    email_verified: true,
+    name: 'Pessoa',
+});
+
+describe('Rotas /accesses e /audit', () => {
+    let app: NestExpressApplication;
+    let prisma: PrismaService;
+    const admin = `Bearer ${testIssuer.sign(claims('sub-admin', 'admin@presencia.com.br'))}`;
+    const sales = `Bearer ${testIssuer.sign(claims('sub-sales', 'vendas@presencia.com.br'))}`;
+    const strategy = `Bearer ${testIssuer.sign(claims('sub-strat', 'estrategia@presencia.com.br'))}`;
+    const http = () => request(app.getHttpServer());
+    const login = (token: string, body: object = {}) =>
+        http().post('/api/v1/accesses').set('Authorization', token).send(body);
+
+    beforeAll(async () => {
+        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+        app = moduleRef.createNestApplication<NestExpressApplication>();
+        configureApp(app);
+        await app.init();
+        prisma = app.get(PrismaService);
+    });
+
+    beforeEach(async () => {
+        await resetDatabase(prisma);
+        await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+        await http().get('/api/v1/me').set('Authorization', sales).expect(200);
+        await http().get('/api/v1/me').set('Authorization', strategy).expect(200);
+        await prisma.profile.updateMany({
+            where: { email: 'vendas@presencia.com.br' },
+            data: { roles: ['sales'] },
+        });
+        await prisma.profile.updateMany({
+            where: { email: 'estrategia@presencia.com.br' },
+            data: { roles: ['strategy'] },
+        });
+    });
+
+    afterAll(async () => {
+        await app.close();
+    });
+
+    it('RN-036: dois logins iguais em 30 minutos gravam uma linha', async () => {
+        const body = {
+            ip: '177.10.20.30',
+            userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0',
+        };
+        await login(sales, body).expect(204);
+        await login(sales, body).expect(204);
+        const rows = await prisma.accessLog.findMany();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+            kind: 'login',
+            who: 'team',
+            ipPrefix: '177.10.20.x',
+            device: 'Computador · Chrome · Windows',
+        });
+    });
+
+    it('RN-036: aparelho diferente grava outra linha', async () => {
+        await login(sales, { userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0' }).expect(204);
+        await login(sales, { userAgent: 'Mozilla/5.0 (Android 14) Mobile Firefox/120.0' }).expect(
+            204,
+        );
+        expect(await prisma.accessLog.count()).toBe(2);
+    });
+
+    it('RN-036: falha ao gravar não muda a resposta 204', async () => {
+        await prisma.$executeRawUnsafe('ALTER TABLE access_log RENAME TO access_log_off');
+        try {
+            await login(sales).expect(204);
+        } finally {
+            await prisma.$executeRawUnsafe('ALTER TABLE access_log_off RENAME TO access_log');
+        }
+    });
+
+    it('corpo inválido em POST /accesses responde 400 VALIDATION_ERROR', async () => {
+        const response = await login(sales, { ip: 'x'.repeat(65) }).expect(400);
+        expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+        await login(sales, { extra: 1 }).expect(400);
+    });
+
+    it('RF-023: alterações só para admin; acessos para admin e strategy', async () => {
+        await http().get('/api/v1/audit/changes').set('Authorization', admin).expect(200);
+        await http().get('/api/v1/audit/changes').set('Authorization', strategy).expect(403);
+        await http().get('/api/v1/audit/changes').set('Authorization', sales).expect(403);
+        await http().get('/api/v1/audit/accesses').set('Authorization', admin).expect(200);
+        await http().get('/api/v1/audit/accesses').set('Authorization', strategy).expect(200);
+        await http().get('/api/v1/audit/accesses').set('Authorization', sales).expect(403);
+    });
+
+    it('RF-023: devolve no máximo 80 itens, do mais recente ao mais antigo', async () => {
+        const profile = await prisma.profile.findFirstOrThrow({
+            where: { email: 'vendas@presencia.com.br' },
+        });
+        await prisma.accessLog.createMany({
+            data: Array.from({ length: 85 }, (_, i) => ({
+                kind: 'login' as const,
+                who: 'team' as const,
+                profileId: profile.id,
+                device: `d${i}`,
+                occurredAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+            })),
+        });
+        const response = await http()
+            .get('/api/v1/audit/accesses')
+            .set('Authorization', admin)
+            .expect(200);
+        const items = response.body as { device: string; profile: { name: string } | null }[];
+        expect(items).toHaveLength(80);
+        expect(items[0]?.device).toBe('d84');
+        expect(items[79]?.device).toBe('d5');
+        expect(items[0]?.profile).toMatchObject({ name: expect.any(String) as string });
+    });
+
+    it('RF-023: alterações trazem autor, id em texto e before/after crus', async () => {
+        const response = await http()
+            .get('/api/v1/audit/changes')
+            .set('Authorization', admin)
+            .expect(200);
+        const items = response.body as {
+            id: string;
+            actor: { name: string } | null;
+            entity: string;
+            after: unknown;
+        }[];
+        expect(items.length).toBeGreaterThan(0);
+        expect(typeof items[0]?.id).toBe('string');
+        expect(items[0]).toHaveProperty('before');
+        expect(items[0]?.after).toBeDefined();
+    });
+});
