@@ -28,4 +28,17 @@ describe('violatedUniqueFields', () => {
         expect(violatedUniqueFields(undefined)).toEqual([]);
         expect(violatedUniqueFields({ outra: 1 })).toEqual([]);
     });
+
+    it('formatos malformados devolvem lista vazia, sem lançar', () => {
+        for (const meta of [
+            null,
+            'texto',
+            { driverAdapterError: 'x' },
+            { driverAdapterError: { cause: null } },
+            { driverAdapterError: { cause: { constraint: { index: 5 } } } },
+            { target: [1, 2] },
+        ]) {
+            expect(violatedUniqueFields(meta)).toEqual([]);
+        }
+    });
 });

@@ -11,18 +11,25 @@ import type {
 } from '@/domain/repositories/access-log.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 
+/** Chave do lock do registro: só registros idênticos (mesmo aparelho e prefixo de IP) disputam. */
+export const accessLockKey = (entry: AccessEntry) =>
+    `access_log:${entry.kind}:${entry.who}:${entry.profileId ?? ''}:${entry.device}:${entry.ipPrefix ?? ''}`;
+
 /** Implementação Prisma do `IAccessLogRepository`; só insere e lê. */
 export class AccessLogPrismaRepository implements IAccessLogRepository {
     constructor(private readonly prisma: PrismaService) {}
 
     /**
-     * Consulta e grava dentro de uma transação com `pg_advisory_xact_lock` por pessoa: logins iguais
-     * simultâneos esperam um ao outro e só o primeiro grava (RN-036), sem mudar o esquema.
+     * Consulta e grava numa transação com `pg_try_advisory_xact_lock` por registro idêntico (RN-036,
+     * sem mudar o esquema). Se o lock já está com outro login igual, ele está gravando agora: este é
+     * pulado, sem esperar (não há fila de locks que estoure o tempo da transação sob rajada).
      */
     recordUnlessRecent(entry: AccessEntry, since: Date): Promise<boolean> {
         return this.prisma.$transaction(async tx => {
-            const key = `access_log:${entry.kind}:${entry.who}:${entry.profileId ?? ''}`;
-            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+            const [{ locked }] = await tx.$queryRaw<
+                { locked: boolean }[]
+            >`SELECT pg_try_advisory_xact_lock(hashtextextended(${accessLockKey(entry)}, 0)) AS locked`;
+            if (!locked) return false;
             const recent = await tx.accessLog.findFirst({
                 where: {
                     kind: entry.kind,

@@ -10,6 +10,7 @@ import {
     ACCESS_LOG_REPOSITORY,
     type IAccessLogRepository,
 } from '@/domain/repositories/access-log.repository.interface.js';
+import { accessLockKey } from '@/infrastructure/persistence/access-log.prisma.repository.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -81,15 +82,6 @@ describe('Rotas /accesses e /audit', () => {
         });
     });
 
-    it('RN-036: logins iguais ao mesmo tempo gravam uma linha só', async () => {
-        const body = {
-            ip: '177.10.20.30',
-            userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0',
-        };
-        await Promise.all(Array.from({ length: 8 }, () => login(sales, body).expect(204)));
-        expect(await prisma.accessLog.count()).toBe(1);
-    });
-
     it('RN-036: o repositório grava uma linha só quando muitas chegam juntas', async () => {
         const repo = app.get<IAccessLogRepository>(ACCESS_LOG_REPOSITORY);
         const profile = await prisma.profile.findFirstOrThrow({
@@ -110,6 +102,33 @@ describe('Rotas /accesses e /audit', () => {
             Array.from({ length: 20 }, () => repo.recordUnlessRecent(entry, since)),
         );
         expect(results.filter(Boolean)).toHaveLength(1);
+        expect(await prisma.accessLog.count()).toBe(1);
+    });
+
+    it('RN-036: se outro registro igual está em andamento, este é pulado sem esperar', async () => {
+        const repo = app.get<IAccessLogRepository>(ACCESS_LOG_REPOSITORY);
+        const profile = await prisma.profile.findFirstOrThrow({
+            where: { email: 'vendas@presencia.com.br' },
+        });
+        const entry = {
+            kind: 'login' as const,
+            who: 'team' as const,
+            profileId: profile.id,
+            device: 'Computador · Chrome',
+            ipPrefix: '177.10.20.x',
+            city: null,
+            region: null,
+            country: null,
+        };
+        const since = new Date(Date.now() - 30 * 60 * 1000);
+        await prisma.$transaction(async tx => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${accessLockKey(entry)}, 0))`;
+            expect(await repo.recordUnlessRecent(entry, since)).toBe(false);
+            // Outro aparelho não depende desse registro e grava.
+            expect(
+                await repo.recordUnlessRecent({ ...entry, device: 'Celular · Safari' }, since),
+            ).toBe(true);
+        });
         expect(await prisma.accessLog.count()).toBe(1);
     });
 

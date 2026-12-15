@@ -5,16 +5,24 @@
  * @author presencia.com.br
  */
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;
+
 /**
- * Campos ou índice violados. Com o adaptador pg do Prisma 7 não há `target`: o índice vem em
- * `meta.driverAdapterError.cause.constraint.index` (ex.: `profiles_firebase_uid_key`).
+ * Campos ou índice violados.
+ *
+ * Esta é a única dependência do formato interno do erro do adaptador pg do Prisma 7, que não envia
+ * `meta.target`: o índice vem em `meta.driverAdapterError.cause.constraint.index` (ex.:
+ * `profiles_firebase_uid_key`). Formato observado no e2e `profile-repository` ("conta do login
+ * central já ligada a outro perfil"), que serve de canário se o adaptador mudar. Formato
+ * desconhecido devolve lista vazia, e quem chama trata como erro inesperado.
  */
-export function violatedUniqueFields(meta: Record<string, unknown> | undefined): string[] {
-    const target = meta?.target;
+export function violatedUniqueFields(meta: unknown): string[] {
+    if (!isRecord(meta)) return [];
+    const { target, driverAdapterError } = meta;
     if (Array.isArray(target)) return target.filter((t): t is string => typeof t === 'string');
     if (typeof target === 'string') return [target];
-    const adapter = meta?.driverAdapterError as
-        { cause?: { constraint?: { index?: unknown } } } | undefined;
-    const index = adapter?.cause?.constraint?.index;
-    return typeof index === 'string' ? [index] : [];
+    if (!isRecord(driverAdapterError) || !isRecord(driverAdapterError.cause)) return [];
+    const { constraint } = driverAdapterError.cause;
+    return isRecord(constraint) && typeof constraint.index === 'string' ? [constraint.index] : [];
 }

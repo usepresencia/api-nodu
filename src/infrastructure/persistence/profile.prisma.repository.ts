@@ -85,10 +85,10 @@ export class ProfilePrismaRepository implements IProfileRepository {
             this.wasWritten(profile);
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-                // Sem informação do índice violado, vale a mensagem do e-mail.
-                throw violatedUniqueFields(error.meta).some(field => field.includes('firebase_uid'))
-                    ? firebaseUidInUse()
-                    : emailInUse();
+                const fields = violatedUniqueFields(error.meta);
+                if (fields.some(field => field.includes('firebase_uid'))) throw firebaseUidInUse();
+                if (fields.some(field => field.includes('email'))) throw emailInUse();
+                // Índice que não conhecemos (ou formato novo do adaptador): erro inesperado, vira 500.
             }
             throw error;
         }
