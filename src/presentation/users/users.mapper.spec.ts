@@ -32,7 +32,7 @@ describe('toUserResponse', () => {
     });
 
     it('RF-061: perfil arquivado traz archivedAt em ISO e não é pendente com authSub', () => {
-        const profile = Profile.restore({
+        const profile = Profile.rehydrate({
             ...Profile.create({
                 id: 'p2',
                 authSub: 's',

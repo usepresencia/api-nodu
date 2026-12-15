@@ -24,7 +24,7 @@ describe('ListUsersService', () => {
         const repo = new InMemoryProfileRepository();
         const zeca = make('z', 'Zeca');
         const bia = make('b', 'Bia');
-        const inativo = Profile.restore({ ...make('i', 'Caio').toProps(), active: false });
+        const inativo = Profile.rehydrate({ ...make('i', 'Caio').toProps(), active: false });
         const arquivado = make('a', 'Ana');
         arquivado.archive(now);
         for (const p of [zeca, bia, inativo, arquivado]) await repo.save(p);

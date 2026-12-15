@@ -68,7 +68,7 @@ describe('AuthenticationGuard', () => {
     });
 
     it('RF-006: perfil bloqueado recebe 403 ACCESS_NOT_GRANTED', async () => {
-        const blocked = Profile.restore({ ...active.toProps(), active: false });
+        const blocked = Profile.rehydrate({ ...active.toProps(), active: false });
         const { guard: g } = guard(blocked);
         await expect(
             g.canActivate(context({ authorization: 'Bearer tok' }).ctx),

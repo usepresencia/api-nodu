@@ -16,17 +16,17 @@ export class InMemoryProfileRepository implements IProfileRepository {
 
     findByAuthSub(authSub: string): Promise<Profile | null> {
         const found = [...this.rows.values()].find(p => p.authSub === authSub);
-        return Promise.resolve(found ? Profile.restore(found.toProps()) : null);
+        return Promise.resolve(found ? Profile.rehydrate(found.toProps()) : null);
     }
 
     findByEmail(email: string): Promise<Profile | null> {
         const found = [...this.rows.values()].find(p => p.email === email);
-        return Promise.resolve(found ? Profile.restore(found.toProps()) : null);
+        return Promise.resolve(found ? Profile.rehydrate(found.toProps()) : null);
     }
 
     findById(id: string): Promise<Profile | null> {
         const found = this.rows.get(id);
-        return Promise.resolve(found ? Profile.restore(found.toProps()) : null);
+        return Promise.resolve(found ? Profile.rehydrate(found.toProps()) : null);
     }
 
     async createIfAbsent(profile: Profile): Promise<Profile> {
@@ -34,8 +34,8 @@ export class InMemoryProfileRepository implements IProfileRepository {
             throw new Error('createIfAbsent exige um perfil com authSub.');
         const existing = await this.findByAuthSub(profile.authSub);
         if (existing) return existing;
-        this.rows.set(profile.id, Profile.restore(profile.toProps()));
-        return Profile.restore(profile.toProps());
+        this.rows.set(profile.id, Profile.rehydrate(profile.toProps()));
+        return Profile.rehydrate(profile.toProps());
     }
 
     insert(profile: Profile): Promise<void> {
@@ -48,7 +48,7 @@ export class InMemoryProfileRepository implements IProfileRepository {
         ) {
             return Promise.reject(firebaseUidInUse());
         }
-        this.rows.set(profile.id, Profile.restore(profile.toProps()));
+        this.rows.set(profile.id, Profile.rehydrate(profile.toProps()));
         profile.markPersisted();
         return Promise.resolve();
     }
@@ -57,7 +57,7 @@ export class InMemoryProfileRepository implements IProfileRepository {
         const found = [...this.rows.values()]
             .filter(p => (p.archivedAt !== null) === filter.archived)
             .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-        return Promise.resolve(found.map(p => Profile.restore(p.toProps())));
+        return Promise.resolve(found.map(p => Profile.rehydrate(p.toProps())));
     }
 
     countActive(): Promise<number> {
@@ -73,7 +73,7 @@ export class InMemoryProfileRepository implements IProfileRepository {
                 new DomainError(ErrorCode.CONFLICT, 'Perfil alterado depois de lido'),
             );
         }
-        this.rows.set(profile.id, Profile.restore(profile.toProps()));
+        this.rows.set(profile.id, Profile.rehydrate(profile.toProps()));
         profile.markPersisted();
         return Promise.resolve();
     }

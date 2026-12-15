@@ -27,7 +27,7 @@ function profile(roles: Role[], hiddenScreens: Screen[] = []) {
         roles,
         now,
     });
-    return Profile.restore({ ...base.toProps(), hiddenScreens });
+    return Profile.rehydrate({ ...base.toProps(), hiddenScreens });
 }
 
 function contextFor(decorate: MethodDecorator | null, current?: Profile): ExecutionContext {

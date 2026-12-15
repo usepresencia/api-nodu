@@ -19,7 +19,7 @@ const base = Profile.create({
 });
 const workspace = { id: 'presencia', name: 'Presencia' };
 const with_ = (roles: Profile['roles'], hiddenScreens: Profile['hiddenScreens'] = []) =>
-    Profile.restore({ ...base.toProps(), roles: [...roles], hiddenScreens: [...hiddenScreens] });
+    Profile.rehydrate({ ...base.toProps(), roles: [...roles], hiddenScreens: [...hiddenScreens] });
 
 describe('toMeResponse', () => {
     it('RF-011: admin vê os três painéis completos e o financeiro', () => {

@@ -11,6 +11,7 @@ import { emailInUse, firebaseUidInUse } from '@/domain/profiles/profile.errors.j
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
+import { violatedUniqueFields } from '@/infrastructure/persistence/unique-violation.js';
 import { Prisma } from '@prisma/client';
 
 const concurrentChange = () =>
@@ -84,8 +85,8 @@ export class ProfilePrismaRepository implements IProfileRepository {
             this.wasWritten(profile);
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-                // O adaptador do driver informa o índice violado em `meta`; sem ele vale o e-mail.
-                throw JSON.stringify(error.meta ?? {}).includes('firebase_uid')
+                // Sem informação do índice violado, vale a mensagem do e-mail.
+                throw violatedUniqueFields(error.meta).some(field => field.includes('firebase_uid'))
                     ? firebaseUidInUse()
                     : emailInUse();
             }

@@ -25,18 +25,18 @@ const props = (allowedClientIds: string[] | null): ProfileProps => ({
 
 describe('profile.prisma.mapper', () => {
     it('RN-005: sem restrição de clientes grava lista vazia e restrict_clients falso', () => {
-        const row = toPersistence(Profile.restore(props(null)));
+        const row = toPersistence(Profile.rehydrate(props(null)));
         expect(row).toMatchObject({ restrictClients: false, allowedClientIds: [] });
     });
 
     it('RN-005: lista de clientes grava restrict_clients verdadeiro', () => {
-        const row = toPersistence(Profile.restore(props(['c1', 'c2'])));
+        const row = toPersistence(Profile.rehydrate(props(['c1', 'c2'])));
         expect(row).toMatchObject({ restrictClients: true, allowedClientIds: ['c1', 'c2'] });
     });
 
     it.each([[null], [['c1']]])('ida e volta preserva o perfil (%j)', allowed => {
         const row = {
-            ...toPersistence(Profile.restore(props(allowed))),
+            ...toPersistence(Profile.rehydrate(props(allowed))),
             createdAt: now,
             updatedAt: now,
         };
@@ -44,7 +44,7 @@ describe('profile.prisma.mapper', () => {
     });
 
     it('RF-008: pré-cadastro sem authSub faz a ida e volta com authSub nulo', () => {
-        const pre = Profile.restore({ ...props(null), authSub: null, firebaseUid: 'fb-1' });
+        const pre = Profile.rehydrate({ ...props(null), authSub: null, firebaseUid: 'fb-1' });
         const row = { ...toPersistence(pre), createdAt: now, updatedAt: now };
         expect(row.authSub).toBeNull();
         expect(toDomain(row as Parameters<typeof toDomain>[0]).toProps().authSub).toBeNull();

@@ -10,7 +10,7 @@ import type { Prisma, Profile as ProfileRow } from '@prisma/client';
 /** Converte a linha do banco no perfil do domínio. */
 export function toDomain(row: ProfileRow): Profile {
     const { restrictClients, allowedClientIds, ...rest } = row;
-    return Profile.restore({
+    return Profile.rehydrate({
         ...rest,
         allowedClientIds: restrictClients ? allowedClientIds : null,
     });

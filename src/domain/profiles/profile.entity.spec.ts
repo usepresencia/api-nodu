@@ -53,11 +53,11 @@ describe('Profile', () => {
     });
 
     it('restaura as propriedades sem alterá-las', () => {
-        expect(Profile.restore(props()).toProps()).toEqual(props());
+        expect(Profile.rehydrate(props()).toProps()).toEqual(props());
     });
 
     it('RF-022: guarda o estado lido do banco, e o perfil novo não tem nenhum', () => {
-        const loaded = Profile.restore(props());
+        const loaded = Profile.rehydrate(props());
         loaded.rename('Ana Paula', new Date('2026-12-15T12:00:00.000Z'));
         expect(loaded.persistedProps()).toEqual(props());
         const created = Profile.create({
@@ -73,7 +73,7 @@ describe('Profile', () => {
     });
 
     it('RN-006: renomeia com nome válido e atualiza a data', () => {
-        const profile = Profile.restore(props());
+        const profile = Profile.rehydrate(props());
         const later = new Date('2026-12-15T12:00:00.000Z');
         profile.rename('  Ana Paula ', later);
         expect(profile.name).toBe('Ana Paula');
@@ -81,21 +81,21 @@ describe('Profile', () => {
     });
 
     it('RN-006: nome inválido não altera o perfil', () => {
-        const profile = Profile.restore(props());
+        const profile = Profile.rehydrate(props());
         expect(() => profile.rename('A', now)).toThrow('O nome precisa ter de 2 a 80 caracteres.');
         expect(profile.name).toBe('Ana');
     });
 
     it('troca a conta vinculada junto com o uid do Firebase', () => {
-        const profile = Profile.restore(props());
+        const profile = Profile.rehydrate(props());
         profile.relink('sub-2', 'fb-2', now);
         expect(profile.toProps()).toMatchObject({ authSub: 'sub-2', firebaseUid: 'fb-2' });
     });
 
     it('RF-006: fica bloqueado quando inativo ou arquivado', () => {
-        expect(Profile.restore(props()).isBlocked()).toBe(false);
-        expect(Profile.restore(props({ active: false })).isBlocked()).toBe(true);
-        expect(Profile.restore(props({ archivedAt: now })).isBlocked()).toBe(true);
+        expect(Profile.rehydrate(props()).isBlocked()).toBe(false);
+        expect(Profile.rehydrate(props({ active: false })).isBlocked()).toBe(true);
+        expect(Profile.rehydrate(props({ archivedAt: now })).isBlocked()).toBe(true);
     });
 
     it('RF-008: pré-cadastro nasce ativo, com os papéis e sem sub do login', () => {
@@ -118,7 +118,7 @@ describe('Profile', () => {
 
     it('RF-009: troca papéis, ativo e telas ocultas', () => {
         const later = new Date('2026-12-15T12:00:00.000Z');
-        const p = Profile.restore(props());
+        const p = Profile.rehydrate(props());
         p.updateAccess(
             { roles: ['admin', 'sales'], active: false, hiddenScreens: ['traffic'] },
             later,
@@ -133,7 +133,7 @@ describe('Profile', () => {
 
     it('RF-061: arquivar preenche archivedAt e restaurar limpa', () => {
         const later = new Date('2026-12-15T12:00:00.000Z');
-        const p = Profile.restore(props());
+        const p = Profile.rehydrate(props());
         p.archive(later);
         expect(p.archivedAt).toEqual(later);
         expect(p.isBlocked()).toBe(true);
@@ -145,7 +145,7 @@ describe('Profile', () => {
         it('archive e restore informam se mudaram algo e não regravam a data', () => {
             const first = new Date('2026-12-15T12:00:00.000Z');
             const second = new Date('2026-12-16T12:00:00.000Z');
-            const p = Profile.restore(props());
+            const p = Profile.rehydrate(props());
             expect(p.restore(first)).toBe(false);
             expect(p.updatedAt).toEqual(now);
             expect(p.archive(first)).toBe(true);
@@ -158,7 +158,7 @@ describe('Profile', () => {
 
         it('markPersisted renova o estado gravado e a data de leitura', () => {
             const later = new Date('2026-12-15T12:00:00.000Z');
-            const p = Profile.restore(props());
+            const p = Profile.rehydrate(props());
             p.rename('Ana Paula', later);
             p.markPersisted();
             expect(p.persistedUpdatedAt).toEqual(later);
@@ -166,7 +166,7 @@ describe('Profile', () => {
         });
 
         it('o estado gravado não compartilha vetores com o perfil', () => {
-            const p = Profile.restore(props({ roles: ['sales'], hiddenScreens: ['traffic'] }));
+            const p = Profile.rehydrate(props({ roles: ['sales'], hiddenScreens: ['traffic'] }));
             const roles = p.roles as Role[];
             roles.push('admin');
             expect(p.persistedProps()?.roles).toEqual(['sales']);

@@ -107,7 +107,7 @@ export class Profile {
     }
 
     /** Reconstrói um perfil vindo do banco. */
-    static restore(props: ProfileProps): Profile {
+    static rehydrate(props: ProfileProps): Profile {
         return new Profile(cloneProps(props), true);
     }
 
