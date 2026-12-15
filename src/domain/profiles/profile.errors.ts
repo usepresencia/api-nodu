@@ -11,14 +11,14 @@ import { ErrorCode } from '@/domain/errors/error-codes.js';
 export const emailInUse = () =>
     new DomainError(
         ErrorCode.CONFLICT,
-        'Já existe um perfil com este e-mail. Fale com o proprietário.',
+        'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
     );
 
 /** Outro perfil já está ligado a esta conta do login central. */
 export const firebaseUidInUse = () =>
     new DomainError(
         ErrorCode.CONFLICT,
-        'Esta conta do login central já está ligada a outra pessoa. Fale com o proprietário.',
+        'Esta conta do login central já está ligada a outra pessoa. Fale com o responsável pelo acesso.',
     );
 
 /** A conta que entrou usa um e-mail já cadastrado, mas o e-mail dela ainda não foi confirmado. */

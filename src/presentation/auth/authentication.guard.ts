@@ -42,7 +42,7 @@ export class AuthenticationGuard implements CanActivate {
         if (profile.isBlocked()) {
             throw new DomainError(
                 ErrorCode.ACCESS_NOT_GRANTED,
-                'Seu acesso ainda não foi liberado. Fale com o proprietário.',
+                'Seu acesso ainda não foi liberado. Fale com o responsável pelo acesso.',
             );
         }
         request.profile = profile;

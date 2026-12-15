@@ -38,7 +38,7 @@ describe('ProfilePrismaRepository.insert: violação de unicidade', () => {
             repoFailingWith(p2002('profiles_email_key')).insert(profile()),
         ).rejects.toMatchObject({
             code: 'CONFLICT',
-            message: 'Já existe um perfil com este e-mail. Fale com o proprietário.',
+            message: 'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
         });
     });
 

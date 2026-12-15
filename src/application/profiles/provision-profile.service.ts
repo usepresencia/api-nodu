@@ -62,7 +62,7 @@ export class ProvisionProfileService {
         if (!identity.email) {
             throw new DomainError(
                 ErrorCode.ACCESS_NOT_GRANTED,
-                'Sua conta não informou um e-mail. Fale com o proprietário.',
+                'Sua conta não informou um e-mail. Fale com o responsável pelo acesso.',
             );
         }
         const email = identity.email.toLowerCase();

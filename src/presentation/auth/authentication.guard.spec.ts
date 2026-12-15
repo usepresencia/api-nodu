@@ -74,7 +74,7 @@ describe('AuthenticationGuard', () => {
             g.canActivate(context({ authorization: 'Bearer tok' }).ctx),
         ).rejects.toMatchObject({
             code: 'ACCESS_NOT_GRANTED',
-            message: 'Seu acesso ainda não foi liberado. Fale com o proprietário.',
+            message: 'Seu acesso ainda não foi liberado. Fale com o responsável pelo acesso.',
         });
     });
 

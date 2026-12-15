@@ -76,7 +76,7 @@ describe('RegisterUserService', () => {
             service.execute('owner-1', { name: 'Ana', email: 'ANA@x.com', roles: [] }),
         ).rejects.toMatchObject({
             code: 'CONFLICT',
-            message: 'Já existe um perfil com este e-mail. Fale com o proprietário.',
+            message: 'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
         });
         expect(ensureAccount).not.toHaveBeenCalled();
     });

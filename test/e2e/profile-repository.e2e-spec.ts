@@ -104,7 +104,7 @@ describe('ProfilePrismaRepository', () => {
         await repo.save(ana);
         await expect(repo.insert(pre(randomUUID(), 'ana@x.com', 'Outra'))).rejects.toMatchObject({
             code: 'CONFLICT',
-            message: 'Já existe um perfil com este e-mail. Fale com o proprietário.',
+            message: 'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
         });
     });
 
@@ -156,7 +156,7 @@ describe('ProfilePrismaRepository', () => {
         await expect(repo.insert(pre('dois@x.com'))).rejects.toMatchObject({
             code: 'CONFLICT',
             message:
-                'Esta conta do login central já está ligada a outra pessoa. Fale com o proprietário.',
+                'Esta conta do login central já está ligada a outra pessoa. Fale com o responsável pelo acesso.',
         });
     });
 

@@ -413,7 +413,7 @@ describe('ProvisionProfileService', () => {
             service.execute({ sub: 's', firebaseUid: 'fb-s', emailVerified: true }),
         ).rejects.toMatchObject({
             code: 'ACCESS_NOT_GRANTED',
-            message: 'Sua conta não informou um e-mail. Fale com o proprietário.',
+            message: 'Sua conta não informou um e-mail. Fale com o responsável pelo acesso.',
         });
     });
 
