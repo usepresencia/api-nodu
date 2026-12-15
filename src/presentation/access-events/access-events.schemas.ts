@@ -1,0 +1,31 @@
+/**
+ * Schema do corpo do webhook de eventos de acesso.
+ *
+ * @module access-events.schemas
+ * @author presencia.com.br
+ */
+import { ACCESS_EVENT_TYPES } from '@/domain/access/access-event.js';
+import { z } from 'zod';
+
+const text = (max: number) => z.string().min(1).max(max);
+const optional = (max: number) =>
+    z
+        .string()
+        .max(max)
+        .nullish()
+        .transform(value => value || null);
+
+/** Corpo enviado pelo login central; campos que a NODU não usa são descartados. */
+export const accessEventSchema = z.object({
+    id: z.uuid(),
+    type: z.enum(ACCESS_EVENT_TYPES),
+    occurredAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)),
+    productId: text(64),
+    workspaceId: text(128),
+    identityId: optional(128),
+    firebaseUid: optional(128),
+    email: optional(320),
+    name: optional(200),
+    role: optional(64),
+    status: optional(32),
+});

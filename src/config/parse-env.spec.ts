@@ -12,6 +12,7 @@ const VALID = {
     FIREBASE_PROJECT_ID: 'demo-nodu',
     NODU_WORKSPACE_ID: 'agencia',
     NODU_WORKSPACE_NAME: 'Presencia',
+    ACCESS_WEBHOOK_SECRET: 'w'.repeat(32),
 };
 
 describe('parseEnv', () => {
@@ -28,6 +29,12 @@ describe('parseEnv', () => {
             PORT: 8080,
             PG_POOL_MAX: 5,
         });
+    });
+
+    it('recusa ACCESS_WEBHOOK_SECRET com menos de 32 caracteres', () => {
+        expect(() => parseEnv({ ...VALID, ACCESS_WEBHOOK_SECRET: 'w'.repeat(31) })).toThrow(
+            /ACCESS_WEBHOOK_SECRET/,
+        );
     });
 
     it('recusa o ambiente sem DATABASE_URL, citando a variável', () => {

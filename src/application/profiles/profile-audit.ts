@@ -4,14 +4,18 @@
  * @module profile-audit
  * @author presencia.com.br
  */
-import { type AuditEntry, auditOf } from '@/domain/audit/audit-entry.js';
+import { type AuditEntry, type AuditOrigin, auditOf } from '@/domain/audit/audit-entry.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 
 /** Entrada de auditoria do perfil: `insert` se nunca foi lido do banco, `update` caso contrário. */
-export function profileAudit(profile: Profile, actorId: string): AuditEntry {
+export function profileAudit(
+    profile: Profile,
+    actorId: string | null,
+    origin: AuditOrigin = 'user',
+): AuditEntry {
     return auditOf({
         actorId,
-        origin: 'user',
+        origin,
         entity: 'profiles',
         entityId: profile.id,
         before: profile.persistedProps(),

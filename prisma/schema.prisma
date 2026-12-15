@@ -1,4 +1,3 @@
-
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["relationJoins"]
@@ -97,4 +96,16 @@ model AccessLog {
 
   @@index([occurredAt])
   @@map("access_log")
+}
+
+/// Eventos de acesso do login central já recebidos: cada um é aplicado uma vez, e um mais antigo que
+/// o último aplicado da mesma pessoa não desfaz o mais novo.
+model AccessEventApplied {
+  eventId    String   @id @map("event_id") @db.Uuid
+  identityId String   @map("identity_id")
+  occurredAt DateTime @map("occurred_at")
+  appliedAt  DateTime @default(now()) @map("applied_at")
+
+  @@index([identityId, occurredAt])
+  @@map("access_events_applied")
 }

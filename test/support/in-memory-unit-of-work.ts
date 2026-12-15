@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import type { AuditEntry } from '@/domain/audit/audit-entry.js';
+import type { IAccessEventRepository } from '@/domain/repositories/access-event.repository.interface.js';
 import type {
     AuditRecord,
     IAuditLogRepository,
@@ -34,14 +35,37 @@ export class InMemoryAuditLogRepository implements IAuditLogRepository {
     }
 }
 
+/** Eventos de acesso registrados num mapa. */
+export class InMemoryAccessEventRepository implements IAccessEventRepository {
+    readonly rows = new Map<string, { identityId: string; occurredAt: Date }>();
+
+    record(event: { id: string; identityId: string; occurredAt: Date }): Promise<boolean> {
+        if (this.rows.has(event.id)) return Promise.resolve(false);
+        this.rows.set(event.id, { identityId: event.identityId, occurredAt: event.occurredAt });
+        return Promise.resolve(true);
+    }
+
+    latestOccurredAt(identityId: string, exceptId: string): Promise<Date | null> {
+        const times = [...this.rows.entries()]
+            .filter(([id, row]) => id !== exceptId && row.identityId === identityId)
+            .map(([, row]) => row.occurredAt.getTime());
+        return Promise.resolve(times.length ? new Date(Math.max(...times)) : null);
+    }
+}
+
 /** Passa os repositórios em memória adiante, sem transação real. */
 export class InMemoryUnitOfWork implements IUnitOfWork {
     constructor(
         readonly profiles: IProfileRepository,
         readonly audit: InMemoryAuditLogRepository = new InMemoryAuditLogRepository(),
+        readonly accessEvents: InMemoryAccessEventRepository = new InMemoryAccessEventRepository(),
     ) {}
 
     run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T> {
-        return work({ profiles: this.profiles, audit: this.audit });
+        return work({
+            profiles: this.profiles,
+            audit: this.audit,
+            accessEvents: this.accessEvents,
+        });
     }
 }

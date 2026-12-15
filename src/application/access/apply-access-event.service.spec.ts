@@ -1,0 +1,197 @@
+/**
+ * Testes da aplicação dos eventos de acesso do login central.
+ *
+ * @module apply-access-event.service.spec
+ * @author presencia.com.br
+ */
+import { ApplyAccessEventService } from '@/application/access/apply-access-event.service.js';
+import type { AccessEvent } from '@/domain/access/access-event.js';
+import { Profile } from '@/domain/profiles/profile.entity.js';
+import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+
+const now = new Date('2026-12-15T12:00:00.000Z');
+let sequence = 0;
+
+const event = (overrides: Partial<AccessEvent> = {}): AccessEvent => ({
+    id: `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`,
+    type: 'access.granted',
+    occurredAt: new Date('2026-12-15T11:00:00.000Z'),
+    productId: 'nodu',
+    workspaceId: 'agencia',
+    identityId: 'identity-1',
+    firebaseUid: 'fb-1',
+    email: 'Nova@Nodu.test',
+    name: 'Nova Pessoa',
+    role: 'sales',
+    status: 'active',
+    ...overrides,
+});
+
+function setup() {
+    const repo = new InMemoryProfileRepository();
+    const unitOfWork = new InMemoryUnitOfWork(repo);
+    const service = new ApplyAccessEventService(repo, unitOfWork, { now: () => now }, 'agencia');
+    const profile = async () => repo.findByAuthSub('identity-1');
+    return { repo, service, audit: unitOfWork.audit, profile };
+}
+
+describe('ApplyAccessEventService', () => {
+    it('granted cria o perfil com o papel principal e audita insert', async () => {
+        const { service, audit, profile } = setup();
+        expect(await service.apply(event())).toBe('applied');
+        expect((await profile())?.toProps()).toMatchObject({
+            authSub: 'identity-1',
+            firebaseUid: 'fb-1',
+            email: 'nova@nodu.test',
+            name: 'Nova Pessoa',
+            roles: ['sales'],
+            active: true,
+        });
+        expect(audit.entries).toEqual([
+            expect.objectContaining({
+                action: 'insert',
+                origin: 'integration',
+                actorId: null,
+                entity: 'profiles',
+            }),
+        ]);
+    });
+
+    it('granted repetido é duplicate e não audita', async () => {
+        const { service, audit } = setup();
+        const granted = event();
+        await service.apply(granted);
+        expect(await service.apply(granted)).toBe('duplicate');
+        expect(audit.entries).toHaveLength(1);
+    });
+
+    it('granted de perfil inativo reativa e alinha o papel principal', async () => {
+        const { service, profile } = setup();
+        await service.apply(event({ role: 'owner' }));
+        await service.apply(event({ type: 'access.revoked', status: null, role: null }));
+        expect((await profile())?.active).toBe(false);
+        await service.apply(event({ status: 'active', role: 'sales' }));
+        expect((await profile())?.toProps()).toMatchObject({ active: true, roles: ['sales'] });
+    });
+
+    it('granted com o e-mail de um perfil sem login liga esse perfil em vez de criar outro', async () => {
+        const { repo, service } = setup();
+        await repo.insert(
+            Profile.preRegister({
+                id: 'pre-1',
+                email: 'nova@nodu.test',
+                name: 'Pré Cadastro',
+                roles: ['strategy'],
+                firebaseUid: 'fb-antigo',
+                now,
+            }),
+        );
+        await service.apply(event());
+        expect(repo.rows.size).toBe(1);
+        expect((await repo.findById('pre-1'))?.toProps()).toMatchObject({
+            authSub: 'identity-1',
+            firebaseUid: 'fb-1',
+            roles: ['sales'],
+        });
+    });
+
+    it('changed com role diferente do principal troca a lista por [role]', async () => {
+        const { service, repo, profile } = setup();
+        await service.apply(event({ role: 'strategy' }));
+        const current = (await profile())!;
+        current.updateAccess(
+            { roles: ['strategy', 'sales'], active: true, hiddenScreens: [] },
+            now,
+        );
+        await repo.save(current);
+        await service.apply(event({ type: 'access.changed', role: 'performance' }));
+        expect((await profile())?.roles).toEqual(['performance']);
+    });
+
+    it('changed igual ao principal mantém cargos extras', async () => {
+        const { service, repo, profile } = setup();
+        await service.apply(event({ role: 'strategy' }));
+        const current = (await profile())!;
+        current.updateAccess(
+            { roles: ['strategy', 'sales'], active: true, hiddenScreens: ['financial'] },
+            now,
+        );
+        await repo.save(current);
+        expect(await service.apply(event({ type: 'access.changed', role: 'strategy' }))).toBe(
+            'applied',
+        );
+        expect((await profile())?.toProps()).toMatchObject({
+            roles: ['strategy', 'sales'],
+            hiddenScreens: ['financial'],
+        });
+    });
+
+    it('revoked desativa', async () => {
+        const { service, profile, audit } = setup();
+        await service.apply(event());
+        await service.apply(event({ type: 'access.revoked', status: 'disabled' }));
+        expect((await profile())?.active).toBe(false);
+        expect(audit.entries.at(-1)).toMatchObject({ action: 'update', origin: 'integration' });
+    });
+
+    it('evento entregue com o vínculo já desativado desativa, qualquer que seja o tipo', async () => {
+        const { service, profile } = setup();
+        await service.apply(event());
+        await service.apply(event({ type: 'access.changed', status: 'disabled' }));
+        expect((await profile())?.active).toBe(false);
+    });
+
+    it('evento mais antigo que o último aplicado é stale', async () => {
+        const { service, profile } = setup();
+        await service.apply(event());
+        await service.apply(
+            event({
+                type: 'access.revoked',
+                status: 'disabled',
+                occurredAt: new Date('2026-12-15T11:30:00.000Z'),
+            }),
+        );
+        const older = event({
+            type: 'access.changed',
+            status: 'active',
+            occurredAt: new Date('2026-12-15T11:10:00.000Z'),
+        });
+        expect(await service.apply(older)).toBe('stale');
+        expect((await profile())?.active).toBe(false);
+        expect(await service.apply(older)).toBe('duplicate');
+    });
+
+    it('evento de outro workspace ou produto é ignored sem gravar', async () => {
+        const { service, repo, audit } = setup();
+        expect(await service.apply(event({ workspaceId: 'outra' }))).toBe('ignored');
+        expect(await service.apply(event({ productId: 'kontal' }))).toBe('ignored');
+        expect(repo.rows.size).toBe(0);
+        expect(audit.entries).toHaveLength(0);
+    });
+
+    it('invited, papel fora da NODU ou vínculo ativo sem perfil e sem e-mail são ignored', async () => {
+        const { service, repo } = setup();
+        expect(await service.apply(event({ type: 'access.invited', identityId: null }))).toBe(
+            'ignored',
+        );
+        expect(await service.apply(event({ role: 'client_owner' }))).toBe('ignored');
+        expect(await service.apply(event({ email: null, name: null }))).toBe('ignored');
+        expect(repo.rows.size).toBe(0);
+    });
+
+    it('vínculo desativado sem perfil na NODU não cria nada', async () => {
+        const { service, repo } = setup();
+        expect(await service.apply(event({ type: 'access.revoked', status: 'disabled' }))).toBe(
+            'applied',
+        );
+        expect(repo.rows.size).toBe(0);
+    });
+
+    it('evento que não muda o perfil não grava auditoria', async () => {
+        const { service, audit } = setup();
+        await service.apply(event());
+        expect(await service.apply(event({ type: 'access.changed' }))).toBe('applied');
+        expect(audit.entries).toHaveLength(1);
+    });
+});

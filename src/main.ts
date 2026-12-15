@@ -14,7 +14,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
     configureZodLocale();
-    const app = await NestFactory.create<NestExpressApplication>(AppModule);
+    const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+        // O webhook de acesso confere a assinatura sobre o corpo cru.
+        rawBody: true,
+    });
     app.enableShutdownHooks();
     configureApp(app);
     const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });

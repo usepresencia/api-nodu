@@ -19,5 +19,6 @@ process.env.NODU_WORKSPACE_ID = 'agencia-teste';
 process.env.NODU_WORKSPACE_NAME = 'Agência Teste';
 process.env.INITIAL_OWNER_EMAILS = 'owner@presencia.com.br';
 process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:3000';
+process.env.ACCESS_WEBHOOK_SECRET = 'segredo-do-webhook-de-acesso-para-testes-e2e';
 
 configureZodLocale();
