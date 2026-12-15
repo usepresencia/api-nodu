@@ -10,7 +10,7 @@ import { toUserResponse } from '@/presentation/users/users.mapper.js';
 const now = new Date('2026-12-14T12:00:00.000Z');
 
 describe('toUserResponse', () => {
-    it('RF-008: pessoa pré-cadastrada, sem authSub, aparece como pendente', () => {
+    it('pessoa pré-cadastrada, sem login, vem com identityId nulo e sem pending', () => {
         const profile = Profile.preRegister({
             id: 'p1',
             email: 'ana@x.com',
@@ -27,11 +27,11 @@ describe('toUserResponse', () => {
             active: true,
             archivedAt: null,
             hiddenScreens: [],
-            pending: true,
+            identityId: null,
         });
     });
 
-    it('RF-061: perfil arquivado traz archivedAt em ISO e não é pendente com authSub', () => {
+    it('RF-061: perfil arquivado traz archivedAt em ISO e o identityId do login central', () => {
         const profile = Profile.rehydrate({
             ...Profile.create({
                 id: 'p2',
@@ -46,7 +46,8 @@ describe('toUserResponse', () => {
         });
         expect(toUserResponse(profile)).toMatchObject({
             archivedAt: '2026-12-14T12:00:00.000Z',
-            pending: false,
+            identityId: 's',
         });
+        expect(toUserResponse(profile)).not.toHaveProperty('pending');
     });
 });

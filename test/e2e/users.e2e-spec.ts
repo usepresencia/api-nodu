@@ -59,6 +59,24 @@ describe('Rotas /users', () => {
         return (me.body as { id: string }).id;
     };
 
+    it('POST /users responde 404', async () => {
+        await http()
+            .post('/api/v1/users')
+            .set('Authorization', owner)
+            .send({ name: 'Nova Pessoa', email: 'nova@presencia.com.br', roles: ['sales'] })
+            .expect(404);
+    });
+
+    it('GET /users traz identityId e não traz pending', async () => {
+        await enter('nova@presencia.com.br');
+        const list = await http().get('/api/v1/users').set('Authorization', owner).expect(200);
+        const body = list.body as { users: Record<string, unknown>[]; activeCount: number };
+        const nova = body.users.find(u => u.email === 'nova@presencia.com.br');
+        expect(nova).toMatchObject({ identityId: 'sub-nova@presencia.com.br', roles: ['sales'] });
+        expect(nova).not.toHaveProperty('pending');
+        expect(body.activeCount).toBe(2);
+    });
+
     it('RF-010: sales recebe 403 FORBIDDEN em GET /users', async () => {
         await http().get('/api/v1/me').set('Authorization', salesToken).expect(200);
         await prisma.profile.updateMany({

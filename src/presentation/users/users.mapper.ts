@@ -17,10 +17,11 @@ export type UserResponse = {
     active: boolean;
     archivedAt: string | null;
     hiddenScreens: Screen[];
-    pending: boolean;
+    /** Id da pessoa no login central (`authSub`), para o web administrar o acesso lá; nulo sem login. */
+    identityId: string | null;
 };
 
-/** Monta a resposta de uma pessoa; `pending` indica que ela ainda não entrou (sem `authSub`). */
+/** Monta a resposta de uma pessoa. */
 export function toUserResponse(profile: Profile): UserResponse {
     return {
         id: profile.id,
@@ -30,6 +31,6 @@ export function toUserResponse(profile: Profile): UserResponse {
         active: profile.active,
         archivedAt: profile.archivedAt?.toISOString() ?? null,
         hiddenScreens: [...profile.hiddenScreens],
-        pending: profile.authSub === null,
+        identityId: profile.authSub,
     };
 }
