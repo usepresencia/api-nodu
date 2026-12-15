@@ -39,6 +39,7 @@ export class AuthenticationGuard implements CanActivate {
             emailVerified: person.emailVerified,
             name: person.name,
             memberships: person.memberships,
+            issuedAt: person.issuedAt,
         });
         if (profile.isBlocked()) {
             throw new DomainError(

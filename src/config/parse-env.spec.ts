@@ -36,6 +36,21 @@ describe('parseEnv', () => {
         );
     });
 
+    it('ACCESS_WEBHOOK_SECRET_PREVIOUS é opcional, vazio vale como ausente e curto é recusado', () => {
+        expect(parseEnv(VALID).ACCESS_WEBHOOK_SECRET_PREVIOUS).toBeUndefined();
+        expect(
+            parseEnv({ ...VALID, ACCESS_WEBHOOK_SECRET_PREVIOUS: '' })
+                .ACCESS_WEBHOOK_SECRET_PREVIOUS,
+        ).toBeUndefined();
+        expect(
+            parseEnv({ ...VALID, ACCESS_WEBHOOK_SECRET_PREVIOUS: 'p'.repeat(32) })
+                .ACCESS_WEBHOOK_SECRET_PREVIOUS,
+        ).toBe('p'.repeat(32));
+        expect(() =>
+            parseEnv({ ...VALID, ACCESS_WEBHOOK_SECRET_PREVIOUS: 'p'.repeat(31) }),
+        ).toThrow(/ACCESS_WEBHOOK_SECRET_PREVIOUS/);
+    });
+
     it('recusa o ambiente sem DATABASE_URL, citando a variável', () => {
         expect(() => parseEnv({})).toThrow(/Ambiente inválido: DATABASE_URL/);
     });

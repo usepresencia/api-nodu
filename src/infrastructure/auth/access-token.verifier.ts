@@ -54,6 +54,8 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
             emailVerified: person.emailVerified,
             name: person.name,
             memberships: membershipsFrom(person.claims),
+            issuedAt:
+                typeof person.claims.iat === 'number' ? new Date(person.claims.iat * 1000) : null,
         };
     }
 

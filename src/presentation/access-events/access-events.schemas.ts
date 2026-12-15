@@ -4,7 +4,6 @@
  * @module access-events.schemas
  * @author presencia.com.br
  */
-import { ACCESS_EVENT_TYPES } from '@/domain/access/access-event.js';
 import { z } from 'zod';
 
 const text = (max: number) => z.string().min(1).max(max);
@@ -18,7 +17,8 @@ const optional = (max: number) =>
 /** Corpo enviado pelo login central; campos que a NODU não usa são descartados. */
 export const accessEventSchema = z.object({
     id: z.uuid(),
-    type: z.enum(ACCESS_EVENT_TYPES),
+    // Tipo novo do auth não é erro: a NODU o ignora com 204, senão o auth tentaria de novo por horas.
+    type: text(64),
     occurredAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)),
     productId: text(64),
     workspaceId: text(128),

@@ -180,6 +180,13 @@ describe('ApplyAccessEventService', () => {
         expect(repo.rows.size).toBe(0);
     });
 
+    it('tipo de evento que a NODU não conhece é ignored, mesmo com vínculo ativo', async () => {
+        const { service, repo, audit } = setup();
+        expect(await service.apply(event({ type: 'access.client_added' }))).toBe('ignored');
+        expect(repo.rows.size).toBe(0);
+        expect(audit.entries).toHaveLength(0);
+    });
+
     it('vínculo desativado sem perfil na NODU não cria nada', async () => {
         const { service, repo } = setup();
         expect(await service.apply(event({ type: 'access.revoked', status: 'disabled' }))).toBe(

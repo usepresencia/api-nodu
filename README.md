@@ -58,7 +58,11 @@ Administração de usuários, auditoria e registro de acesso ([ADR 0011](docs/ad
 
 ## Eventos de acesso
 
-`POST /api/v1/access-events` recebe os eventos do login central (`access.granted`, `access.changed`, `access.revoked`; `access.invited` é ignorado), fora do login. A assinatura `X-Presencia-Signature: t=<unix>,v1=<hmac-sha256 hex de "<t>.<corpo>">` com `ACCESS_WEBHOOK_SECRET` é conferida sobre o corpo cru, com 5 minutos de tolerância; sem ela, 401. O corpo traz o vínculo como está na entrega: `status` `active` cria ou reativa o perfil e alinha o papel principal (cargos extras ficam se o principal não mudou); `disabled` ou nulo desativa. Cada evento é aplicado uma vez (`access_events_applied`), e um evento mais antigo que o último aplicado da mesma pessoa é descartado. Evento de outro produto ou workspace responde 204 sem gravar. As mudanças vão para a auditoria com origem `integration`.
+`POST /api/v1/access-events` recebe os eventos do login central (`access.granted`, `access.changed`, `access.revoked`; `access.invited` é ignorado), fora do login. A assinatura `X-Presencia-Signature: t=<unix>,v1=<hmac-sha256 hex de "<t>.<corpo>">` com `ACCESS_WEBHOOK_SECRET` é conferida sobre o corpo cru, com 5 minutos de tolerância; sem ela, 401. O corpo traz o vínculo como está na entrega: `status` `active` cria ou reativa o perfil e alinha o papel principal (cargos extras ficam se o principal não mudou); `disabled` ou nulo desativa. Cada evento é aplicado uma vez (`access_events_applied`), e um evento mais antigo que o último aplicado da mesma pessoa é descartado. Evento de outro produto ou workspace, ou de um tipo que a NODU não conhece, responde 204 sem gravar. As mudanças vão para a auditoria com origem `integration`. Os registros com mais de 30 dias são apagados a cada evento, menos o último de cada pessoa.
+
+Para trocar o segredo sem parar: ponha o atual em `ACCESS_WEBHOOK_SECRET_PREVIOUS` e o novo em `ACCESS_WEBHOOK_SECRET`, troque no catálogo do auth e, depois, esvazie `ACCESS_WEBHOOK_SECRET_PREVIOUS`.
+
+O login também confere o token contra os eventos: se o vínculo da pessoa mudou depois que o token foi emitido (uma revogação, por exemplo), o perfil não é criado com esse token e a pessoa precisa entrar de novo.
 
 ## Rodando localmente
 

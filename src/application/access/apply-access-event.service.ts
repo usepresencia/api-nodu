@@ -6,7 +6,11 @@
  */
 import { NODU_PRODUCT_ID, NODU_WORKSPACE } from '@/application/access/nodu-product.js';
 import { profileAudit } from '@/application/profiles/profile-audit.js';
-import type { AccessEvent, AccessEventOutcome } from '@/domain/access/access-event.js';
+import {
+    type AccessEvent,
+    type AccessEventOutcome,
+    isKnownEventType,
+} from '@/domain/access/access-event.js';
 import { productRole } from '@/domain/access/product-role.policy.js';
 import { ROLES, type Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
@@ -28,6 +32,12 @@ const isRole = (value: string | null): value is Role =>
     value !== null && (ROLES as readonly string[]).includes(value);
 
 /**
+ * Por quanto tempo guardar os eventos aplicados. O auth tenta de novo por cerca de 14 h e guarda os
+ * abandonados por 30 dias; depois disso nenhuma entrega repetida chega.
+ */
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
  * Aplica o estado do vínculo que o evento traz: ativo cria ou reativa o perfil e alinha o papel
  * principal; desativado ou inexistente desativa. Cada evento é aplicado uma vez, e um evento mais
  * antigo que o último aplicado da mesma pessoa não desfaz o mais novo. O arquivo e os detalhes da
@@ -47,6 +57,7 @@ export class ApplyAccessEventService {
         if (
             event.productId !== NODU_PRODUCT_ID ||
             event.workspaceId !== this.workspaceId ||
+            !isKnownEventType(event.type) ||
             event.type === 'access.invited' ||
             !identityId
         ) {
@@ -66,6 +77,7 @@ export class ApplyAccessEventService {
             ) {
                 return 'duplicate';
             }
+            await accessEvents.prune(new Date(this.clock.now().getTime() - RETENTION_MS));
             const latest = await accessEvents.latestOccurredAt(identityId, event.id);
             if (latest && latest > event.occurredAt) return 'stale';
             const profile = await this.profileOf(repos, identityId, event);

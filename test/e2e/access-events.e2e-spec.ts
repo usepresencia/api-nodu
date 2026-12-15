@@ -9,6 +9,7 @@ import { configureApp } from '@/app.setup.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { accessEvent, signAccessEvent } from './support/access-webhook.js';
 import { resetDatabase } from './support/database.js';
@@ -79,10 +80,47 @@ describe('POST /access-events', () => {
         expect(await prisma.profile.count()).toBe(0);
     });
 
+    it('assinatura com o segredo anterior (rotação) é aceita', async () => {
+        const body = JSON.stringify(accessEvent());
+        await send(
+            body,
+            signAccessEvent(body, undefined, 'segredo-anterior-do-webhook-para-testes-e2e'),
+        ).expect(204);
+        expect(await prisma.profile.count()).toBe(1);
+    });
+
     it('evento de outro workspace ou produto responde 204 sem gravar', async () => {
         await send(JSON.stringify(accessEvent({ workspaceId: 'outra' }))).expect(204);
         await send(JSON.stringify(accessEvent({ productId: 'kontal' }))).expect(204);
         expect(await prisma.profile.count()).toBe(0);
+    });
+
+    it('tipo de evento novo do auth responde 204 sem gravar (o auth não fica tentando de novo)', async () => {
+        await send(JSON.stringify(accessEvent({ type: 'access.client_added' }))).expect(204);
+        expect(await prisma.profile.count()).toBe(0);
+        expect(await prisma.accessEventApplied.count()).toBe(0);
+    });
+
+    it('aplicar um evento apaga os registros com mais de 30 dias, menos o último de cada pessoa', async () => {
+        const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        await prisma.accessEventApplied.createMany({
+            data: [
+                { eventId: randomUUID(), identityId: 'velha-a', occurredAt: daysAgo(40) },
+                { eventId: randomUUID(), identityId: 'velha-a', occurredAt: daysAgo(35) },
+                { eventId: randomUUID(), identityId: 'velha-b', occurredAt: daysAgo(50) },
+                { eventId: randomUUID(), identityId: 'recente', occurredAt: daysAgo(10) },
+                { eventId: randomUUID(), identityId: 'recente', occurredAt: daysAgo(5) },
+            ],
+        });
+        await send(JSON.stringify(accessEvent())).expect(204);
+        const rows = await prisma.accessEventApplied.findMany({ orderBy: { occurredAt: 'asc' } });
+        expect(rows.map(row => row.identityId)).toEqual([
+            'velha-b',
+            'velha-a',
+            'recente',
+            'recente',
+            'identity-nova',
+        ]);
     });
 
     it('corpo assinado mas inválido responde 400', async () => {

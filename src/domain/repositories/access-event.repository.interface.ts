@@ -13,5 +13,10 @@ export interface IAccessEventRepository {
      */
     record(event: { id: string; identityId: string; occurredAt: Date }): Promise<boolean>;
     /** Instante do evento mais recente já registrado da pessoa, fora o `exceptId`, ou nulo. */
-    latestOccurredAt(identityId: string, exceptId: string): Promise<Date | null>;
+    latestOccurredAt(identityId: string, exceptId?: string): Promise<Date | null>;
+    /**
+     * Apaga os registros anteriores a `before`, menos o mais recente de cada pessoa (o que o controle
+     * de ordem consulta). Devolve quantos apagou.
+     */
+    prune(before: Date): Promise<number>;
 }

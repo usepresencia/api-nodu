@@ -22,8 +22,13 @@ import { ConfigService } from '@nestjs/config';
         noduWorkspaceProvider,
         {
             provide: ACCESS_WEBHOOK_SECRET,
-            useFactory: (config: ConfigService<Env, true>): string =>
-                config.get<Env['ACCESS_WEBHOOK_SECRET']>('ACCESS_WEBHOOK_SECRET'),
+            useFactory: (config: ConfigService<Env, true>): string[] => {
+                const previous = config.get<Env['ACCESS_WEBHOOK_SECRET_PREVIOUS']>(
+                    'ACCESS_WEBHOOK_SECRET_PREVIOUS',
+                );
+                const current = config.get<Env['ACCESS_WEBHOOK_SECRET']>('ACCESS_WEBHOOK_SECRET');
+                return previous ? [current, previous] : [current];
+            },
             inject: [ConfigService],
         },
     ],

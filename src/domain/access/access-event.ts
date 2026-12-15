@@ -23,7 +23,8 @@ export type AccessEventType = (typeof ACCESS_EVENT_TYPES)[number];
  */
 export type AccessEvent = {
     id: string;
-    type: AccessEventType;
+    /** Um dos `ACCESS_EVENT_TYPES`, ou um tipo novo do auth que a NODU ignora. */
+    type: string;
     occurredAt: Date;
     productId: string;
     workspaceId: string;
@@ -34,6 +35,10 @@ export type AccessEvent = {
     role: string | null;
     status: string | null;
 };
+
+/** Se o tipo é um dos que a NODU conhece. */
+export const isKnownEventType = (type: string): type is AccessEventType =>
+    (ACCESS_EVENT_TYPES as readonly string[]).includes(type);
 
 /** O que aconteceu com o evento na NODU. */
 export type AccessEventOutcome = 'applied' | 'duplicate' | 'stale' | 'ignored';

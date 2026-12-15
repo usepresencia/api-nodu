@@ -45,11 +45,25 @@ export class InMemoryAccessEventRepository implements IAccessEventRepository {
         return Promise.resolve(true);
     }
 
-    latestOccurredAt(identityId: string, exceptId: string): Promise<Date | null> {
+    latestOccurredAt(identityId: string, exceptId?: string): Promise<Date | null> {
         const times = [...this.rows.entries()]
             .filter(([id, row]) => id !== exceptId && row.identityId === identityId)
             .map(([, row]) => row.occurredAt.getTime());
         return Promise.resolve(times.length ? new Date(Math.max(...times)) : null);
+    }
+
+    prune(before: Date): Promise<number> {
+        let removed = 0;
+        for (const [id, row] of [...this.rows.entries()]) {
+            const newer = [...this.rows.values()].some(
+                other => other.identityId === row.identityId && other.occurredAt > row.occurredAt,
+            );
+            if (row.occurredAt < before && newer) {
+                this.rows.delete(id);
+                removed += 1;
+            }
+        }
+        return Promise.resolve(removed);
     }
 }
 

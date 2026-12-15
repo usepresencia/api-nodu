@@ -17,6 +17,8 @@ export type VerifiedPerson = {
     name?: string;
     /** Vínculos com a NODU no token (`noduMemberships`): workspace e papel. */
     memberships: { companyId: string; role: string }[];
+    /** Quando o token foi emitido (`iat`), ou nulo se ele não disser. */
+    issuedAt: Date | null;
 };
 
 /** Valida o access token e identifica a pessoa. */

@@ -29,6 +29,15 @@ export const envSchema = z.object({
     ACCESS_WEBHOOK_SECRET: z
         .string()
         .min(32, 'ACCESS_WEBHOOK_SECRET precisa ter ao menos 32 caracteres'),
+
+    /** Segredo anterior, aceito junto com o atual só durante uma troca de segredo; vazio é ausente. */
+    ACCESS_WEBHOOK_SECRET_PREVIOUS: z.preprocess(
+        value => (value === '' ? undefined : value),
+        z
+            .string()
+            .min(32, 'ACCESS_WEBHOOK_SECRET_PREVIOUS precisa ter ao menos 32 caracteres')
+            .optional(),
+    ),
 });
 
 /** Variáveis de ambiente já validadas. */

@@ -19,7 +19,7 @@ function setup(clk: { now: () => Date } = clock) {
     const repo = new InMemoryProfileRepository();
     const unitOfWork = new InMemoryUnitOfWork(repo);
     const service = new ProvisionProfileService(repo, unitOfWork, clk, 'agencia');
-    return { repo, service, audit: unitOfWork.audit };
+    return { repo, service, audit: unitOfWork.audit, events: unitOfWork.accessEvents };
 }
 
 /** Pessoa com vínculo Comercial na agência, como o token do login central traz. */
@@ -30,6 +30,7 @@ const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedId
     emailVerified: true,
     name: 'Ana',
     memberships: [{ companyId: 'agencia', role: 'sales' }],
+    issuedAt: new Date('2026-12-14T11:59:00.000Z'),
     ...overrides,
 });
 
@@ -77,6 +78,38 @@ describe('ProvisionProfileService', () => {
             expect(repo.rows.size).toBe(0);
         },
     );
+
+    it('token emitido antes de um evento de acesso da pessoa não cria o perfil', async () => {
+        const { repo, service, events } = setup();
+        await events.record({
+            id: 'e-revogado',
+            identityId: 's1',
+            occurredAt: new Date('2026-12-14T11:59:05.000Z'),
+        });
+        await expect(service.execute(person())).rejects.toMatchObject({
+            code: 'ACCESS_NOT_GRANTED',
+            message: 'Seu acesso mudou depois deste login. Saia e entre de novo.',
+        });
+        expect(await repo.findByAuthSub('s1')).toBeNull();
+    });
+
+    it('evento no mesmo segundo do token não barra (o iat é truncado no segundo)', async () => {
+        const { repo, service, events } = setup();
+        await events.record({
+            id: 'e-aceite',
+            identityId: 's1',
+            occurredAt: new Date('2026-12-14T11:59:00.900Z'),
+        });
+        await service.execute(person());
+        expect(await repo.findByAuthSub('s1')).not.toBeNull();
+    });
+
+    it('token sem iat não é comparado com os eventos', async () => {
+        const { repo, service, events } = setup();
+        await events.record({ id: 'e1', identityId: 's1', occurredAt: now });
+        await service.execute(person({ issuedAt: null }));
+        expect(await repo.findByAuthSub('s1')).not.toBeNull();
+    });
 
     it('perfil existente sem vínculo nas claims também é recusado', async () => {
         const { repo, service } = setup();

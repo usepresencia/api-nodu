@@ -19,7 +19,7 @@ import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 import { Controller, HttpCode, Inject, Post, type RawBodyRequest, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
-/** Token de injeção do segredo do webhook (`ACCESS_WEBHOOK_SECRET`). */
+/** Token de injeção dos segredos aceitos no webhook (`ACCESS_WEBHOOK_SECRET` e o anterior, se houver). */
 export const ACCESS_WEBHOOK_SECRET = Symbol('ACCESS_WEBHOOK_SECRET');
 
 const bodyPipe = new ZodValidationPipe(accessEventSchema);
@@ -34,7 +34,7 @@ export class AccessEventsController {
     constructor(
         private readonly events: ApplyAccessEventService,
         @Inject(CLOCK) private readonly clock: IClock,
-        @Inject(ACCESS_WEBHOOK_SECRET) private readonly secret: string,
+        @Inject(ACCESS_WEBHOOK_SECRET) private readonly secrets: readonly string[],
     ) {}
 
     @Public()
@@ -44,7 +44,7 @@ export class AccessEventsController {
         const raw = request.rawBody?.toString('utf8') ?? '';
         const header = request.headers[SIGNATURE_HEADER];
         const signature = typeof header === 'string' ? header : undefined;
-        if (!verifyWebhookSignature(raw, signature, this.secret, this.clock.now())) {
+        if (!verifyWebhookSignature(raw, signature, this.secrets, this.clock.now())) {
             throw new DomainError(ErrorCode.UNAUTHORIZED, 'Assinatura do evento inválida.');
         }
         let body: unknown;

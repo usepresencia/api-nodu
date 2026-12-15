@@ -12,6 +12,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import type { IAccessEventRepository } from '@/domain/repositories/access-event.repository.interface.js';
 import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
@@ -37,6 +38,8 @@ export type AuthenticatedIdentity = {
     name?: string;
     /** Vínculos com a NODU que o login central pôs no token (`noduMemberships`). */
     memberships: readonly ProductMembership[];
+    /** Emissão do token (`iat`); nulo quando ele não informa. */
+    issuedAt: Date | null;
 };
 
 const noAccess = () =>
@@ -90,12 +93,32 @@ export class ProvisionProfileService {
             roles: [role],
             now: this.clock.now(),
         });
-        return this.unitOfWork.run(async ({ profiles, audit }) => {
+        return this.unitOfWork.run(async ({ profiles, audit, accessEvents }) => {
+            await this.assertTokenIsCurrent(identity, accessEvents);
             const stored = await profiles.createIfAbsent(draft);
             // Só audita quando esta chamada criou; se outro acesso (ou o webhook) criou antes, não há mudança nossa.
             if (stored.id === draft.id) await audit.append(profileAudit(draft, draft.id));
             return stored;
         });
+    }
+
+    /**
+     * Um token emitido antes de uma mudança no vínculo (uma revogação, por exemplo) não cria o
+     * perfil: as claims dele estão velhas. O `iat` é truncado no segundo, por isso só conta o evento
+     * a partir do segundo seguinte; assim o aceite logo antes do login não barra ninguém.
+     */
+    private async assertTokenIsCurrent(
+        identity: AuthenticatedIdentity,
+        accessEvents: IAccessEventRepository,
+    ): Promise<void> {
+        if (!identity.issuedAt) return;
+        const latest = await accessEvents.latestOccurredAt(identity.sub);
+        if (latest && latest.getTime() >= identity.issuedAt.getTime() + 1000) {
+            throw new DomainError(
+                ErrorCode.ACCESS_NOT_GRANTED,
+                'Seu acesso mudou depois deste login. Saia e entre de novo.',
+            );
+        }
     }
 
     /** Papel da pessoa na agência, entre os vínculos do token. */

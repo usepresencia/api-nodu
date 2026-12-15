@@ -22,12 +22,25 @@ export class AccessEventPrismaRepository implements IAccessEventRepository {
         return count === 1;
     }
 
-    async latestOccurredAt(identityId: string, exceptId: string): Promise<Date | null> {
+    async latestOccurredAt(identityId: string, exceptId?: string): Promise<Date | null> {
         const row = await this.db.accessEventApplied.findFirst({
-            where: { identityId, eventId: { not: exceptId } },
+            where: { identityId, ...(exceptId ? { eventId: { not: exceptId } } : {}) },
             orderBy: { occurredAt: 'desc' },
             select: { occurredAt: true },
         });
         return row?.occurredAt ?? null;
+    }
+
+    prune(before: Date): Promise<number> {
+        // Mantém o último de cada identity_id (desempate pelo event_id) para o `stale` continuar certo.
+        return this.db.$executeRaw`
+            DELETE FROM access_events_applied AS old
+            WHERE old.occurred_at < ${before}
+              AND EXISTS (
+                  SELECT 1 FROM access_events_applied AS newer
+                  WHERE newer.identity_id = old.identity_id
+                    AND (newer.occurred_at > old.occurred_at
+                         OR (newer.occurred_at = old.occurred_at AND newer.event_id > old.event_id))
+              )`;
     }
 }

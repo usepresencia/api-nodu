@@ -17,7 +17,7 @@ const sign = (body: string, secret = SECRET, t = unix(NOW)) =>
 
 describe('verifyWebhookSignature', () => {
     it('assinatura válida passa', () => {
-        expect(verifyWebhookSignature(BODY, sign(BODY), SECRET, NOW)).toBe(true);
+        expect(verifyWebhookSignature(BODY, sign(BODY), [SECRET], NOW)).toBe(true);
     });
 
     it.each([
@@ -30,11 +30,19 @@ describe('verifyWebhookSignature', () => {
         ['v1 com tamanho diferente', `t=${unix(NOW)},v1=abc`, BODY],
         ['t não numérico', `t=agora,v1=${'0'.repeat(64)}`, BODY],
     ])('%s é recusado', (_name, header, body) => {
-        expect(verifyWebhookSignature(body, header, SECRET, NOW)).toBe(false);
+        expect(verifyWebhookSignature(body, header, [SECRET], NOW)).toBe(false);
+    });
+
+    it('durante a rotação, a assinatura com o segredo anterior também passa', () => {
+        const previous = 'p'.repeat(40);
+        expect(verifyWebhookSignature(BODY, sign(BODY, previous), [SECRET, previous], NOW)).toBe(
+            true,
+        );
+        expect(verifyWebhookSignature(BODY, sign(BODY, previous), [SECRET], NOW)).toBe(false);
     });
 
     it('t dentro de 5 minutos passa', () => {
         const t = unix(NOW) - 299;
-        expect(verifyWebhookSignature(BODY, sign(BODY, SECRET, t), SECRET, NOW)).toBe(true);
+        expect(verifyWebhookSignature(BODY, sign(BODY, SECRET, t), [SECRET], NOW)).toBe(true);
     });
 });

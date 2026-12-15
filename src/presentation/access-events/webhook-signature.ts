@@ -13,12 +13,13 @@ const TOLERANCE_SECONDS = 5 * 60;
 
 /**
  * Confere `t=<unix>,v1=<hex hmac-sha256(segredo, "<t>.<corpo>")>` sobre o corpo cru: o `t` precisa
- * estar a até 5 minutos de `now` e a comparação é em tempo constante.
+ * estar a até 5 minutos de `now` e a comparação é em tempo constante. Vale qualquer um dos `secrets`
+ * (o atual e, durante uma troca, o anterior).
  */
 export function verifyWebhookSignature(
     body: string,
     header: string | undefined,
-    secret: string,
+    secrets: readonly string[],
     now: Date,
 ): boolean {
     if (!header) return false;
@@ -32,7 +33,9 @@ export function verifyWebhookSignature(
     const v1 = parts.get('v1');
     if (!t || !v1 || !/^\d{1,12}$/.test(t)) return false;
     if (Math.abs(now.getTime() / 1000 - Number(t)) > TOLERANCE_SECONDS) return false;
-    const expected = createHmac('sha256', secret).update(`${t}.${body}`).digest();
     const received = Buffer.from(v1, 'hex');
-    return received.length === expected.length && timingSafeEqual(received, expected);
+    return secrets.some(secret => {
+        const expected = createHmac('sha256', secret).update(`${t}.${body}`).digest();
+        return received.length === expected.length && timingSafeEqual(received, expected);
+    });
 }
