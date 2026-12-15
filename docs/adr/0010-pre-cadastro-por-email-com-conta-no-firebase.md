@@ -25,4 +25,12 @@ O registro mestre (RF-008) deixava pendente como o Proprietário cadastra uma pe
 
 ## Status
 
-Aceita (14/12/2026).
+Aceita (14/12/2026). Substituída em 15/12/2026.
+
+## Substituída pelo acesso central (ADR 0002 do auth)
+
+O convite e as contas passaram para o login central (`api-auth-presencia`, ADR 0002, desenho `2026-12-14-convites-e-acesso-central-design.md`). A NODU deixou de criar contas no Firebase, de pré-cadastrar perfis e de gravar membros no Firestore:
+
+- `POST /api/v1/users` saiu. O web-nodu convida pela API de gestão do auth, com o papel principal da pessoa.
+- O perfil nasce do evento `access.granted` (webhook `POST /api/v1/access-events`) ou do primeiro login de quem tem o vínculo no token (`noduMemberships`), o que chegar primeiro.
+- O vínculo por e-mail só liga um perfil antigo sem login ao novo acesso; `EMAIL_NOT_VERIFIED`, `INITIAL_OWNER_EMAILS` e o Firebase saíram da API.

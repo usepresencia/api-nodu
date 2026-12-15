@@ -7,18 +7,12 @@
 import { type Env, envSchema } from '@/config/env.schema.js';
 
 /**
- * Valida as variáveis de ambiente; o app não sobe com variável inválida. Converte `\n` literais da
- * chave privada do Firebase em quebras de linha.
+ * Valida as variáveis de ambiente; o app não sobe com variável inválida.
  *
  * @throws Error `Ambiente inválido: <variável>: <motivo>; ...`
  */
 export function parseEnv(env: Record<string, unknown> = process.env): Env {
-    const privateKey = env.FIREBASE_PRIVATE_KEY;
-    const parsed = envSchema.safeParse({
-        ...env,
-        FIREBASE_PRIVATE_KEY:
-            typeof privateKey === 'string' ? privateKey.replace(/\\n/g, '\n') : privateKey,
-    });
+    const parsed = envSchema.safeParse(env);
     if (!parsed.success) {
         const issues = parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`);
         throw new Error(`Ambiente inválido: ${issues.join('; ')}`);

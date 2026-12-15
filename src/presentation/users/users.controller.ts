@@ -6,7 +6,6 @@
  */
 import { ArchiveUserService } from '@/application/users/archive-user.service.js';
 import { ListUsersService } from '@/application/users/list-users.service.js';
-import { RegisterUserService } from '@/application/users/register-user.service.js';
 import { RestoreUserService } from '@/application/users/restore-user.service.js';
 import { UpdateUserAccessService } from '@/application/users/update-user-access.service.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
@@ -17,8 +16,6 @@ import { toUserResponse, type UserResponse } from '@/presentation/users/users.ma
 import {
     type ListUsersQuery,
     listUsersQuerySchema,
-    type RegisterUserInput,
-    registerUserSchema,
     type UpdateUserAccessInput,
     updateUserAccessSchema,
     userIdSchema,
@@ -27,13 +24,12 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nes
 
 const idPipe = new ZodValidationPipe(userIdSchema);
 
-/** `/users`: listar, cadastrar, editar acessos, arquivar e restaurar. */
+/** `/users`: listar, editar acessos, arquivar e restaurar; quem entra vem do login central. */
 @Controller('users')
 @RequireRoles('owner')
 export class UsersController {
     constructor(
         private readonly listUsers: ListUsersService,
-        private readonly registerUser: RegisterUserService,
         private readonly updateUserAccess: UpdateUserAccessService,
         private readonly archiveUser: ArchiveUserService,
         private readonly restoreUser: RestoreUserService,
@@ -45,14 +41,6 @@ export class UsersController {
     ): Promise<{ users: UserResponse[]; activeCount: number }> {
         const { users, activeCount } = await this.listUsers.execute({ archived: query.archived });
         return { users: users.map(toUserResponse), activeCount };
-    }
-
-    @Post()
-    async register(
-        @CurrentProfile() actor: Profile,
-        @Body(new ZodValidationPipe(registerUserSchema)) body: RegisterUserInput,
-    ): Promise<UserResponse> {
-        return toUserResponse(await this.registerUser.execute(actor.id, body));
     }
 
     @Patch(':id')

@@ -14,19 +14,14 @@ import {
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
-import {
-    type IProductMembership,
-    PRODUCT_MEMBERSHIP,
-} from '@/domain/workspaces/product-membership.gateway.js';
 import { Inject, Injectable } from '@nestjs/common';
 
-/** Arquiva a pessoa, audita e a tira da lista de membros da NODU. */
+/** Arquiva a pessoa, audita. */
 @Injectable()
 export class ArchiveUserService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
-        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -46,11 +41,7 @@ export class ArchiveUserService {
         });
 
         if (!profile.archive(this.clock.now())) return profile;
-        await commitProfileChange(
-            { unitOfWork: this.unitOfWork, membership: this.membership },
-            profile,
-            actorId,
-        );
+        await commitProfileChange({ unitOfWork: this.unitOfWork }, profile, actorId);
         return profile;
     }
 }

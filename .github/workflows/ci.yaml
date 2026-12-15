@@ -84,18 +84,6 @@ jobs:
             - name: Apply migrations
               run: npm run prisma:deploy
 
-            - name: Setup Java (Firebase Emulators)
-              uses: actions/setup-java@v4
-              with:
-                  distribution: temurin
-                  java-version: 21
-
-            - name: Cache Firebase Emulators
-              uses: actions/cache@v4
-              with:
-                  path: ~/.cache/firebase/emulators
-                  key: firebase-emulators-${{ hashFiles('package-lock.json') }}
-
             - name: Run e2e tests
               run: npm run test:e2e
 

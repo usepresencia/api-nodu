@@ -17,6 +17,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { resetDatabase } from './support/database.js';
+import { noduMemberships } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -24,6 +25,7 @@ const claims = (sub: string, email: string) => ({
     firebase_uid: `fb-${sub}`,
     firebase_project: 'demo-nodu',
     email,
+    noduMemberships: noduMemberships(email),
     email_verified: true,
     name: 'Pessoa',
 });
@@ -220,11 +222,19 @@ describe('Rotas /accesses e /audit', () => {
         const salesProfile = await prisma.profile.findFirstOrThrow({
             where: { email: 'vendas@presencia.com.br' },
         });
-        await http()
-            .post('/api/v1/users')
-            .set('Authorization', owner)
-            .send({ name: 'Nova Pessoa', email: 'nova@presencia.com.br', roles: [] })
-            .expect(201);
+        const adminId = (
+            await prisma.profile.findFirstOrThrow({ where: { email: 'owner@presencia.com.br' } })
+        ).id;
+        await prisma.auditLog.create({
+            data: {
+                actorId: adminId,
+                origin: 'user',
+                entity: 'profiles',
+                entityId: salesProfile.id,
+                action: 'insert',
+                after: {},
+            },
+        });
         await prisma.auditLog.create({
             data: {
                 actorId: salesProfile.id,

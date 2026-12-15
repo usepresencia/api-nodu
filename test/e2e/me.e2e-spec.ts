@@ -12,6 +12,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { resetDatabase } from './support/database.js';
+import { noduMemberships } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -19,6 +20,7 @@ const claims = (sub: string, email: string) => ({
     firebase_uid: `fb-${sub}`,
     firebase_project: 'demo-nodu',
     email,
+    noduMemberships: noduMemberships(email),
     email_verified: true,
     name: 'Ana',
 });
@@ -46,6 +48,8 @@ describe('Rotas /me e /profiles/names', () => {
     });
 
     it('perfil sem papéis recebe 200 com todos os painéis null', async () => {
+        await http().get('/api/v1/me').set('Authorization', `Bearer ${token}`).expect(200);
+        await prisma.profile.updateMany({ data: { roles: [] } });
         const response = await http()
             .get('/api/v1/me')
             .set('Authorization', `Bearer ${token}`)
@@ -91,7 +95,7 @@ describe('Rotas /me e /profiles/names', () => {
             .set('Authorization', `Bearer ${token}`)
             .send({ name: ' Ana Paula ', roles: ['owner'] })
             .expect(200);
-        expect(response.body).toMatchObject({ name: 'Ana Paula', roles: [] });
+        expect(response.body).toMatchObject({ name: 'Ana Paula', roles: ['sales'] });
     });
 
     it('PATCH /me com nome de 1 caractere responde 400 PROFILE_NAME_INVALID', async () => {

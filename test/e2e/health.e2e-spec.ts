@@ -9,14 +9,12 @@ import { configureApp } from '@/app.setup.js';
 import { CORRELATION_HEADER } from '@/presentation/common/correlation-id.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { clearEmulators } from '@test/e2e/support/firebase-emulator.js';
 import request from 'supertest';
 
 describe('GET /api/v1/health', () => {
     let app: NestExpressApplication;
 
     beforeAll(async () => {
-        await clearEmulators();
         const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
         app = moduleRef.createNestApplication<NestExpressApplication>();
         configureApp(app);

@@ -21,14 +21,6 @@ export const listUsersQuerySchema = z
 /** Query validada de `GET /users`. */
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 
-/** Corpo de `POST /users`. */
-export const registerUserSchema = z
-    .object({ name: z.string(), email: z.email(), roles: z.array(z.enum(ROLES)) })
-    .strict();
-
-/** Corpo validado de `POST /users`. */
-export type RegisterUserInput = z.infer<typeof registerUserSchema>;
-
 /** Corpo de `PATCH /users/:id`. */
 export const updateUserAccessSchema = z
     .object({

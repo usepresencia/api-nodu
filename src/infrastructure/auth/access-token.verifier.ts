@@ -5,7 +5,8 @@
  * @author presencia.com.br
  */
 import type { Env } from '@/config/env.schema.js';
-import type { IAccessTokenVerifier } from '@/domain/auth/access-token.gateway.js';
+import type { IAccessTokenVerifier, VerifiedPerson } from '@/domain/auth/access-token.gateway.js';
+import { membershipsFrom } from '@/infrastructure/auth/memberships-claim.js';
 import {
     ForbiddenException,
     Injectable,
@@ -20,14 +21,13 @@ const AUDIENCE = 'api-nodu';
 const SCOPE = 'api';
 
 /**
- * Verifica assinatura, emissor, audience `api-nodu`, escopo `api`, validade do token e se ele é do
- * mesmo projeto Firebase da API.
+ * Verifica assinatura, emissor, audience `api-nodu`, escopo `api` e validade do token, e lê os
+ * vínculos com a NODU que ele traz.
  */
 @Injectable()
 export class AccessTokenVerifier implements IAccessTokenVerifier {
     private readonly logger = new Logger(AccessTokenVerifier.name);
     private readonly check: (token: string) => Promise<AuthenticatedPerson>;
-    private readonly firebaseProject: string;
 
     constructor(config: ConfigService<Env, true>) {
         this.check = createTokenVerifier({
@@ -35,7 +35,6 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
             audience: AUDIENCE,
             scopes: [SCOPE],
         });
-        this.firebaseProject = config.get('FIREBASE_PROJECT_ID', { infer: true });
     }
 
     /**
@@ -44,15 +43,18 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
      * @throws UnauthorizedException token recusado; ForbiddenException sem o escopo;
      *   ServiceUnavailableException chaves do login central indisponíveis
      */
-    async verify(token: string): Promise<AuthenticatedPerson> {
+    async verify(token: string): Promise<VerifiedPerson> {
         const person = await this.check(token).catch((error: unknown) => {
             throw this.refusal(error);
         });
-        if (person.firebaseProject !== this.firebaseProject) {
-            this.logger.warn('Token de outro projeto do Firebase');
-            throw new UnauthorizedException('Entre novamente para continuar.');
-        }
-        return person;
+        return {
+            sub: person.sub,
+            firebaseUid: person.firebaseUid,
+            email: person.email,
+            emailVerified: person.emailVerified,
+            name: person.name,
+            memberships: membershipsFrom(person.claims),
+        };
     }
 
     private refusal(error: unknown): unknown {

@@ -4,6 +4,7 @@
  * @module apply-access-event.service
  * @author presencia.com.br
  */
+import { NODU_PRODUCT_ID, NODU_WORKSPACE } from '@/application/access/nodu-product.js';
 import { profileAudit } from '@/application/profiles/profile-audit.js';
 import type { AccessEvent, AccessEventOutcome } from '@/domain/access/access-event.js';
 import { productRole } from '@/domain/access/product-role.policy.js';
@@ -22,12 +23,6 @@ import {
 } from '@/domain/repositories/unit-of-work.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-
-/** Token de injeção do workspace da agência no login central (`NODU_WORKSPACE_ID`). */
-export const NODU_WORKSPACE = Symbol('NODU_WORKSPACE');
-
-/** Produto da NODU no catálogo do login central. */
-export const NODU_PRODUCT_ID = 'nodu';
 
 const isRole = (value: string | null): value is Role =>
     value !== null && (ROLES as readonly string[]).includes(value);

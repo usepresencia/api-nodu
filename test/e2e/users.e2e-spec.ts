@@ -12,6 +12,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { resetDatabase } from './support/database.js';
+import { noduMemberships } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -19,6 +20,7 @@ const claims = (sub: string, email: string) => ({
     firebase_uid: `fb-${sub}`,
     firebase_project: 'demo-nodu',
     email,
+    noduMemberships: noduMemberships(email),
     email_verified: true,
     name: 'Pessoa',
 });
@@ -47,23 +49,15 @@ describe('Rotas /users', () => {
         await app.close();
     });
 
-    const register = (email: string) =>
-        http()
-            .post('/api/v1/users')
-            .set('Authorization', owner)
-            .send({ name: 'Nova Pessoa', email, roles: ['sales'] });
-
-    it('RF-008: proprietário cadastra e a pessoa aparece pendente na lista', async () => {
-        const created = await register('nova@presencia.com.br').expect(201);
-        expect(created.body).toMatchObject({ email: 'nova@presencia.com.br', pending: true });
-        const list = await http().get('/api/v1/users').set('Authorization', owner).expect(200);
-        const body = list.body as { users: UserResponse[]; activeCount: number };
-        expect(body.users.find(u => u.email === 'nova@presencia.com.br')).toMatchObject({
-            pending: true,
-            roles: ['sales'],
-        });
-        expect(body.activeCount).toBe(2);
-    });
+    /** A pessoa entra uma vez (o perfil nasce do vínculo no token) e devolve o id na NODU. */
+    const enter = async (email: string): Promise<string> => {
+        const token = testIssuer.sign(claims(`sub-${email}`, email));
+        const me = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        return (me.body as { id: string }).id;
+    };
 
     it('RF-010: sales recebe 403 FORBIDDEN em GET /users', async () => {
         await http().get('/api/v1/me').set('Authorization', salesToken).expect(200);
@@ -89,8 +83,7 @@ describe('Rotas /users', () => {
     });
 
     it('RF-061: arquivar some da lista; restaurar volta', async () => {
-        const created = await register('saida@presencia.com.br').expect(201);
-        const id = (created.body as UserResponse).id;
+        const id = await enter('saida@presencia.com.br');
         const emails = async (archived: boolean) =>
             (
                 (
@@ -152,28 +145,12 @@ describe('Rotas /users', () => {
         });
     });
 
-    it('conta com o e-mail pré-cadastrado, mas não verificado, não vincula o perfil', async () => {
-        await register('lenta@presencia.com.br').expect(201);
-        const unverified = testIssuer.sign({
-            ...claims('sub-lenta', 'lenta@presencia.com.br'),
-            email_verified: false,
-        });
-        const response = await http()
-            .get('/api/v1/me')
-            .set('Authorization', `Bearer ${unverified}`)
-            .expect(403);
-        expect(response.body).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
-        const profile = await prisma.profile.findFirstOrThrow({
-            where: { email: 'lenta@presencia.com.br' },
-        });
-        expect(profile.authSub).toBeNull();
-    });
-
     it('campo desconhecido no corpo responde 400 VALIDATION_ERROR', async () => {
+        const id = await enter('campo@presencia.com.br');
         const response = await http()
-            .post('/api/v1/users')
+            .patch(`/api/v1/users/${id}`)
             .set('Authorization', owner)
-            .send({ name: 'Ana', email: 'a@x.com', roles: [], extra: 1 })
+            .send({ roles: [], active: true, hiddenScreens: [], extra: 1 })
             .expect(400);
         expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     });
@@ -194,16 +171,8 @@ describe('Rotas /users', () => {
         expect(codes).toEqual(['VALIDATION_ERROR', 'VALIDATION_ERROR', 'VALIDATION_ERROR']);
     });
 
-    it('e-mail inválido volta com a mensagem de campo em português', async () => {
-        const response = await register('ana@presencia').expect(400);
-        expect((response.body as { errors: { email: string[] } }).errors.email).toEqual([
-            'Informe um e-mail válido.',
-        ]);
-    });
-
     it('arquivar de novo não muda a data do arquivamento nem audita', async () => {
-        const created = await register('dupla@presencia.com.br').expect(201);
-        const id = (created.body as UserResponse).id;
+        const id = await enter('dupla@presencia.com.br');
         const archive = () =>
             http().post(`/api/v1/users/${id}/archive`).set('Authorization', owner).expect(200);
         await archive();

@@ -1,5 +1,5 @@
 /**
- * Configuração dos testes e2e, que rodam contra o Postgres e os Firebase Emulators.
+ * Configuração dos testes e2e, que rodam contra o Postgres.
  *
  * @module vitest.config.e2e
  * @author presencia.com.br

@@ -4,30 +4,29 @@
  * @module provision-profile.service
  * @author presencia.com.br
  */
-import { INITIAL_OWNER_EMAILS, parseInitialOwners } from '@/application/profiles/initial-owners.js';
+import { NODU_WORKSPACE } from '@/application/access/nodu-product.js';
 import { profileAudit } from '@/application/profiles/profile-audit.js';
-import { productRole } from '@/domain/access/product-role.policy.js';
-import type { Role } from '@/domain/access/role.js';
+import { ROLES, type Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import { emailNotVerified } from '@/domain/profiles/profile.errors.js';
 import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
-import {
-    type IProductMembership,
-    PRODUCT_MEMBERSHIP,
-} from '@/domain/workspaces/product-membership.gateway.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 const isConflict = (error: unknown) =>
     error instanceof DomainError && error.code === ErrorCode.CONFLICT;
+
+const isRole = (value: string): value is Role => (ROLES as readonly string[]).includes(value);
+
+/** Vínculo de um produto no token: o workspace (`companyId`) e o papel. */
+export type ProductMembership = { companyId: string; role: string };
 
 /** Dados da pessoa autenticada pelo login central. */
 export type AuthenticatedIdentity = {
@@ -36,27 +35,35 @@ export type AuthenticatedIdentity = {
     email?: string;
     emailVerified: boolean;
     name?: string;
+    /** Vínculos com a NODU que o login central pôs no token (`noduMemberships`). */
+    memberships: readonly ProductMembership[];
 };
 
-/** Devolve o perfil do `sub`, criando-o no primeiro acesso. */
+const noAccess = () =>
+    new DomainError(
+        ErrorCode.ACCESS_NOT_GRANTED,
+        'Você não tem acesso à NODU. Fale com o responsável pelo acesso.',
+    );
+
+/**
+ * Devolve o perfil de quem entra. O acesso vem do login central: sem vínculo com a agência no
+ * token, ninguém entra. Quem tem o vínculo e ainda não tem perfil (o login chegou antes do
+ * webhook) ganha um com o papel do token.
+ */
 @Injectable()
 export class ProvisionProfileService {
-    private readonly initialOwners: Set<string>;
-
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
-        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
-        @Inject(INITIAL_OWNER_EMAILS) initialOwners: string | undefined,
-    ) {
-        this.initialOwners = parseInitialOwners(initialOwners);
-    }
+        @Inject(NODU_WORKSPACE) private readonly workspaceId: string,
+    ) {}
 
     /**
-     * Localiza ou cria o perfil; conta nova com e-mail verificado já cadastrado é vinculada a ele.
+     * Localiza ou cria o perfil.
      *
-     * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail; `EMAIL_NOT_VERIFIED` com e-mail já cadastrado e não verificado
+     * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail, sem vínculo com a agência no token ou
+     *   com o e-mail de outro acesso
      */
     async execute(identity: AuthenticatedIdentity): Promise<Profile> {
         if (!identity.email) {
@@ -65,12 +72,14 @@ export class ProvisionProfileService {
                 'Sua conta não informou um e-mail. Fale com o responsável pelo acesso.',
             );
         }
+        const role = this.roleOf(identity.memberships);
+        if (!role) throw noAccess();
         const email = identity.email.toLowerCase();
         const existing = await this.profiles.findByAuthSub(identity.sub);
         if (existing) return this.updateExisting(existing, email, identity);
 
         const sameEmail = await this.profiles.findByEmail(email);
-        if (sameEmail) return this.syncMembership(await this.relink(sameEmail, identity));
+        if (sameEmail) return this.link(sameEmail, identity);
 
         const draft = Profile.create({
             id: randomUUID(),
@@ -78,16 +87,36 @@ export class ProvisionProfileService {
             firebaseUid: identity.firebaseUid,
             email,
             name: displayNameFrom(identity.name, email),
-            roles: this.initialRoles(email, identity.emailVerified),
+            roles: [role],
             now: this.clock.now(),
         });
-        const created = await this.unitOfWork.run(async ({ profiles, audit }) => {
+        return this.unitOfWork.run(async ({ profiles, audit }) => {
             const stored = await profiles.createIfAbsent(draft);
-            // Só audita quando esta chamada criou; se outro acesso criou antes, não há mudança nossa.
+            // Só audita quando esta chamada criou; se outro acesso (ou o webhook) criou antes, não há mudança nossa.
             if (stored.id === draft.id) await audit.append(profileAudit(draft, draft.id));
             return stored;
         });
-        return this.syncMembership(created);
+    }
+
+    /** Papel da pessoa na agência, entre os vínculos do token. */
+    private roleOf(memberships: readonly ProductMembership[]): Role | null {
+        const found = memberships.find(
+            membership => membership.companyId === this.workspaceId && isRole(membership.role),
+        );
+        return found ? (found.role as Role) : null;
+    }
+
+    /** Perfil sem login com o mesmo e-mail passa a ser desta conta; de outra conta, não. */
+    private async link(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
+        if (profile.authSub !== null) {
+            throw new DomainError(
+                ErrorCode.ACCESS_NOT_GRANTED,
+                'Este e-mail já pertence a outro acesso na NODU. Fale com o responsável pelo acesso.',
+            );
+        }
+        profile.relink(identity.sub, identity.firebaseUid, this.clock.now());
+        await this.saveWithAudit(profile);
+        return profile;
     }
 
     private async updateExisting(
@@ -109,35 +138,12 @@ export class ProvisionProfileService {
         }
     }
 
-    private async syncMembership(profile: Profile): Promise<Profile> {
-        if (profile.firebaseUid) {
-            await this.membership.sync(
-                profile.firebaseUid,
-                productRole(profile.roles, profile.isBlocked()),
-            );
-        }
-        return profile;
-    }
-
     private async attachFirebaseUid(
         profile: Profile,
         identity: AuthenticatedIdentity,
     ): Promise<Profile> {
         profile.attachFirebaseUid(identity.firebaseUid, this.clock.now());
         await this.saveWithAudit(profile);
-        return this.syncMembership(profile);
-    }
-
-    private async relink(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
-        if (!identity.emailVerified) {
-            throw emailNotVerified();
-        }
-        const previousUid = profile.firebaseUid;
-        profile.relink(identity.sub, identity.firebaseUid, this.clock.now());
-        await this.saveWithAudit(profile);
-        if (previousUid && previousUid !== identity.firebaseUid) {
-            await this.membership.sync(previousUid, null);
-        }
         return profile;
     }
 
@@ -160,9 +166,5 @@ export class ProvisionProfileService {
             await profiles.save(profile);
             await audit.append(entry);
         });
-    }
-
-    private initialRoles(email: string, emailVerified: boolean): Role[] {
-        return emailVerified && this.initialOwners.has(email) ? ['owner'] : [];
     }
 }

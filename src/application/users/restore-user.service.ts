@@ -13,19 +13,14 @@ import {
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
-import {
-    type IProductMembership,
-    PRODUCT_MEMBERSHIP,
-} from '@/domain/workspaces/product-membership.gateway.js';
 import { Inject, Injectable } from '@nestjs/common';
 
-/** Tira a pessoa do arquivo, audita e regrava o membro da NODU. */
+/** Tira a pessoa do arquivo e audita. */
 @Injectable()
 export class RestoreUserService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
-        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -39,11 +34,7 @@ export class RestoreUserService {
         if (!profile) throw profileNotFound();
 
         if (!profile.restore(this.clock.now())) return profile;
-        await commitProfileChange(
-            { unitOfWork: this.unitOfWork, membership: this.membership },
-            profile,
-            actorId,
-        );
+        await commitProfileChange({ unitOfWork: this.unitOfWork }, profile, actorId);
         return profile;
     }
 }

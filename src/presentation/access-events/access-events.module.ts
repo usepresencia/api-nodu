@@ -4,15 +4,13 @@
  * @module access-events.module
  * @author presencia.com.br
  */
-import {
-    ApplyAccessEventService,
-    NODU_WORKSPACE,
-} from '@/application/access/apply-access-event.service.js';
+import { ApplyAccessEventService } from '@/application/access/apply-access-event.service.js';
 import type { Env } from '@/config/env.schema.js';
 import {
     ACCESS_WEBHOOK_SECRET,
     AccessEventsController,
 } from '@/presentation/access-events/access-events.controller.js';
+import { noduWorkspaceProvider } from '@/presentation/access/nodu-workspace.provider.js';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -21,12 +19,7 @@ import { ConfigService } from '@nestjs/config';
     controllers: [AccessEventsController],
     providers: [
         ApplyAccessEventService,
-        {
-            provide: NODU_WORKSPACE,
-            useFactory: (config: ConfigService<Env, true>): string =>
-                config.get<Env['NODU_WORKSPACE_ID']>('NODU_WORKSPACE_ID'),
-            inject: [ConfigService],
-        },
+        noduWorkspaceProvider,
         {
             provide: ACCESS_WEBHOOK_SECRET,
             useFactory: (config: ConfigService<Env, true>): string =>

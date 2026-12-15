@@ -16,19 +16,14 @@ import {
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
-import {
-    type IProductMembership,
-    PRODUCT_MEMBERSHIP,
-} from '@/domain/workspaces/product-membership.gateway.js';
 import { Inject, Injectable } from '@nestjs/common';
 
-/** Edita os acessos da pessoa, audita e sincroniza o membro da NODU. */
+/** Edita os acessos da pessoa, audita. */
 @Injectable()
 export class UpdateUserAccessService {
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
-        @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
 
@@ -56,11 +51,7 @@ export class UpdateUserAccessService {
             { ...input, roles, hiddenScreens: [...new Set(input.hiddenScreens)] },
             this.clock.now(),
         );
-        await commitProfileChange(
-            { unitOfWork: this.unitOfWork, membership: this.membership },
-            profile,
-            actorId,
-        );
+        await commitProfileChange({ unitOfWork: this.unitOfWork }, profile, actorId);
         return profile;
     }
 }

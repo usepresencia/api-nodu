@@ -11,7 +11,9 @@ import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { accessEvent, signAccessEvent } from './support/access-webhook.js';
 import { resetDatabase } from './support/database.js';
+import { noduMemberships } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 @Controller('rota-teste')
@@ -29,6 +31,7 @@ const base = {
     email: 'ana@presencia.com.br',
     email_verified: true,
     name: 'Ana',
+    noduMemberships: noduMemberships('ana@presencia.com.br'),
 };
 
 describe('Autenticação', () => {
@@ -40,7 +43,7 @@ describe('Autenticação', () => {
             imports: [AppModule],
             controllers: [ProbeController],
         }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
+        app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
         configureApp(app);
         await app.init();
         prisma = app.get(PrismaService);
@@ -88,20 +91,55 @@ describe('Autenticação', () => {
         expect(await prisma.profile.count()).toBe(1);
     });
 
-    it('outra conta com o mesmo e-mail verificado entra no mesmo perfil, sem erro 500', async () => {
+    it('outra conta com o mesmo e-mail recebe 403 ACCESS_NOT_GRANTED sem criar outro perfil', async () => {
         await get(testIssuer.sign(base)).expect(200);
-        await get(testIssuer.sign({ ...base, sub: 'sub-2', email: 'ANA@presencia.com.br' })).expect(
-            200,
-        );
+        const response = await get(
+            testIssuer.sign({ ...base, sub: 'sub-2', email: 'ANA@presencia.com.br' }),
+        ).expect(403);
+        expect(response.body).toMatchObject({ code: 'ACCESS_NOT_GRANTED' });
         expect(await prisma.profile.count()).toBe(1);
     });
 
-    it('outra conta com o mesmo e-mail não verificado recebe 403 EMAIL_NOT_VERIFIED', async () => {
+    it('primeiro login com vínculo nas claims cria o perfil com o papel das claims', async () => {
+        await get(
+            testIssuer.sign({
+                ...base,
+                noduMemberships: noduMemberships(base.email, 'strategy'),
+            }),
+        ).expect(200);
+        expect(await prisma.profile.findFirstOrThrow()).toMatchObject({ roles: ['strategy'] });
+    });
+
+    it('login sem vínculo da NODU nas claims responde 403 ACCESS_NOT_GRANTED', async () => {
+        const outra = [{ companyId: 'outra-agencia', role: 'owner' }];
+        for (const claims of [{ noduMemberships: undefined }, { noduMemberships: outra }]) {
+            const response = await get(testIssuer.sign({ ...base, ...claims })).expect(403);
+            expect(response.body).toMatchObject({ code: 'ACCESS_NOT_GRANTED' });
+        }
+        expect(await prisma.profile.count()).toBe(0);
+    });
+
+    it('webhook granted depois do login não cria segundo perfil', async () => {
         await get(testIssuer.sign(base)).expect(200);
-        const response = await get(
-            testIssuer.sign({ ...base, sub: 'sub-2', email_verified: false }),
-        ).expect(403);
-        expect(response.body).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+        const body = JSON.stringify(
+            accessEvent({
+                identityId: base.sub,
+                email: base.email,
+                firebaseUid: base.firebase_uid,
+            }),
+        );
+        await request(app.getHttpServer())
+            .post('/api/v1/access-events')
+            .set('Content-Type', 'application/json')
+            .set('X-Presencia-Signature', signAccessEvent(body))
+            .send(body)
+            .expect(204);
+        expect(await prisma.profile.count()).toBe(1);
+        expect(await prisma.profile.findFirstOrThrow()).toMatchObject({
+            authSub: base.sub,
+            roles: ['sales'],
+            active: true,
+        });
     });
 
     it('RF-006: perfil inativo recebe 403 ACCESS_NOT_GRANTED', async () => {
