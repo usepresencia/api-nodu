@@ -12,11 +12,11 @@ import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 const now = new Date('2026-12-14T12:00:00.000Z');
 const clock = { now: () => now };
 
-function setup(initialAdmins = '', clk: { now: () => Date } = clock) {
+function setup(initialOwners = '', clk: { now: () => Date } = clock) {
     const repo = new InMemoryProfileRepository();
     const membership = { sync: vi.fn().mockResolvedValue(undefined) };
     const unitOfWork = new InMemoryUnitOfWork(repo);
-    const service = new ProvisionProfileService(repo, unitOfWork, clk, membership, initialAdmins);
+    const service = new ProvisionProfileService(repo, unitOfWork, clk, membership, initialOwners);
     return { repo, service, membership, audit: unitOfWork.audit };
 }
 
@@ -153,7 +153,7 @@ describe('ProvisionProfileService', () => {
         expect(profile.roles).toEqual([]);
     });
 
-    it('primeiro admin: e-mail verificado da lista nasce admin', async () => {
+    it('primeiro proprietário: e-mail verificado da lista nasce proprietário', async () => {
         const { service } = setup('Lucas@Presencia.com.br');
         const profile = await service.execute({
             sub: 's',
@@ -161,10 +161,10 @@ describe('ProvisionProfileService', () => {
             email: 'lucas@presencia.com.br',
             emailVerified: true,
         });
-        expect(profile.roles).toEqual(['admin']);
+        expect(profile.roles).toEqual(['owner']);
     });
 
-    it('primeiro admin: e-mail não verificado nunca vira admin', async () => {
+    it('primeiro proprietário: e-mail não verificado nunca vira proprietário', async () => {
         const { service } = setup('lucas@presencia.com.br');
         const profile = await service.execute({
             sub: 's',
@@ -282,7 +282,7 @@ describe('ProvisionProfileService', () => {
             email: 'lucas@presencia.com.br',
             emailVerified: true,
         });
-        expect(membership.sync).toHaveBeenCalledWith('fb-s1', 'admin');
+        expect(membership.sync).toHaveBeenCalledWith('fb-s1', 'owner');
     });
 
     it('pessoa nova sem papel sai da lista de membros', async () => {
@@ -413,7 +413,7 @@ describe('ProvisionProfileService', () => {
             service.execute({ sub: 's', firebaseUid: 'fb-s', emailVerified: true }),
         ).rejects.toMatchObject({
             code: 'ACCESS_NOT_GRANTED',
-            message: 'Sua conta não informou um e-mail. Fale com o administrador.',
+            message: 'Sua conta não informou um e-mail. Fale com o proprietário.',
         });
     });
 

@@ -1,5 +1,5 @@
 /**
- * Rotas de administração de usuários, só para administradores.
+ * Rotas de administração de usuários, só para proprietários.
  *
  * @module users.controller
  * @author presencia.com.br
@@ -29,7 +29,7 @@ const idPipe = new ZodValidationPipe(userIdSchema);
 
 /** `/users`: listar, cadastrar, editar acessos, arquivar e restaurar. */
 @Controller('users')
-@RequireRoles('admin')
+@RequireRoles('owner')
 export class UsersController {
     constructor(
         private readonly listUsers: ListUsersService,

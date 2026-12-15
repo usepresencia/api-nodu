@@ -24,7 +24,7 @@ async function setup() {
 describe('UpdateUserAccessService', () => {
     it('RF-009: troca papéis, ativo e telas ocultas e audita o antes e o depois', async () => {
         const { repo, service, audit, membership } = await setup();
-        const result = await service.execute('admin-1', 'p1', {
+        const result = await service.execute('owner-1', 'p1', {
             roles: ['strategy'],
             active: true,
             hiddenScreens: ['financial'],
@@ -37,7 +37,7 @@ describe('UpdateUserAccessService', () => {
         });
         expect(audit.entries).toHaveLength(1);
         expect(audit.entries[0]).toMatchObject({
-            actorId: 'admin-1',
+            actorId: 'owner-1',
             origin: 'user',
             entity: 'profiles',
             entityId: 'p1',
@@ -50,7 +50,7 @@ describe('UpdateUserAccessService', () => {
 
     it('desativar tira a pessoa da lista de membros da NODU', async () => {
         const { service, membership } = await setup();
-        await service.execute('admin-1', 'p1', {
+        await service.execute('owner-1', 'p1', {
             roles: ['sales'],
             active: false,
             hiddenScreens: [],
@@ -58,25 +58,25 @@ describe('UpdateUserAccessService', () => {
         expect(membership.sync).toHaveBeenCalledWith('fb-p1', null);
     });
 
-    it('RN-007: o admin não tira o próprio admin', async () => {
+    it('RN-007: o proprietário não tira o próprio papel owner', async () => {
         const { service } = await setup();
         await expect(
-            service.execute('admin-1', 'admin-1', {
+            service.execute('owner-1', 'owner-1', {
                 roles: ['sales'],
                 active: true,
                 hiddenScreens: [],
             }),
         ).rejects.toMatchObject({
             code: 'CONFLICT',
-            message: 'Você não pode tirar o seu próprio acesso de administrador.',
+            message: 'Você não pode tirar o seu próprio acesso de proprietário.',
         });
     });
 
-    it('RN-007: o admin não se desativa', async () => {
+    it('RN-007: o proprietário não se desativa', async () => {
         const { service } = await setup();
         await expect(
-            service.execute('admin-1', 'admin-1', {
-                roles: ['admin'],
+            service.execute('owner-1', 'owner-1', {
+                roles: ['owner'],
                 active: false,
                 hiddenScreens: [],
             }),
@@ -85,11 +85,11 @@ describe('UpdateUserAccessService', () => {
 
     it('RN-007: recusa sem gravar, sem auditar e sem sincronizar o membro', async () => {
         const { repo, service, audit, membership } = await setup();
-        const before = (await repo.findById('admin-1'))?.toProps();
+        const before = (await repo.findById('owner-1'))?.toProps();
         await expect(
-            service.execute('admin-1', 'admin-1', { roles: [], active: true, hiddenScreens: [] }),
+            service.execute('owner-1', 'owner-1', { roles: [], active: true, hiddenScreens: [] }),
         ).rejects.toMatchObject({ code: 'CONFLICT' });
-        expect((await repo.findById('admin-1'))?.toProps()).toEqual(before);
+        expect((await repo.findById('owner-1'))?.toProps()).toEqual(before);
         expect(audit.entries).toHaveLength(0);
         expect(membership.sync).not.toHaveBeenCalled();
     });
@@ -97,13 +97,13 @@ describe('UpdateUserAccessService', () => {
     it('perfil inexistente responde NOT_FOUND', async () => {
         const { service } = await setup();
         await expect(
-            service.execute('admin-1', 'nada', { roles: [], active: true, hiddenScreens: [] }),
+            service.execute('owner-1', 'nada', { roles: [], active: true, hiddenScreens: [] }),
         ).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Pessoa não encontrada.' });
     });
 
     it('telas ocultas repetidas são gravadas uma vez só', async () => {
         const { repo, service } = await setup();
-        await service.execute('admin-1', 'p1', {
+        await service.execute('owner-1', 'p1', {
             roles: ['sales'],
             active: true,
             hiddenScreens: ['financial', 'traffic', 'financial'],

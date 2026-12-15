@@ -4,7 +4,7 @@
  * @module provision-profile.service
  * @author presencia.com.br
  */
-import { INITIAL_ADMIN_EMAILS, parseInitialAdmins } from '@/application/profiles/initial-admins.js';
+import { INITIAL_OWNER_EMAILS, parseInitialOwners } from '@/application/profiles/initial-owners.js';
 import { profileAudit } from '@/application/profiles/profile-audit.js';
 import { productRole } from '@/domain/access/product-role.policy.js';
 import type { Role } from '@/domain/access/role.js';
@@ -41,16 +41,16 @@ export type AuthenticatedIdentity = {
 /** Devolve o perfil do `sub`, criando-o no primeiro acesso. */
 @Injectable()
 export class ProvisionProfileService {
-    private readonly initialAdmins: Set<string>;
+    private readonly initialOwners: Set<string>;
 
     constructor(
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
         @Inject(PRODUCT_MEMBERSHIP) private readonly membership: IProductMembership,
-        @Inject(INITIAL_ADMIN_EMAILS) initialAdmins: string | undefined,
+        @Inject(INITIAL_OWNER_EMAILS) initialOwners: string | undefined,
     ) {
-        this.initialAdmins = parseInitialAdmins(initialAdmins);
+        this.initialOwners = parseInitialOwners(initialOwners);
     }
 
     /**
@@ -62,7 +62,7 @@ export class ProvisionProfileService {
         if (!identity.email) {
             throw new DomainError(
                 ErrorCode.ACCESS_NOT_GRANTED,
-                'Sua conta não informou um e-mail. Fale com o administrador.',
+                'Sua conta não informou um e-mail. Fale com o proprietário.',
             );
         }
         const email = identity.email.toLowerCase();
@@ -163,6 +163,6 @@ export class ProvisionProfileService {
     }
 
     private initialRoles(email: string, emailVerified: boolean): Role[] {
-        return emailVerified && this.initialAdmins.has(email) ? ['admin'] : [];
+        return emailVerified && this.initialOwners.has(email) ? ['owner'] : [];
     }
 }

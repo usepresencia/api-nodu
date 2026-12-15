@@ -56,12 +56,12 @@ describe('Membros do produto NODU no Firestore', () => {
         expect((await workspace().collection('products').doc('nodu').get()).exists).toBe(true);
     });
 
-    it('o administrador inicial vira membro do produto com o papel admin', async () => {
-        await me(testIssuer.sign(claims('admin', 'admin@presencia.com.br'))).expect(200);
-        const doc = await member('fb-admin');
+    it('o proprietário inicial vira membro do produto com o papel owner', async () => {
+        await me(testIssuer.sign(claims('owner', 'owner@presencia.com.br'))).expect(200);
+        const doc = await member('fb-owner');
         expect(doc.exists).toBe(true);
-        expect(doc.get('uid')).toBe('fb-admin');
-        expect(doc.get('role')).toBe('admin');
+        expect(doc.get('uid')).toBe('fb-owner');
+        expect(doc.get('role')).toBe('owner');
     });
 
     it('pessoa sem papel não aparece como membro', async () => {

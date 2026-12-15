@@ -2,17 +2,17 @@
 
 ## Contexto
 
-O registro mestre (RF-008) deixava pendente como o Admin cadastra uma pessoa. O legado criava o usuário no Supabase com uma senha provisória. Na reescrita o login é do login central (ADR 0006), e a NODU não guarda nem define senhas. As opções eram um convite no IdP ou um pré-cadastro por e-mail. O dono aprovou o pré-cadastro.
+O registro mestre (RF-008) deixava pendente como o Proprietário cadastra uma pessoa. O legado criava o usuário no Supabase com uma senha provisória. Na reescrita o login é do login central (ADR 0006), e a NODU não guarda nem define senhas. As opções eram um convite no IdP ou um pré-cadastro por e-mail. O dono aprovou o pré-cadastro.
 
 ## Decisão
 
-- O Admin informa nome, e-mail e papéis em `POST /api/v1/users`. A api-nodu cria o perfil sem `authSub`.
+- O Proprietário informa nome, e-mail e papéis em `POST /api/v1/users`. A api-nodu cria o perfil sem `authSub`.
 - Antes da transação, a API garante a conta no Firebase da Presencia: `getUserByEmail` e, se não existir, `createUser({ email, displayName, emailVerified: true })`, sem senha.
 - A pessoa define a senha em "Esqueci minha senha" do login central, o que prova a posse do e-mail.
 - Conta que já existe no login central é reaproveitada (`getUserByEmail`), sem alterar o `emailVerified` dela. Se essa conta ainda não confirmou o e-mail, o primeiro acesso é recusado com `EMAIL_NOT_VERIFIED` (403), porque uma conta não verificada pode ter sido criada por outra pessoa com aquele e-mail. A pessoa só vincula depois de usar "Esqueci minha senha", que marca o e-mail como verificado (confirmado no Firebase Emulator). A web leva esse caso à página `/confirmar-email`, que explica o passo.
 - No primeiro login, o vínculo por e-mail verificado liga o `sub` ao perfil ([ADR 0007](0007-vinculo-de-perfil-por-email-verificado.md)).
 - Como o `firebaseUid` já existe no cadastro, a pessoa vira membro da NODU no Firestore já no pré-cadastro, e a NODU aparece em `/produtos` desde o primeiro login ([ADR 0009](0009-nodu-na-tela-de-produtos-do-login-central.md)).
-- E-mail já usado por qualquer perfil, mesmo arquivado, é recusado com `CONFLICT` ("Já existe um perfil com este e-mail. Fale com o administrador.") antes de qualquer chamada ao Firebase.
+- E-mail já usado por qualquer perfil, mesmo arquivado, é recusado com `CONFLICT` ("Já existe um perfil com este e-mail. Fale com o proprietário.") antes de qualquer chamada ao Firebase.
 - Falha no Firebase responde `SERVICE_UNAVAILABLE` ("Não foi possível concluir esta operação.") e nenhum perfil é gravado.
 - Dentro de uma transação do Postgres, uma violação de unicidade a aborta. Por isso a criação do perfil usa `createMany({ skipDuplicates: true })` e lê o registro de novo.
 

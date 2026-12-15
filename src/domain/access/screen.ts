@@ -1,5 +1,5 @@
 /**
- * Telas que o administrador pode ocultar de uma pessoa.
+ * Telas que o proprietário pode ocultar de uma pessoa.
  *
  * @module screen
  * @author presencia.com.br

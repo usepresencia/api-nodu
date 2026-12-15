@@ -28,12 +28,12 @@ describe('RestoreUserService', () => {
         archived.archive(now);
         await repo.save(archived);
 
-        const result = await service.execute('admin-1', 'p1');
+        const result = await service.execute('owner-1', 'p1');
         expect(result.archivedAt).toBeNull();
         expect((await repo.findById('p1'))?.archivedAt).toBeNull();
         expect(audit.entries).toHaveLength(1);
         expect(audit.entries[0]).toMatchObject({
-            actorId: 'admin-1',
+            actorId: 'owner-1',
             entityId: 'p1',
             action: 'update',
         });
@@ -42,14 +42,14 @@ describe('RestoreUserService', () => {
 
     it('perfil inexistente responde NOT_FOUND', async () => {
         const { service } = await setup();
-        await expect(service.execute('admin-1', 'nada')).rejects.toMatchObject({
+        await expect(service.execute('owner-1', 'nada')).rejects.toMatchObject({
             code: 'NOT_FOUND',
         });
     });
 
     it('restaurar quem não está arquivado não audita nem sincroniza', async () => {
         const { service, audit, membership } = await setup();
-        const result = await service.execute('admin-1', 'p1');
+        const result = await service.execute('owner-1', 'p1');
         expect(result.archivedAt).toBeNull();
         expect(audit.entries).toHaveLength(0);
         expect(membership.sync).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe('RestoreUserService', () => {
         person.archive(now);
         await repo.save(person);
 
-        await service.execute('admin-1', 'p1');
+        await service.execute('owner-1', 'p1');
         expect(membership.sync).toHaveBeenCalledWith('fb-p1', null);
     });
 });

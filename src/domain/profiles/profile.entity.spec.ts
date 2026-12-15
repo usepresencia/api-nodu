@@ -120,11 +120,11 @@ describe('Profile', () => {
         const later = new Date('2026-12-15T12:00:00.000Z');
         const p = Profile.rehydrate(props());
         p.updateAccess(
-            { roles: ['admin', 'sales'], active: false, hiddenScreens: ['traffic'] },
+            { roles: ['owner', 'sales'], active: false, hiddenScreens: ['traffic'] },
             later,
         );
         expect(p.toProps()).toMatchObject({
-            roles: ['admin', 'sales'],
+            roles: ['owner', 'sales'],
             active: false,
             hiddenScreens: ['traffic'],
             updatedAt: later,
@@ -168,7 +168,7 @@ describe('Profile', () => {
         it('o estado gravado não compartilha vetores com o perfil', () => {
             const p = Profile.rehydrate(props({ roles: ['sales'], hiddenScreens: ['traffic'] }));
             const roles = p.roles as Role[];
-            roles.push('admin');
+            roles.push('owner');
             expect(p.persistedProps()?.roles).toEqual(['sales']);
             expect(p.persistedProps()?.hiddenScreens).toEqual(['traffic']);
         });

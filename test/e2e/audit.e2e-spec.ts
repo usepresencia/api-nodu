@@ -31,7 +31,7 @@ const claims = (sub: string, email: string) => ({
 describe('Rotas /accesses e /audit', () => {
     let app: NestExpressApplication;
     let prisma: PrismaService;
-    const admin = `Bearer ${testIssuer.sign(claims('sub-admin', 'admin@presencia.com.br'))}`;
+    const owner = `Bearer ${testIssuer.sign(claims('sub-owner', 'owner@presencia.com.br'))}`;
     const sales = `Bearer ${testIssuer.sign(claims('sub-sales', 'vendas@presencia.com.br'))}`;
     const strategy = `Bearer ${testIssuer.sign(claims('sub-strat', 'estrategia@presencia.com.br'))}`;
     const http = () => request(app.getHttpServer());
@@ -48,7 +48,7 @@ describe('Rotas /accesses e /audit', () => {
 
     beforeEach(async () => {
         await resetDatabase(prisma);
-        await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+        await http().get('/api/v1/me').set('Authorization', owner).expect(200);
         await http().get('/api/v1/me').set('Authorization', sales).expect(200);
         await http().get('/api/v1/me').set('Authorization', strategy).expect(200);
         await prisma.profile.updateMany({
@@ -166,11 +166,11 @@ describe('Rotas /accesses e /audit', () => {
         await login(sales, { extra: 1 }).expect(400);
     });
 
-    it('RF-023: alterações só para admin; acessos para admin e strategy', async () => {
-        await http().get('/api/v1/audit/changes').set('Authorization', admin).expect(200);
+    it('RF-023: alterações só para proprietário; acessos para proprietário e strategy', async () => {
+        await http().get('/api/v1/audit/changes').set('Authorization', owner).expect(200);
         await http().get('/api/v1/audit/changes').set('Authorization', strategy).expect(403);
         await http().get('/api/v1/audit/changes').set('Authorization', sales).expect(403);
-        await http().get('/api/v1/audit/accesses').set('Authorization', admin).expect(200);
+        await http().get('/api/v1/audit/accesses').set('Authorization', owner).expect(200);
         await http().get('/api/v1/audit/accesses').set('Authorization', strategy).expect(200);
         await http().get('/api/v1/audit/accesses').set('Authorization', sales).expect(403);
     });
@@ -190,7 +190,7 @@ describe('Rotas /accesses e /audit', () => {
         });
         const response = await http()
             .get('/api/v1/audit/accesses')
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .expect(200);
         const items = response.body as { device: string; profile: { name: string } | null }[];
         expect(items).toHaveLength(80);
@@ -202,7 +202,7 @@ describe('Rotas /accesses e /audit', () => {
     it('RF-023: alterações trazem autor, id em texto e before/after crus', async () => {
         const response = await http()
             .get('/api/v1/audit/changes')
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .expect(200);
         const items = response.body as {
             id: string;
@@ -222,7 +222,7 @@ describe('Rotas /accesses e /audit', () => {
         });
         await http()
             .post('/api/v1/users')
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .send({ name: 'Nova Pessoa', email: 'nova@presencia.com.br', roles: [] })
             .expect(201);
         await prisma.auditLog.create({
@@ -241,7 +241,7 @@ describe('Rotas /accesses e /audit', () => {
 
         const response = await http()
             .get('/api/v1/audit/changes')
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .expect(200);
         const items = response.body as {
             actor: { id: string; name: string } | null;
@@ -249,7 +249,7 @@ describe('Rotas /accesses e /audit', () => {
             action: string;
         }[];
         const adminProfile = await prisma.profile.findFirstOrThrow({
-            where: { email: 'admin@presencia.com.br' },
+            where: { email: 'owner@presencia.com.br' },
         });
         const registered = items.find(
             i => i.action === 'insert' && i.actor?.id === adminProfile.id,

@@ -23,8 +23,8 @@ export const envSchema = z
         /** Emissor dos access tokens aceitos (o login central). */
         AUTH_ISSUER: z.url('AUTH_ISSUER precisa ser uma URL'),
 
-        /** E-mails que nascem administradores no primeiro acesso, separados por vírgula. */
-        INITIAL_ADMIN_EMAILS: z.string().optional(),
+        /** E-mails que nascem proprietários no primeiro acesso, separados por vírgula. */
+        INITIAL_OWNER_EMAILS: z.string().optional(),
 
         /** Origens permitidas para CORS, separadas por vírgula. */
         CORS_ALLOWED_ORIGINS: z.string().optional(),

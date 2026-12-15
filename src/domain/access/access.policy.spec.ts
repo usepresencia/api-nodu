@@ -10,9 +10,9 @@ import type { Role } from '@/domain/access/role.js';
 
 describe('panelLevel', () => {
     it.each<[Role, Panel, AccessLevel | null]>([
-        ['admin', 'sales', 'full'],
-        ['admin', 'operations', 'full'],
-        ['admin', 'traffic', 'full'],
+        ['owner', 'sales', 'full'],
+        ['owner', 'operations', 'full'],
+        ['owner', 'traffic', 'full'],
         ['sales', 'sales', 'full'],
         ['sales', 'operations', null],
         ['sales', 'traffic', null],
@@ -32,9 +32,9 @@ describe('panelLevel', () => {
     });
 
     it('RN-004: tela oculta só esconde, nunca libera', () => {
-        expect(panelLevel(['admin'], 'sales', ['sales'])).toBeNull();
+        expect(panelLevel(['owner'], 'sales', ['sales'])).toBeNull();
         expect(panelLevel(['performance'], 'sales', ['operations'])).toBeNull();
-        expect(panelLevel(['admin'], 'traffic', ['sales'])).toBe('full');
+        expect(panelLevel(['owner'], 'traffic', ['sales'])).toBe('full');
     });
 
     it('RN-008: sem papéis não há acesso a nenhum painel', () => {
@@ -55,8 +55,8 @@ describe('meetsLevel', () => {
 });
 
 describe('canSeeFinancial', () => {
-    it('RN-003: admin, strategy e sales veem o financeiro', () => {
-        expect(canSeeFinancial(['admin'], [])).toBe(true);
+    it('RN-003: proprietário, strategy e sales veem o financeiro', () => {
+        expect(canSeeFinancial(['owner'], [])).toBe(true);
         expect(canSeeFinancial(['strategy'], [])).toBe(true);
         expect(canSeeFinancial(['sales'], [])).toBe(true);
     });
@@ -66,7 +66,7 @@ describe('canSeeFinancial', () => {
         expect(canSeeFinancial([], [])).toBe(false);
     });
 
-    it('RN-004: financeiro oculto esconde até do admin', () => {
-        expect(canSeeFinancial(['admin'], ['financial'])).toBe(false);
+    it('RN-004: financeiro oculto esconde até do proprietário', () => {
+        expect(canSeeFinancial(['owner'], ['financial'])).toBe(false);
     });
 });

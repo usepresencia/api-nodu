@@ -13,7 +13,7 @@ O legado auditava por gatilho no banco (`audit_trigger`), e o registro mestre (R
 - Exclusão lógica (RN-038): arquivar preenche `archivedAt`, restaurar o limpa. Nenhum repositório chama `delete` nem `deleteMany`, e um teste de arquitetura verifica isso.
 - `@RequireRoles(...roles)` exige papel nas rotas e responde 403 `FORBIDDEN`.
 - Registro de acesso: `POST /api/v1/accesses`, para qualquer perfil logado, responde 204, conta uma vez as aberturas repetidas em 30 minutos e nunca derruba a resposta (RN-036). Cidade, região e país ficam nulos, porque o Traefik da VPS não envia cabeçalhos de localização.
-- Leitura: `GET /api/v1/audit/changes` (Admin) e `GET /api/v1/audit/accesses` (Admin e Estratégia), com os 80 registros mais recentes.
+- Leitura: `GET /api/v1/audit/changes` (Proprietário) e `GET /api/v1/audit/accesses` (Proprietário e Estratégia), com os 80 registros mais recentes.
 - A tradução das linhas em frases (RF-025, RN-035) é do web; a API devolve as linhas cruas.
 
 ## Consequências

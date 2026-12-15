@@ -70,9 +70,9 @@ describe('Rotas /me e /profiles/names', () => {
         });
     });
 
-    it('RF-011: admin vê os painéis calculados', async () => {
+    it('RF-011: proprietário vê os painéis calculados', async () => {
         await http().get('/api/v1/me').set('Authorization', `Bearer ${token}`).expect(200);
-        await prisma.profile.updateMany({ data: { roles: ['admin'] } });
+        await prisma.profile.updateMany({ data: { roles: ['owner'] } });
         const response = await http()
             .get('/api/v1/me')
             .set('Authorization', `Bearer ${token}`)
@@ -89,7 +89,7 @@ describe('Rotas /me e /profiles/names', () => {
         const response = await http()
             .patch('/api/v1/me')
             .set('Authorization', `Bearer ${token}`)
-            .send({ name: ' Ana Paula ', roles: ['admin'] })
+            .send({ name: ' Ana Paula ', roles: ['owner'] })
             .expect(200);
         expect(response.body).toMatchObject({ name: 'Ana Paula', roles: [] });
     });

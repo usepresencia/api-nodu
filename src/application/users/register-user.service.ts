@@ -1,5 +1,5 @@
 /**
- * Caso de uso: o administrador pré-cadastra uma pessoa da equipe.
+ * Caso de uso: o proprietário pré-cadastra uma pessoa da equipe.
  *
  * @module register-user.service
  * @author presencia.com.br

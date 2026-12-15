@@ -12,11 +12,11 @@ describe('productRole', () => {
     });
 
     it('perfil bloqueado não é membro do produto', () => {
-        expect(productRole(['admin'], true)).toBeNull();
+        expect(productRole(['owner'], true)).toBeNull();
     });
 
     it.each([
-        [['performance', 'admin'], 'admin'],
+        [['performance', 'owner'], 'owner'],
         [['sales', 'strategy'], 'strategy'],
         [['performance', 'sales'], 'sales'],
         [['performance'], 'performance'],

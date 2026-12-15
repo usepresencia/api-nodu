@@ -17,7 +17,7 @@ process.env.AUTH_ISSUER = testIssuer.url;
 process.env.FIREBASE_PROJECT_ID = process.env.GCLOUD_PROJECT ?? 'demo-nodu';
 process.env.NODU_WORKSPACE_ID = 'agencia-teste';
 process.env.NODU_WORKSPACE_NAME = 'Agência Teste';
-process.env.INITIAL_ADMIN_EMAILS = 'admin@presencia.com.br';
+process.env.INITIAL_OWNER_EMAILS = 'owner@presencia.com.br';
 process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:3000';
 
 configureZodLocale();

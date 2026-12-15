@@ -1,5 +1,5 @@
 /**
- * Caso de uso: o administrador troca papéis, situação e telas ocultas de uma pessoa.
+ * Caso de uso: o proprietário troca papéis, situação e telas ocultas de uma pessoa.
  *
  * @module update-user-access.service
  * @author presencia.com.br

@@ -22,12 +22,12 @@ const with_ = (roles: Profile['roles'], hiddenScreens: Profile['hiddenScreens'] 
     Profile.rehydrate({ ...base.toProps(), roles: [...roles], hiddenScreens: [...hiddenScreens] });
 
 describe('toMeResponse', () => {
-    it('RF-011: admin vê os três painéis completos e o financeiro', () => {
-        expect(toMeResponse(with_(['admin']), workspace)).toEqual({
+    it('RF-011: proprietário vê os três painéis completos e o financeiro', () => {
+        expect(toMeResponse(with_(['owner']), workspace)).toEqual({
             id: 'p1',
             email: 'ana@x.com',
             name: 'Ana',
-            roles: ['admin'],
+            roles: ['owner'],
             panels: { sales: 'full', operations: 'full', traffic: 'full' },
             financial: true,
             hiddenScreens: [],

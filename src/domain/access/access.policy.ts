@@ -9,12 +9,12 @@ import type { Role } from '@/domain/access/role.js';
 import type { Screen } from '@/domain/access/screen.js';
 
 const PANEL_ACCESS: Record<Panel, Partial<Record<Role, AccessLevel>>> = {
-    sales: { admin: 'full', sales: 'full', strategy: 'read' },
-    operations: { admin: 'full', strategy: 'full', performance: 'read' },
-    traffic: { admin: 'full', performance: 'full', strategy: 'read' },
+    sales: { owner: 'full', sales: 'full', strategy: 'read' },
+    operations: { owner: 'full', strategy: 'full', performance: 'read' },
+    traffic: { owner: 'full', performance: 'full', strategy: 'read' },
 };
 
-const FINANCIAL_ROLES: readonly Role[] = ['admin', 'strategy', 'sales'];
+const FINANCIAL_ROLES: readonly Role[] = ['owner', 'strategy', 'sales'];
 
 /** Nível da pessoa no painel: o melhor entre os papéis, ou nulo se o painel está oculto. */
 export function panelLevel(

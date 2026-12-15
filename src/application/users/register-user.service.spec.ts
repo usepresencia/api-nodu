@@ -35,7 +35,7 @@ describe('RegisterUserService', () => {
 
     it('RF-008: cadastra com a conta do Firebase, audita como insert e grava o membro', async () => {
         const { repo, service, audit, ensureAccount, membership } = setup();
-        const profile = await service.execute('admin-1', {
+        const profile = await service.execute('owner-1', {
             name: ' Ana ',
             email: 'Ana@X.com',
             roles: ['sales', 'sales'],
@@ -52,7 +52,7 @@ describe('RegisterUserService', () => {
         expect(membership.sync).toHaveBeenCalledWith('fb-1', 'sales');
         expect(audit.entries).toHaveLength(1);
         expect(audit.entries[0]).toMatchObject({
-            actorId: 'admin-1',
+            actorId: 'owner-1',
             origin: 'user',
             entity: 'profiles',
             entityId: profile.id,
@@ -73,10 +73,10 @@ describe('RegisterUserService', () => {
         existing.archive(now);
         await repo.save(existing);
         await expect(
-            service.execute('admin-1', { name: 'Ana', email: 'ANA@x.com', roles: [] }),
+            service.execute('owner-1', { name: 'Ana', email: 'ANA@x.com', roles: [] }),
         ).rejects.toMatchObject({
             code: 'CONFLICT',
-            message: 'Já existe um perfil com este e-mail. Fale com o administrador.',
+            message: 'Já existe um perfil com este e-mail. Fale com o proprietário.',
         });
         expect(ensureAccount).not.toHaveBeenCalled();
     });
@@ -84,7 +84,7 @@ describe('RegisterUserService', () => {
     it('RN-006: nome com 1 caractere responde PROFILE_NAME_INVALID', async () => {
         const { service, ensureAccount } = setup();
         await expect(
-            service.execute('admin-1', { name: 'A', email: 'a@x.com', roles: [] }),
+            service.execute('owner-1', { name: 'A', email: 'a@x.com', roles: [] }),
         ).rejects.toMatchObject({ code: 'PROFILE_NAME_INVALID' });
         expect(ensureAccount).not.toHaveBeenCalled();
     });
@@ -94,7 +94,7 @@ describe('RegisterUserService', () => {
             vi.fn().mockRejectedValue(new Error('sem rede')),
         );
         await expect(
-            service.execute('admin-1', { name: 'Ana', email: 'ana@x.com', roles: [] }),
+            service.execute('owner-1', { name: 'Ana', email: 'ana@x.com', roles: [] }),
         ).rejects.toMatchObject({
             code: 'SERVICE_UNAVAILABLE',
             message: 'Não foi possível concluir esta operação.',
@@ -111,7 +111,7 @@ describe('RegisterUserService', () => {
         });
         const { service } = setup(vi.fn().mockRejectedValue(failure));
         await expect(
-            service.execute('admin-1', { name: 'Ana', email: 'ana@x.com', roles: [] }),
+            service.execute('owner-1', { name: 'Ana', email: 'ana@x.com', roles: [] }),
         ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
         const message = String(logged.mock.calls[0]?.[0]);
         expect(message).toContain('Error');

@@ -1,5 +1,5 @@
 /**
- * Caso de uso: o administrador restaura uma pessoa arquivada.
+ * Caso de uso: o proprietário restaura uma pessoa arquivada.
  *
  * @module restore-user.service
  * @author presencia.com.br

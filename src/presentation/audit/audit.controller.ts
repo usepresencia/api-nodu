@@ -15,7 +15,7 @@ import {
 import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
 import { Controller, Get } from '@nestjs/common';
 
-/** `/audit`: alterações (só admin) e acessos (admin e strategy). */
+/** `/audit`: alterações (só proprietário) e acessos (proprietário e strategy). */
 @Controller('audit')
 export class AuditController {
     constructor(
@@ -24,13 +24,13 @@ export class AuditController {
     ) {}
 
     @Get('changes')
-    @RequireRoles('admin')
+    @RequireRoles('owner')
     async changes(): Promise<ChangeResponse[]> {
         return (await this.listChanges.execute()).map(toChangeResponse);
     }
 
     @Get('accesses')
-    @RequireRoles('admin', 'strategy')
+    @RequireRoles('owner', 'strategy')
     async accesses(): Promise<AccessResponse[]> {
         return (await this.listAccesses.execute()).map(toAccessResponse);
     }

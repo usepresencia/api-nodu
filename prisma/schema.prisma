@@ -9,7 +9,7 @@ datasource db {
 }
 
 enum Role {
-  admin
+  owner
   sales
   strategy
   performance

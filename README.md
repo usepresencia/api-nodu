@@ -35,7 +35,7 @@ As setas apontam para dentro: o domínio não conhece Nest, Prisma nem HTTP. Imp
 
 O login é do login central (`AUTH_ISSUER`). A API valida o access token com `@usepresencia/auth/api`: assinatura, emissor, audience `api-nodu`, escopo `api` e validade. Token recusado ou de outro projeto Firebase responde 401, sem o escopo 403, sem e-mail 403 `ACCESS_NOT_GRANTED` e, se as chaves do login central não puderem ser obtidas, 503.
 
-Na primeira chamada a API cria o perfil da pessoa pelo `sub` do token, sem papéis. Quem tem e-mail verificado em `INITIAL_ADMIN_EMAILS` nasce administrador. Perfil inativo ou arquivado recebe 403 `ACCESS_NOT_GRANTED`. As rotas exigem painel e nível com `@RequirePanel(painel, nível)` e financeiro com `@RequireFinancial()` ([ADR 0006](docs/adr/0006-identidade-e-papeis-da-nodu.md)).
+Na primeira chamada a API cria o perfil da pessoa pelo `sub` do token, sem papéis. Quem tem e-mail verificado em `INITIAL_OWNER_EMAILS` nasce proprietário. Perfil inativo ou arquivado recebe 403 `ACCESS_NOT_GRANTED`. As rotas exigem painel e nível com `@RequirePanel(painel, nível)` e financeiro com `@RequireFinancial()` ([ADR 0006](docs/adr/0006-identidade-e-papeis-da-nodu.md)).
 
 Perfil ativo com papel vira membro do produto `nodu` em `workspaces/{NODU_WORKSPACE_ID}/products/nodu/members/{uid}` no Firestore, que a tela `/produtos` do login central lê ([ADR 0009](docs/adr/0009-nodu-na-tela-de-produtos-do-login-central.md)).
 
@@ -47,19 +47,19 @@ Perfil ativo com papel vira membro do produto `nodu` em `workspaces/{NODU_WORKSP
 
 Administração de usuários, auditoria e registro de acesso ([ADR 0010](docs/adr/0010-pre-cadastro-por-email-com-conta-no-firebase.md) e [ADR 0011](docs/adr/0011-auditoria-por-unidade-de-trabalho.md)). As rotas de papel respondem 403 `FORBIDDEN` a quem não o tem:
 
-| Rota                                          | Quem              | O que faz                                                     |
-| --------------------------------------------- | ----------------- | ------------------------------------------------------------- |
-| `GET /api/v1/users?archived=`                 | Admin             | Lista as pessoas, ativas ou arquivadas                        |
-| `POST /api/v1/users`                          | Admin             | Pré-cadastra pessoa (nome, e-mail e papéis) e garante a conta |
-| `PATCH /api/v1/users/:id`                     | Admin             | Edita papéis e acessos                                        |
-| `POST /api/v1/users/:id/archive` e `/restore` | Admin             | Arquiva e restaura (exclusão lógica)                          |
-| `POST /api/v1/accesses`                       | Logado            | Registra o login (204, repetição em 30 min conta uma vez)     |
-| `GET /api/v1/audit/changes`                   | Admin             | Últimas 80 mudanças auditadas                                 |
-| `GET /api/v1/audit/accesses`                  | Admin, Estratégia | Últimos 80 acessos                                            |
+| Rota                                          | Quem                     | O que faz                                                     |
+| --------------------------------------------- | ------------------------ | ------------------------------------------------------------- |
+| `GET /api/v1/users?archived=`                 | Proprietário             | Lista as pessoas, ativas ou arquivadas                        |
+| `POST /api/v1/users`                          | Proprietário             | Pré-cadastra pessoa (nome, e-mail e papéis) e garante a conta |
+| `PATCH /api/v1/users/:id`                     | Proprietário             | Edita papéis e acessos                                        |
+| `POST /api/v1/users/:id/archive` e `/restore` | Proprietário             | Arquiva e restaura (exclusão lógica)                          |
+| `POST /api/v1/accesses`                       | Logado                   | Registra o login (204, repetição em 30 min conta uma vez)     |
+| `GET /api/v1/audit/changes`                   | Proprietário             | Últimas 80 mudanças auditadas                                 |
+| `GET /api/v1/audit/accesses`                  | Proprietário, Estratégia | Últimos 80 acessos                                            |
 
 ## Rodando localmente
 
-O `.env.example` já aponta para o login central local: o `api-auth-presencia` (`npm run emulators` e a API) e o `web-auth-presencia` em `http://localhost:3340`, com o emulador do Firestore do projeto `demo-presencia` em `127.0.0.1:8080`. O e-mail de `INITIAL_ADMIN_EMAILS` nasce administrador no primeiro acesso.
+O `.env.example` já aponta para o login central local: o `api-auth-presencia` (`npm run emulators` e a API) e o `web-auth-presencia` em `http://localhost:3340`, com o emulador do Firestore do projeto `demo-presencia` em `127.0.0.1:8080`. O e-mail de `INITIAL_OWNER_EMAILS` nasce proprietário no primeiro acesso.
 
 ```bash
 cp .env.example .env

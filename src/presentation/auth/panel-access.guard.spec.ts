@@ -59,7 +59,7 @@ describe('PanelAccessGuard', () => {
         ['performance', 'operations', 'read'],
         ['performance', 'traffic', 'full'],
         ['strategy', 'traffic', 'read'],
-        ['admin', 'traffic', 'full'],
+        ['owner', 'traffic', 'full'],
     ])('RNF-001: %s é permitido em %s (%s)', (role, panel, level) => {
         expect(allows([role], panel, level)).toBe(true);
     });
@@ -84,8 +84,8 @@ describe('PanelAccessGuard', () => {
         );
     });
 
-    it('RN-004: painel oculto é negado até para o admin', () => {
-        expect(() => allows(['admin'], 'sales', 'read', ['sales'])).toThrow(
+    it('RN-004: painel oculto é negado até para o proprietário', () => {
+        expect(() => allows(['owner'], 'sales', 'read', ['sales'])).toThrow(
             expect.objectContaining({ code: 'PANEL_FORBIDDEN' }),
         );
     });
@@ -113,15 +113,15 @@ describe('PanelAccessGuard', () => {
         );
     });
 
-    it('RF-023: acessos liberados para admin e strategy', () => {
-        const decorate = RequireRoles('admin', 'strategy');
+    it('RF-023: acessos liberados para proprietário e strategy', () => {
+        const decorate = RequireRoles('owner', 'strategy');
         expect(guard.canActivate(contextFor(decorate, profile(['strategy'])))).toBe(true);
-        expect(guard.canActivate(contextFor(decorate, profile(['admin'])))).toBe(true);
+        expect(guard.canActivate(contextFor(decorate, profile(['owner'])))).toBe(true);
     });
 
     it('sales recebe 403 FORBIDDEN', () => {
         expect(() =>
-            guard.canActivate(contextFor(RequireRoles('admin', 'strategy'), profile(['sales']))),
+            guard.canActivate(contextFor(RequireRoles('owner', 'strategy'), profile(['sales']))),
         ).toThrow(
             expect.objectContaining({
                 code: 'FORBIDDEN',
@@ -131,7 +131,7 @@ describe('PanelAccessGuard', () => {
     });
 
     it('rota com exigência de papel e sem perfil é negada', () => {
-        expect(() => guard.canActivate(contextFor(RequireRoles('admin'), undefined))).toThrow(
+        expect(() => guard.canActivate(contextFor(RequireRoles('owner'), undefined))).toThrow(
             expect.objectContaining({ code: 'FORBIDDEN' }),
         );
     });
@@ -139,13 +139,13 @@ describe('PanelAccessGuard', () => {
     it('painel e papel exigidos juntos: os dois precisam passar', () => {
         const both: MethodDecorator = (t, k, d) => {
             RequirePanel('sales', 'read')(t, k, d);
-            RequireRoles('admin')(t, k, d);
+            RequireRoles('owner')(t, k, d);
         };
-        expect(guard.canActivate(contextFor(both, profile(['admin'])))).toBe(true);
+        expect(guard.canActivate(contextFor(both, profile(['owner'])))).toBe(true);
         expect(() => guard.canActivate(contextFor(both, profile(['strategy'])))).toThrow(
             expect.objectContaining({ code: 'FORBIDDEN' }),
         );
-        expect(() => guard.canActivate(contextFor(both, profile(['admin'], ['sales'])))).toThrow(
+        expect(() => guard.canActivate(contextFor(both, profile(['owner'], ['sales'])))).toThrow(
             expect.objectContaining({ code: 'PANEL_FORBIDDEN' }),
         );
     });

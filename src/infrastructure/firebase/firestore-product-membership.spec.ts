@@ -101,7 +101,7 @@ describe('FirestoreProductMembership', () => {
         const { db, ref } = fakeFirestore();
         ref(`${PRODUCT}/members/fb-1`).set.mockRejectedValue(new Error('sem rede'));
         await expect(
-            new FirestoreProductMembership(db, config).sync('fb-1', 'admin'),
+            new FirestoreProductMembership(db, config).sync('fb-1', 'owner'),
         ).resolves.toBeUndefined();
         expect(errors).toHaveBeenCalledOnce();
     });

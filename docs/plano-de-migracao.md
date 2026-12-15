@@ -205,7 +205,7 @@ Pontos em que o legado diverge da especificação ou em que a reescrita precisa 
 2. Acesso do Comercial ao painel Operacional: a especificação dá "status", o legado não dá acesso.
 3. Fonte única de prazos: `regras_prazo` (vazia no legado), `fluxos_etapas_modelo` ou valores fixos do motor de alertas.
 4. Horas úteis ou corridas nos alertas de passagem (2 h) e de campanha parada.
-5. Cadastro de usuários: convite pelo login central ou pré-cadastro na NODU; MFA obrigatório para Admin.
+5. Cadastro de usuários: convite pelo login central ou pré-cadastro na NODU; MFA obrigatório para Proprietário.
 6. `clientes_liberados` filtrar todo dado de cliente (hoje só clientes e tráfego).
 7. Rotinas LGPD (exportação, anonimização) e retenção de auditoria e registro de acessos.
 8. Integração com o CRM: consulta de status, webhook inverso e fila de reenvio, ou fora do escopo.

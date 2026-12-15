@@ -6,7 +6,7 @@
  */
 import type { Role } from '@/domain/access/role.js';
 
-const PRIORITY: readonly Role[] = ['admin', 'strategy', 'sales', 'performance'];
+const PRIORITY: readonly Role[] = ['owner', 'strategy', 'sales', 'performance'];
 
 /** Papel principal da pessoa no produto, ou nulo se ela não deve aparecer como membro. */
 export function productRole(roles: readonly Role[], blocked: boolean): Role | null {

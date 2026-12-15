@@ -41,9 +41,9 @@
 ## Decisões deste plano (viram a ADR 0006 na Task 9)
 
 - **Identidade:** o perfil é localizado pelo `sub` do token (`Profile.authSub`, único). O `id` do perfil é um UUID próprio da NODU; a correspondência com os ids do Supabase é da M11.
-- **Valores de papel, painel e tela em inglês** no código, na API e no banco: papéis `admin`, `sales`, `strategy`, `performance` (legado: admin, comercial, estrategia, performance); painéis `sales`, `operations`, `traffic`; telas ocultáveis `sales`, `operations`, `traffic`, `financial`, `dashboards`; níveis `full`, `read` (o nível `status` do legado não é concedido por nenhum papel no código atual e fica fora).
-- **Primeiro administrador:** `INITIAL_ADMIN_EMAILS` (lista separada por vírgula). Perfil novo cujo e-mail verificado está na lista nasce com `['admin']`; os demais nascem sem papéis (RN-008).
-- **Regra de financeiro:** porta o comportamento do legado (RN-003: admin, strategy e sales em qualquer método). A regra por método depende de decisão do dono (task T-20 da issue `api#2`) e só muda por nova ADR.
+- **Valores de papel, painel e tela em inglês** no código, na API e no banco: papéis `owner`, `sales`, `strategy`, `performance` (legado: admin, comercial, estrategia, performance); painéis `sales`, `operations`, `traffic`; telas ocultáveis `sales`, `operations`, `traffic`, `financial`, `dashboards`; níveis `full`, `read` (o nível `status` do legado não é concedido por nenhum papel no código atual e fica fora).
+- **Primeiro proprietário:** `INITIAL_OWNER_EMAILS` (lista separada por vírgula). Perfil novo cujo e-mail verificado está na lista nasce com `['owner']`; os demais nascem sem papéis (RN-008).
+- **Regra de financeiro:** porta o comportamento do legado (RN-003: owner, strategy e sales em qualquer método). A regra por método depende de decisão do dono (task T-20 da issue `api#2`) e só muda por nova ADR.
 - **Filtro por cliente (RN-005):** só a normalização da lista entra aqui; a aplicação nos repositórios entra junto com o primeiro agregado de cliente (M03), para não criar código sem uso.
 - **Requisitos atendidos pelo login central** (a NODU não tem tela de login nem fatores próprios): RF-003, RF-004, RN-010 e RN-011. O registro mestre passa a dizer isso.
 
@@ -51,7 +51,7 @@
 
 1. **Primeiro acesso em paralelo:** duas requisições do mesmo usuário novo ao mesmo tempo devem resultar em um único perfil e duas respostas 200, nunca 500 por chave duplicada (teste na Task 4).
 2. **Token sem e-mail:** responde 401 `UNAUTHORIZED`, não 500 (teste na Task 6).
-3. **E-mail de admin inicial não verificado:** perfil nasce sem papéis; `emailVerified: false` nunca dá admin (teste na Task 5).
+3. **E-mail de proprietário inicial não verificado:** perfil nasce sem papéis; `emailVerified: false` nunca dá owner (teste na Task 5).
 4. **Perfil ativo sem papéis:** `GET /me` responde 200 com todos os painéis `null` (o web mostra o estado vazio); só perfil inativo ou arquivado recebe 403 `ACCESS_NOT_GRANTED` (testes nas Tasks 6 e 8).
 5. **Volta depois do login para endereço externo:** `returnTo` como `//exemplo.com` ou `https://exemplo.com` é descartado pelo proxy e o login volta para `/inicio` (teste na Task 13).
 
@@ -61,8 +61,8 @@ O plano abaixo segue como foi escrito; estas mudanças valem por cima dele.
 
 - **Token sem e-mail:** responde 403 `ACCESS_NOT_GRANTED`, não 401 ([ADR 0008](../adr/0008-token-sem-email-e-acesso-nao-liberado.md)).
 - **Erros HTTP:** não existe `CodedHttpException`. O domínio lança `DomainError` com o código, e o status HTTP de cada código fica em `src/presentation/errors/status-for-code.ts`, fora do domínio. Entrou o código `SERVICE_UNAVAILABLE` (503).
-- **Camadas:** guards, decorators, extração do Bearer e correlação ficam em `src/presentation/auth` e `src/presentation/common`. A verificação do token e a checagem do banco ficam atrás de contratos no domínio (`domain/auth/access-token.gateway.ts`, `domain/health/database-health.gateway.ts`), implementados na infraestrutura. `parseInitialAdmins` fica em `src/application/profiles/initial-admins.ts`.
-- **Clientes liberados (RN-005):** `normalizeAllowedClients` saiu por não ter uso; entra junto com a gravação dos clientes liberados pelo admin.
+- **Camadas:** guards, decorators, extração do Bearer e correlação ficam em `src/presentation/auth` e `src/presentation/common`. A verificação do token e a checagem do banco ficam atrás de contratos no domínio (`domain/auth/access-token.gateway.ts`, `domain/health/database-health.gateway.ts`), implementados na infraestrutura. `parseInitialOwners` fica em `src/application/profiles/initial-owners.ts`.
+- **Clientes liberados (RN-005):** `normalizeAllowedClients` saiu por não ter uso; entra junto com a gravação dos clientes liberados pelo proprietário.
 - **Membros no Firestore:** a API grava a pessoa em `workspaces/{NODU_WORKSPACE_ID}/products/nodu/members/{uid}` para a tela de produtos do login central ([ADR 0009](../adr/0009-nodu-na-tela-de-produtos-do-login-central.md)); no vínculo por e-mail, o uid antigo sai da lista.
 - **Retorno do login (web):** sem caminho pedido, o callback leva à tela `/produtos` do login central, e não a `/inicio`; perfil com acesso não liberado vai a `/acesso-negado`, cujo link de saída usa `logoutAction`. A sessão é lida pelo SDK (`webAuth().getAccessToken`), sem `readSessionId()`.
 
@@ -120,7 +120,7 @@ it('em erro 4xx de domínio devolve a mensagem e o código', () => { /* DomainEr
 
 **Interfaces:**
 - Produces:
-  - `const ROLES = ['admin', 'sales', 'strategy', 'performance'] as const; type Role`
+  - `const ROLES = ['owner', 'sales', 'strategy', 'performance'] as const; type Role`
   - `const PANELS = ['sales', 'operations', 'traffic'] as const; type Panel`; `type AccessLevel = 'full' | 'read'`
   - `const SCREENS = ['sales', 'operations', 'traffic', 'financial', 'dashboards'] as const; type Screen`
   - `panelLevel(roles: readonly Role[], panel: Panel, hiddenScreens: readonly Screen[]): AccessLevel | null`
@@ -128,7 +128,7 @@ it('em erro 4xx de domínio devolve a mensagem e o código', () => { /* DomainEr
   - `canSeeFinancial(roles: readonly Role[], hiddenScreens: readonly Screen[]): boolean`
   - `normalizeAllowedClients(roles: readonly Role[], ids: readonly string[] | null): string[] | null`
 
-Matriz (RN-002): sales → admin e sales `full`, strategy `read`; operations → admin e strategy `full`, performance `read`; traffic → admin e performance `full`, strategy `read`. Nível = o melhor entre os papéis (RN-001). Tela oculta com o mesmo nome do painel zera o nível (RN-004). Financeiro (RN-003): admin, strategy ou sales e tela `financial` não oculta. `normalizeAllowedClients`: admin → `null`; lista vazia → `null`; senão a lista sem repetidos (RN-005).
+Matriz (RN-002): sales → owner e sales `full`, strategy `read`; operations → owner e strategy `full`, performance `read`; traffic → owner e performance `full`, strategy `read`. Nível = o melhor entre os papéis (RN-001). Tela oculta com o mesmo nome do painel zera o nível (RN-004). Financeiro (RN-003): owner, strategy ou sales e tela `financial` não oculta. `normalizeAllowedClients`: owner → `null`; lista vazia → `null`; senão a lista sem repetidos (RN-005).
 
 - [x] **Step 1: testes que falham**, com `it.each` cobrindo a matriz inteira (cada papel × cada painel) e:
 
@@ -137,17 +137,17 @@ it('RN-001: vale o melhor nível entre os papéis', () => {
     expect(panelLevel(['performance', 'strategy'], 'traffic', [])).toBe('full');
 });
 it('RN-004: tela oculta só esconde, nunca libera', () => {
-    expect(panelLevel(['admin'], 'sales', ['sales'])).toBeNull();
+    expect(panelLevel(['owner'], 'sales', ['sales'])).toBeNull();
     expect(panelLevel(['performance'], 'sales', [])).toBeNull();
 });
-it('RN-003: performance nunca vê financeiro; admin com financeiro oculto também não', () => {
+it('RN-003: performance nunca vê financeiro; owner com financeiro oculto também não', () => {
     expect(canSeeFinancial(['performance'], [])).toBe(false);
-    expect(canSeeFinancial(['admin'], ['financial'])).toBe(false);
+    expect(canSeeFinancial(['owner'], ['financial'])).toBe(false);
     expect(canSeeFinancial(['sales'], [])).toBe(true);
 });
-it('RN-005: lista vazia vale todos e admin ignora a restrição', () => {
+it('RN-005: lista vazia vale todos e owner ignora a restrição', () => {
     expect(normalizeAllowedClients(['strategy'], [])).toBeNull();
-    expect(normalizeAllowedClients(['admin'], ['a'])).toBeNull();
+    expect(normalizeAllowedClients(['owner'], ['a'])).toBeNull();
     expect(normalizeAllowedClients(['strategy'], ['a', 'a', 'b'])).toEqual(['a', 'b']);
 });
 it('sem papéis não há acesso a nenhum painel', () => { /* [] em cada painel → null */ });
@@ -217,7 +217,7 @@ Modelo:
 
 ```prisma
 enum Role {
-  admin
+  owner
   sales
   strategy
   performance
@@ -271,8 +271,8 @@ it('RF-012: devolve só id e nome dos ids pedidos', async () => { /* dois perfis
 
 **Files:**
 - Create: `src/application/profiles/provision-profile.service.ts`, `src/application/profiles/rename-own-profile.service.ts`, `src/application/profiles/list-profile-names.service.ts`
-- Modify: `src/config/env.schema.ts` (`AUTH_ISSUER: z.url()`, `INITIAL_ADMIN_EMAILS: z.string().optional()`), `.env.example`, `test/e2e/setup-env.ts`
-- Create: `src/config/initial-admins.config.ts` (`parseInitialAdmins(raw: string | undefined): Set<string>`, e-mails em minúsculas)
+- Modify: `src/config/env.schema.ts` (`AUTH_ISSUER: z.url()`, `INITIAL_OWNER_EMAILS: z.string().optional()`), `.env.example`, `test/e2e/setup-env.ts`
+- Create: `src/config/initial-owners.config.ts` (`parseInitialOwners(raw: string | undefined): Set<string>`, e-mails em minúsculas)
 - Test: um `*.spec.ts` ao lado de cada arquivo, com repositório falso em memória
 
 **Interfaces:**
@@ -291,8 +291,8 @@ it('RF-007: devolve o perfil existente sem criar outro', ...);
 it('RN-008: perfil novo nasce sem papéis', async () => {
     expect((await service.execute({ sub: 's', email: 'ana@x.com', emailVerified: true })).roles).toEqual([]);
 });
-it('primeiro admin: e-mail verificado da lista nasce admin', async () => { /* INITIAL_ADMIN_EMAILS='Lucas@Presencia.com.br' e email 'lucas@presencia.com.br' → ['admin'] */ });
-it('primeiro admin: e-mail não verificado nunca vira admin', async () => { /* emailVerified false → [] */ });
+it('primeiro proprietário: e-mail verificado da lista nasce proprietário', async () => { /* INITIAL_OWNER_EMAILS='Lucas@Presencia.com.br' e email 'lucas@presencia.com.br' → ['owner'] */ });
+it('primeiro proprietário: e-mail não verificado nunca vira proprietário', async () => { /* emailVerified false → [] */ });
 it('recusa identidade sem e-mail', async () => { await expect(service.execute({ sub: 's', emailVerified: true })).rejects.toMatchObject({ code: 'UNAUTHORIZED' }); });
 it('RN-006: a pessoa só renomeia o próprio perfil, com nome válido', ...);
 ```
@@ -315,7 +315,7 @@ it('RN-006: a pessoa só renomeia o próprio perfil, com nome válido', ...);
   - `AccessTokenVerifier.verify(token: string): Promise<AuthenticatedPerson>` com `createTokenVerifier({ issuer: AUTH_ISSUER, audience: 'api-nodu', scopes: ['api'] })`; `TokenError` → 401 (`INVALID_TOKEN`, `TOKEN_EXPIRED`), 403 (`INSUFFICIENT_SCOPE`), 503 (`KEYS_UNAVAILABLE`, mensagem `Não foi possível verificar o acesso. Tente novamente.`)
   - `extractBearerToken(header: string | undefined): string`
   - `@Public()`; `type AuthenticatedRequest = Request & { profile?: Profile }`; `@CurrentProfile()` → `Profile`
-  - `AuthenticationGuard`: rota pública passa; senão extrai, verifica, provisiona e grava `request.profile`; perfil bloqueado → `CodedHttpException(403, ACCESS_NOT_GRANTED, 'Seu acesso ainda não foi liberado. Fale com o administrador.')` (RF-006; a marca configurável entra no plano 3)
+  - `AuthenticationGuard`: rota pública passa; senão extrai, verifica, provisiona e grava `request.profile`; perfil bloqueado → `CodedHttpException(403, ACCESS_NOT_GRANTED, 'Seu acesso ainda não foi liberado. Fale com o proprietário.')` (RF-006; a marca configurável entra no plano 3)
 
 - [x] **Step 1: testes que falham** (e2e, com rota de teste criada só no módulo de teste ou usando `GET /me` da Task 8; aqui use um controller de teste registrado no `Test.createTestingModule`):
 
@@ -386,9 +386,9 @@ type MeResponse = {
 - [x] **Step 1: testes que falham** (e2e):
 
 ```ts
-it('RF-011: devolve o próprio perfil com painéis calculados', async () => { /* admin → panels todos 'full', financial true */ });
+it('RF-011: devolve o próprio perfil com painéis calculados', async () => { /* owner → panels todos 'full', financial true */ });
 it('perfil sem papéis recebe 200 com todos os painéis null', ...);
-it('RN-006: PATCH /me troca só o nome', async () => { /* body { name: 'Ana Paula', roles: ['admin'] } → 200, roles continua [] */ });
+it('RN-006: PATCH /me troca só o nome', async () => { /* body { name: 'Ana Paula', roles: ['owner'] } → 200, roles continua [] */ });
 it('PATCH /me com nome de 1 caractere responde 400 PROFILE_NAME_INVALID', ...);
 it('RF-012: nomes por lista de ids; id inválido responde 400', ...);
 ```
@@ -401,7 +401,7 @@ it('RF-012: nomes por lista de ids; id inválido responde 400', ...);
 **Files:**
 - Create: `docs/adr/0006-identidade-e-papeis-da-nodu.md` (Contexto, Decisão, Consequências, Status `Aceita`) com as decisões da seção "Decisões deste plano"
 - Modify: `docs/requisitos.md`: na coluna Observação de RF-003, RF-004, RN-010 e RN-011 acrescentar `Atendido pelo login central (ADR 0006).`
-- Modify: `README.md`: seção "Autenticação" (emissor, audience `api-nodu`, escopo `api`, respostas 401, 403 e 503, `INITIAL_ADMIN_EMAILS`)
+- Modify: `README.md`: seção "Autenticação" (emissor, audience `api-nodu`, escopo `api`, respostas 401, 403 e 503, `INITIAL_OWNER_EMAILS`)
 
 - [x] **Step 1:** escrever os três arquivos; conferir `grep -n "[—–]" docs README.md` vazio.
 - [x] **Step 2:** `git commit -m "docs(autenticacao): ADR de identidade e papéis e requisitos atendidos pelo login central"`
@@ -440,7 +440,7 @@ it('RF-012: nomes por lista de ids; id inválido responde 400', ...);
 - Produces: `GET /api/auth/login?returnTo=` (redireciona ao auth e grava o cookie da transação); `GET /api/auth/callback` (grava os cookies e vai para `returnTo` seguro ou `/inicio`); `logoutAction(): Promise<void>` (grava o cookie devolvido e redireciona à `url`; falha → `/erro-de-acesso?motivo=saida`).
 
 Textos (convenções, seção 11):
-- Acesso negado (RF-006): título `Seu acesso ainda não foi liberado`, texto `Fale com o administrador.`, link `Entrar com outra conta` → `LOGIN_PATH`.
+- Acesso negado (RF-006): título `Seu acesso ainda não foi liberado`, texto `Fale com o proprietário.`, link `Entrar com outra conta` → `LOGIN_PATH`.
 - Erro de acesso: `login` → `Não foi possível entrar` / `O pedido de acesso expirou ou já foi usado.`; `indisponivel` → `A NODU está indisponível` / `Tente entrar novamente em instantes.`; `saida` → `Não foi possível sair` / `Sua sessão continua aberta. Tente sair de novo em instantes.`
 - Sessão expirada: `Sua sessão terminou` / `Entre de novo para continuar.`, link para `loginPath(returnTo)`.
 
@@ -486,7 +486,7 @@ it('erro-de-acesso com motivo desconhecido mostra o texto de login inválido', .
 
 **Interfaces:**
 - Consumes: `sessionCookieName`, paths (Task 10); `requireSession` (Task 12); `logoutAction` (Task 11).
-- Produces: proxy público para `/api/auth`, `/api/health`, `/sessao-expirada`, `/erro-de-acesso`, `/acesso-negado`, `/c/` (portal, ADR 0002), `/robots.txt`, `/icon.svg`, `/favicon.ico`, `/brand/`; demais rotas sem o cookie de sessão → redirect para `loginPath(caminho + query)` só quando `isSafeInternalPath`; sempre grava `REQUEST_PATH_HEADER`. A página `/inicio` é provisória até o plano 4: mostra `Olá, {nome}`, os painéis liberados e, sem nenhum painel, o estado vazio `Seu acesso está ativo, mas ainda não há painéis liberados. Fale com o administrador.`, com o botão `Sair` (form com `logoutAction`).
+- Produces: proxy público para `/api/auth`, `/api/health`, `/sessao-expirada`, `/erro-de-acesso`, `/acesso-negado`, `/c/` (portal, ADR 0002), `/robots.txt`, `/icon.svg`, `/favicon.ico`, `/brand/`; demais rotas sem o cookie de sessão → redirect para `loginPath(caminho + query)` só quando `isSafeInternalPath`; sempre grava `REQUEST_PATH_HEADER`. A página `/inicio` é provisória até o plano 4: mostra `Olá, {nome}`, os painéis liberados e, sem nenhum painel, o estado vazio `Seu acesso está ativo, mas ainda não há painéis liberados. Fale com o proprietário.`, com o botão `Sair` (form com `logoutAction`).
 
 - [x] **Step 1:** testes que falham:
 
@@ -503,7 +503,7 @@ it('início sem painéis mostra o estado vazio', ...);
 
 ### Task 14: Conferência de ponta a ponta
 
-- [ ] **Step 1:** com P1, P2 e P3 feitos: api (`docker compose up -d db && npm run prisma:deploy && INITIAL_ADMIN_EMAILS=<seu e-mail> npm run start:dev`) e web (`.env.local` preenchido, `npm run dev`).
+- [ ] **Step 1:** com P1, P2 e P3 feitos: api (`docker compose up -d db && npm run prisma:deploy && INITIAL_OWNER_EMAILS=<seu e-mail> npm run start:dev`) e web (`.env.local` preenchido, `npm run dev`).
 - [ ] **Step 2:** abrir `http://localhost:3000/operacional`: deve ir ao auth, voltar para `/operacional` (404 por enquanto, rota ainda não existe) e `/inicio` deve mostrar o nome e os três painéis com acesso completo.
 - [ ] **Step 3:** entrar com outra conta fora da lista: `/inicio` mostra o estado vazio. No banco, `UPDATE profiles SET active = false` para essa conta: a próxima página vai para `/acesso-negado`.
 - [ ] **Step 4:** `Sair` encerra a sessão e volta ao endereço do web; `/inicio` volta a pedir login.

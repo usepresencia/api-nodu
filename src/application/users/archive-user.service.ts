@@ -1,5 +1,5 @@
 /**
- * Caso de uso: o administrador arquiva (exclusão lógica) uma pessoa.
+ * Caso de uso: o proprietário arquiva (exclusão lógica) uma pessoa.
  *
  * @module archive-user.service
  * @author presencia.com.br

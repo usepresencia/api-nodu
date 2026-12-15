@@ -26,7 +26,7 @@ const claims = (sub: string, email: string) => ({
 describe('Rotas /users', () => {
     let app: NestExpressApplication;
     let prisma: PrismaService;
-    const admin = `Bearer ${testIssuer.sign(claims('sub-admin', 'admin@presencia.com.br'))}`;
+    const owner = `Bearer ${testIssuer.sign(claims('sub-owner', 'owner@presencia.com.br'))}`;
     const salesToken = `Bearer ${testIssuer.sign(claims('sub-sales', 'vendas@presencia.com.br'))}`;
     const http = () => request(app.getHttpServer());
 
@@ -40,7 +40,7 @@ describe('Rotas /users', () => {
 
     beforeEach(async () => {
         await resetDatabase(prisma);
-        await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+        await http().get('/api/v1/me').set('Authorization', owner).expect(200);
     });
 
     afterAll(async () => {
@@ -50,13 +50,13 @@ describe('Rotas /users', () => {
     const register = (email: string) =>
         http()
             .post('/api/v1/users')
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .send({ name: 'Nova Pessoa', email, roles: ['sales'] });
 
-    it('RF-008: admin cadastra e a pessoa aparece pendente na lista', async () => {
+    it('RF-008: proprietário cadastra e a pessoa aparece pendente na lista', async () => {
         const created = await register('nova@presencia.com.br').expect(201);
         expect(created.body).toMatchObject({ email: 'nova@presencia.com.br', pending: true });
-        const list = await http().get('/api/v1/users').set('Authorization', admin).expect(200);
+        const list = await http().get('/api/v1/users').set('Authorization', owner).expect(200);
         const body = list.body as { users: UserResponse[]; activeCount: number };
         expect(body.users.find(u => u.email === 'nova@presencia.com.br')).toMatchObject({
             pending: true,
@@ -78,11 +78,11 @@ describe('Rotas /users', () => {
         expect(response.body).toMatchObject({ code: 'FORBIDDEN' });
     });
 
-    it('RN-007: PATCH tirando o próprio admin responde 409 CONFLICT', async () => {
-        const me = await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+    it('RN-007: PATCH tirando o próprio papel owner responde 409 CONFLICT', async () => {
+        const me = await http().get('/api/v1/me').set('Authorization', owner).expect(200);
         const response = await http()
             .patch(`/api/v1/users/${(me.body as { id: string }).id}`)
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .send({ roles: ['sales'], active: true, hiddenScreens: [] })
             .expect(409);
         expect(response.body).toMatchObject({ code: 'CONFLICT' });
@@ -96,14 +96,14 @@ describe('Rotas /users', () => {
                 (
                     await http()
                         .get(`/api/v1/users?archived=${archived}`)
-                        .set('Authorization', admin)
+                        .set('Authorization', owner)
                         .expect(200)
                 ).body as { users: UserResponse[] }
             ).users.map(u => u.email);
 
         const archivedRes = await http()
             .post(`/api/v1/users/${id}/archive`)
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .expect(200);
         expect((archivedRes.body as UserResponse).archivedAt).not.toBeNull();
         expect(await emails(false)).not.toContain('saida@presencia.com.br');
@@ -114,17 +114,17 @@ describe('Rotas /users', () => {
         expect(row.archivedAt).not.toBeNull();
         expect(row.updatedAt).toEqual(row.archivedAt);
 
-        await http().post(`/api/v1/users/${id}/restore`).set('Authorization', admin).expect(200);
+        await http().post(`/api/v1/users/${id}/restore`).set('Authorization', owner).expect(200);
         expect(await emails(false)).toContain('saida@presencia.com.br');
     });
 
-    describe('RN-007: o próprio admin não se tranca para fora', () => {
+    describe('RN-007: o próprio proprietário não se tranca para fora', () => {
         const snapshot = async () => ({
             profiles: await prisma.profile.findMany({ orderBy: { email: 'asc' } }),
             audit: await prisma.auditLog.count(),
         });
         const selfId = async () => {
-            const me = await http().get('/api/v1/me').set('Authorization', admin).expect(200);
+            const me = await http().get('/api/v1/me').set('Authorization', owner).expect(200);
             return (me.body as { id: string }).id;
         };
 
@@ -133,7 +133,7 @@ describe('Rotas /users', () => {
             const before = await snapshot();
             const response = await http()
                 .post(`/api/v1/users/${id}/archive`)
-                .set('Authorization', admin)
+                .set('Authorization', owner)
                 .expect(409);
             expect(response.body).toMatchObject({ code: 'CONFLICT' });
             expect(await snapshot()).toEqual(before);
@@ -144,8 +144,8 @@ describe('Rotas /users', () => {
             const before = await snapshot();
             const response = await http()
                 .patch(`/api/v1/users/${id}`)
-                .set('Authorization', admin)
-                .send({ roles: ['admin'], active: false, hiddenScreens: [] })
+                .set('Authorization', owner)
+                .send({ roles: ['owner'], active: false, hiddenScreens: [] })
                 .expect(409);
             expect(response.body).toMatchObject({ code: 'CONFLICT' });
             expect(await snapshot()).toEqual(before);
@@ -172,7 +172,7 @@ describe('Rotas /users', () => {
     it('campo desconhecido no corpo responde 400 VALIDATION_ERROR', async () => {
         const response = await http()
             .post('/api/v1/users')
-            .set('Authorization', admin)
+            .set('Authorization', owner)
             .send({ name: 'Ana', email: 'a@x.com', roles: [], extra: 1 })
             .expect(400);
         expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
@@ -180,15 +180,15 @@ describe('Rotas /users', () => {
 
     it('id que não é UUID e archived inválido respondem 400 VALIDATION_ERROR', async () => {
         const codes = [
-            await http().post('/api/v1/users/xyz/archive').set('Authorization', admin).expect(400),
+            await http().post('/api/v1/users/xyz/archive').set('Authorization', owner).expect(400),
             await http()
                 .patch('/api/v1/users/xyz')
-                .set('Authorization', admin)
+                .set('Authorization', owner)
                 .send({ roles: [], active: true, hiddenScreens: [] })
                 .expect(400),
             await http()
                 .get('/api/v1/users?archived=talvez')
-                .set('Authorization', admin)
+                .set('Authorization', owner)
                 .expect(400),
         ].map(response => (response.body as { code: string }).code);
         expect(codes).toEqual(['VALIDATION_ERROR', 'VALIDATION_ERROR', 'VALIDATION_ERROR']);
@@ -205,7 +205,7 @@ describe('Rotas /users', () => {
         const created = await register('dupla@presencia.com.br').expect(201);
         const id = (created.body as UserResponse).id;
         const archive = () =>
-            http().post(`/api/v1/users/${id}/archive`).set('Authorization', admin).expect(200);
+            http().post(`/api/v1/users/${id}/archive`).set('Authorization', owner).expect(200);
         await archive();
         const first = await prisma.profile.findUniqueOrThrow({ where: { id } });
         const audits = await prisma.auditLog.count();

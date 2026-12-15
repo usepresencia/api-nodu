@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** o Admin cadastra, edita, arquiva e restaura as pessoas da equipe; toda mudança de perfil e todo login ficam registrados, e a tela "Registro do sistema" mostra as alterações e os acessos em português.
+**Goal:** o Proprietário cadastra, edita, arquiva e restaura as pessoas da equipe; toda mudança de perfil e todo login ficam registrados, e a tela "Registro do sistema" mostra as alterações e os acessos em português.
 
 **Architecture:** a api-nodu ganha os casos de uso de usuários e uma unidade de trabalho (porta no domínio, Prisma na infraestrutura) que grava a mudança e a linha de auditoria na mesma transação. `audit_log` e `access_log` são tabelas só de inserção, garantidas no banco. A conta da pessoa é criada no Firebase do login central no pré-cadastro, e a pessoa vira membro da NODU no Firestore na hora. O web-nodu ganha as telas `/config/usuarios` e `/config/registro`, com escritas por Server Actions e o registro do login no callback.
 
@@ -14,7 +14,7 @@
 
 ## Decisões deste plano (viram as ADRs 0010 e 0011 na Task 8)
 
-- **Cadastro (RF-008, decisão pendente no registro mestre):** pré-cadastro por e-mail. O Admin informa nome, e-mail e papéis; a api-nodu cria o perfil sem `authSub` e garante a conta no Firebase da Presencia (`getUserByEmail`, senão `createUser({ email, displayName, emailVerified: true })`, sem senha). A pessoa define a senha em "Esqueci minha senha" do login central, o que prova a posse do e-mail; no primeiro login, o vínculo por e-mail verificado (ADR 0007) liga o `sub`. Como o `firebaseUid` já existe, a pessoa vira membro da NODU no Firestore no cadastro e a NODU aparece em `/produtos` desde o primeiro login. **Revisar com o dono antes de executar a Task 4.**
+- **Cadastro (RF-008, decisão pendente no registro mestre):** pré-cadastro por e-mail. O Proprietário informa nome, e-mail e papéis; a api-nodu cria o perfil sem `authSub` e garante a conta no Firebase da Presencia (`getUserByEmail`, senão `createUser({ email, displayName, emailVerified: true })`, sem senha). A pessoa define a senha em "Esqueci minha senha" do login central, o que prova a posse do e-mail; no primeiro login, o vínculo por e-mail verificado (ADR 0007) liga o `sub`. Como o `firebaseUid` já existe, a pessoa vira membro da NODU no Firestore no cadastro e a NODU aparece em `/produtos` desde o primeiro login. **Revisar com o dono antes de executar a Task 4.**
 - **Auditoria (RF-022):** interceptor de domínio, não gatilho nem extensão Prisma. Toda escrita de agregado auditado passa por `IUnitOfWork.run(...)`, que grava a mudança e a `AuditEntry` na mesma transação. Hoje a única entidade da NODU é `profiles`; as próximas entram pelo mesmo caminho. A entidade é registrada pelo nome da tabela (`profiles`), como no legado, para a tradução e a carga da M11.
 - **Imutabilidade (RN-034, T-45):** `audit_log` e `access_log` só recebem `INSERT`. O repositório não expõe alteração, e uma função de gatilho no banco recusa `UPDATE` e `DELETE` nas duas tabelas (o gatilho só bloqueia; não captura auditoria).
 - **Exclusão lógica (RN-038):** arquivar preenche `archivedAt`; nenhum repositório chama `delete`/`deleteMany` (teste de arquitetura). Restaurar limpa `archivedAt` (RF-061).
@@ -25,7 +25,7 @@
 **Fora deste plano:**
 - Clientes liberados (parte de RF-009, RN-005): entram com o agregado de cliente na M03.
 - Registro por cliente e aberturas do portal (RF-024 e a parte de portal de RF-026): entram com clientes e portal.
-- MFA obrigatório para Admin (T-26, RN-011): o login central faz o MFA, mas a NODU só pode exigi-lo se o token disser que houve segundo fator. Depende de decisão no login central.
+- MFA obrigatório para Proprietário (T-26, RN-011): o login central faz o MFA, mas a NODU só pode exigi-lo se o token disser que houve segundo fator. Depende de decisão no login central.
 - Tela `/config` com as seções (RF-015): plano 4 (shell). Até lá, o início mostra links para as duas telas.
 
 ## Global Constraints
@@ -43,8 +43,8 @@
 
 ## Review Focus
 
-1. **Admin único se rebaixando por outra rota:** o Admin não pode tirar o próprio `admin`, se desativar nem se arquivar (RN-007), nem pela edição nem pelo arquivamento; responde 409 `CONFLICT` sem gravar nada nem auditar (testes nas Tasks 5 e 6).
-2. **Cadastro com e-mail de perfil arquivado:** recusa com 409 e a mensagem `Já existe um perfil com este e-mail. Fale com o administrador.`, sem criar conta no Firebase (teste na Task 4).
+1. **Proprietário único se rebaixando por outra rota:** o Proprietário não pode tirar o próprio `owner`, se desativar nem se arquivar (RN-007), nem pela edição nem pelo arquivamento; responde 409 `CONFLICT` sem gravar nada nem auditar (testes nas Tasks 5 e 6).
+2. **Cadastro com e-mail de perfil arquivado:** recusa com 409 e a mensagem `Já existe um perfil com este e-mail. Fale com o proprietário.`, sem criar conta no Firebase (teste na Task 4).
 3. **Falha do Firestore ou do Firebase no meio da edição:** a mudança e a auditoria são gravadas; a falha do membro fica no log e não desfaz a edição (como no plano 1). Falha ao criar a conta no Firebase não deixa perfil órfão: a conta é garantida antes da transação (teste na Task 4).
 4. **Acesso repetido:** dois logins do mesmo aparelho e IP em 30 minutos geram uma linha; IP ausente ou malformado grava `ipPrefix` nulo sem erro (testes na Task 7).
 5. **Linha de auditoria só com ruído:** update em que só mudaram `updatedAt`, `authSub` ou `firebaseUid` não aparece na tela (teste na Task 13).
@@ -132,7 +132,7 @@ it('RN-038: nenhum repositório apaga registros', () => {
 **Interfaces:**
 - Produces: `@RequireRoles(...roles: Role[])`, chave `REQUIRED_ROLES_KEY`. Passa quem tem pelo menos um dos papéis; senão `DomainError(FORBIDDEN, 'Você não tem acesso a esta funcionalidade.')`.
 
-- [ ] **Step 1:** testes que falham: `it('RF-023: acessos liberados para admin e strategy')` (strategy passa com `RequireRoles('admin', 'strategy')`), `it('sales recebe 403 FORBIDDEN')`, `it('rota sem exigência passa')`.
+- [ ] **Step 1:** testes que falham: `it('RF-023: acessos liberados para proprietário e strategy')` (strategy passa com `RequireRoles('owner', 'strategy')`), `it('sales recebe 403 FORBIDDEN')`, `it('rota sem exigência passa')`.
 - [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.
 - [ ] **Step 5:** `git commit -m "feat(permissoes): exigir papel nas rotas"`
 
@@ -156,10 +156,10 @@ it('RN-038: nenhum repositório apaga registros', () => {
 ```ts
 it('RF-010: lista os não arquivados por nome e conta os ativos', ...);
 it('RF-008: cadastra com a conta do Firebase, audita como insert e grava o membro', async () => {
-    // accounts.ensureAccount chamado com ('ana@x.com', 'Ana'); membership.sync('fb-1', 'sales'); audit insert com actorId do admin
+    // accounts.ensureAccount chamado com ('ana@x.com', 'Ana'); membership.sync('fb-1', 'sales'); audit insert com actorId do proprietário
 });
 it('RF-008: e-mail já usado, mesmo arquivado, responde CONFLICT sem criar conta', async () => {
-    // rejects { code: 'CONFLICT', message: 'Já existe um perfil com este e-mail. Fale com o administrador.' }; ensureAccount não chamado
+    // rejects { code: 'CONFLICT', message: 'Já existe um perfil com este e-mail. Fale com o proprietário.' }; ensureAccount não chamado
 });
 it('RN-006: nome com 1 caractere responde PROFILE_NAME_INVALID', ...);
 it('ensureAccount devolve a conta existente ou cria uma com o e-mail verificado e sem senha', ...); // e2e no emulador
@@ -177,7 +177,7 @@ it('ensureAccount devolve a conta existente ou cria uma com o e-mail verificado 
 **Interfaces:**
 - Consumes: `IUnitOfWork`, `auditOf` (Task 2); `profile.updateAccess`, `archive`, `restore` (Task 1); `IProductMembership`, `productRole`.
 - Produces:
-  - `assertNotSelfLockout(actorId: string, target: Profile, next: { roles: Role[]; active: boolean; archived: boolean }): void` (RN-007: `DomainError(CONFLICT, 'Você não pode tirar o seu próprio acesso de administrador.')`)
+  - `assertNotSelfLockout(actorId: string, target: Profile, next: { roles: Role[]; active: boolean; archived: boolean }): void` (RN-007: `DomainError(CONFLICT, 'Você não pode tirar o seu próprio acesso de proprietário.')`)
   - `UpdateUserAccessService.execute(actorId: string, userId: string, input: { roles: Role[]; active: boolean; hiddenScreens: Screen[] }): Promise<Profile>`
   - `ArchiveUserService.execute(actorId: string, userId: string): Promise<Profile>`, `RestoreUserService.execute(actorId: string, userId: string): Promise<Profile>`
   - Perfil inexistente → `DomainError(NOT_FOUND, 'Pessoa não encontrada.')`. Depois de gravar, sincroniza o membro (`productRole(roles, isBlocked())`) quando há `firebaseUid`.
@@ -186,8 +186,8 @@ it('ensureAccount devolve a conta existente ou cria uma com o e-mail verificado 
 
 ```ts
 it('RF-009: troca papéis, ativo e telas ocultas e audita o antes e o depois', ...);
-it('RN-007: o admin não tira o próprio admin', ...);
-it('RN-007: o admin não se desativa nem se arquiva', ...);
+it('RN-007: o proprietário não tira o próprio proprietário', ...);
+it('RN-007: o proprietário não se desativa nem se arquiva', ...);
 it('RN-007: recusa sem gravar nem auditar', ...);
 it('desativar tira a pessoa da lista de membros da NODU', async () => { /* membership.sync(uid, null) */ });
 it('RF-061: restaurar devolve a pessoa à lista e regrava o membro', ...);
@@ -205,8 +205,8 @@ it('perfil inexistente responde NOT_FOUND', ...);
 - Test: `src/presentation/users/users.mapper.spec.ts`, `test/e2e/users.e2e-spec.ts`
 
 **Interfaces:**
-- Consumes: casos de uso das Tasks 4 e 5; `@RequireRoles('admin')` (Task 3).
-- Produces (todas só para admin):
+- Consumes: casos de uso das Tasks 4 e 5; `@RequireRoles('owner')` (Task 3).
+- Produces (todas só para proprietário):
   - `GET /api/v1/users?archived=true|false` → `{ users: UserResponse[]; activeCount: number }`
   - `POST /api/v1/users` `{ name, email, roles }` → 201 `UserResponse`
   - `PATCH /api/v1/users/:id` `{ roles, active, hiddenScreens }` → `UserResponse`
@@ -217,9 +217,9 @@ it('perfil inexistente responde NOT_FOUND', ...);
 - [ ] **Step 1:** testes que falham (e2e):
 
 ```ts
-it('RF-008: admin cadastra e a pessoa aparece pendente na lista', ...);
+it('RF-008: owner cadastra e a pessoa aparece pendente na lista', ...);
 it('RF-010: sales recebe 403 FORBIDDEN em GET /users', ...);
-it('RN-007: PATCH tirando o próprio admin responde 409 CONFLICT', ...);
+it('RN-007: PATCH tirando o próprio proprietário responde 409 CONFLICT', ...);
 it('RF-061: arquivar some da lista; restaurar volta', ...);
 it('campo desconhecido no corpo responde 400 VALIDATION_ERROR', ...);
 ```
@@ -241,8 +241,8 @@ it('campo desconhecido no corpo responde 400 VALIDATION_ERROR', ...);
   - `IAccessLogRepository { recordUnlessRecent(entry: AccessEntry, since: Date): Promise<boolean>; latest(limit: number): Promise<AccessRecord[]> }`, com `AccessEntry = { kind: 'login' | 'portal'; who: 'team' | 'client'; profileId: string | null; device: string; ipPrefix: string | null; city: null; region: null; country: null }`
   - `RecordLoginService.execute(profileId: string, input: { ip?: string; userAgent?: string }): Promise<void>` (RN-036: 30 minutos; erro só vai para o log)
   - `POST /api/v1/accesses` `{ ip?: string (até 64), userAgent?: string (até 512) }` → 204, qualquer perfil logado
-  - `GET /api/v1/audit/changes` (admin) → 80 mais recentes `{ id, createdAt, actor: { id, name } | null, origin, entity, entityId, action, before, after }`
-  - `GET /api/v1/audit/accesses` (admin e strategy) → 80 mais recentes `{ id, occurredAt, kind, who, profile: { id, name } | null, city, region, country, device, ipPrefix }`
+  - `GET /api/v1/audit/changes` (owner) → 80 mais recentes `{ id, createdAt, actor: { id, name } | null, origin, entity, entityId, action, before, after }`
+  - `GET /api/v1/audit/accesses` (owner e strategy) → 80 mais recentes `{ id, occurredAt, kind, who, profile: { id, name } | null, city, region, country, device, ipPrefix }`
 
 - [ ] **Step 1:** testes que falham, com os casos do legado (RNF-014):
 
@@ -260,7 +260,7 @@ it('RN-037: trunca o IP', () => {
 });
 it('RN-036: dois logins iguais em 30 minutos gravam uma linha', ...);
 it('RN-036: falha ao gravar não muda a resposta 204', ...);
-it('RF-023: alterações só para admin; acessos para admin e strategy', ...); // e2e
+it('RF-023: alterações só para proprietário; acessos para proprietário e strategy', ...); // e2e
 it('RF-023: devolve no máximo 80 itens, do mais recente ao mais antigo', ...);
 ```
 
@@ -305,15 +305,15 @@ it('RF-023: devolve no máximo 80 itens, do mais recente ao mais antigo', ...);
 **Files:**
 - Create: `src/app/(app)/config/usuarios/page.tsx`, `_components/users-table.tsx`, `_components/new-user-form.tsx`, `_utils/role-labels.ts`
 - Create: `src/actions/users.ts` (`registerUserAction`)
-- Modify: `src/app/(app)/inicio/page.tsx` (links "Usuários e acessos" para admin e "Registro do sistema" para admin e strategy)
+- Modify: `src/app/(app)/inicio/page.tsx` (links "Usuários e acessos" para proprietário e "Registro do sistema" para proprietário e strategy)
 - Test: `page.test.tsx`, `new-user-form.test.tsx`, `src/actions/users.test.ts`
 
 **Interfaces:**
-- Consumes: `apiFetch`, `apiSend`, `usersSchema`, `requireRoles('admin')`, `Button`, `Input`, `Checkbox`, `Label` (Task 9).
+- Consumes: `apiFetch`, `apiSend`, `usersSchema`, `requireRoles('owner')`, `Button`, `Input`, `Checkbox`, `Label` (Task 9).
 - Produces: `type UserActionState = { ok: true } | { ok: false; message: string; fieldErrors?: Record<string, string[]> }`; `registerUserAction(prev: UserActionState | null, form: FormData): Promise<UserActionState>` (`revalidatePath('/config/usuarios')`).
 
 Textos (seção 11):
-- Título `Usuários e acessos`; contador `{n} pessoas ativas`; legenda dos papéis: `Admin`, `Comercial`, `Estratégia`, `Performance`.
+- Título `Usuários e acessos`; contador `{n} pessoas ativas`; legenda dos papéis: `Proprietário`, `Comercial`, `Estratégia`, `Performance`.
 - Pendente: selo `Aguardando primeiro acesso`.
 - Cadastro: campos `Nome`, `E-mail`, `Papéis`; botão `Cadastrar`; sucesso `Pessoa cadastrada. Peça para ela entrar pelo login da Presencia e usar "Esqueci minha senha" no primeiro acesso.`
 
@@ -332,7 +332,7 @@ Textos (seção 11):
 - Consumes: Task 10; rotas da Task 6.
 - Textos: título `Acessos de {nome}`; grupos `Papéis`, `Situação` (`Ativa`), `Telas ocultas` (`Comercial`, `Operacional`, `Tráfego pago`, `Financeiro`, `Dashboards`); botões `Salvar`, `Arquivar pessoa`, `Restaurar`; confirmação de arquivar `Arquivar {nome}? Ela deixa de entrar na NODU e sai da lista.`; a mensagem 409 da API aparece no topo do formulário.
 
-- [ ] **Step 1:** testes que falham: `it('RF-009: salva papéis, situação e telas ocultas')`, `it('RN-007: mostra a recusa da API ao tirar o próprio admin')`, `it('RF-061: arquivadas lista quem foi arquivado e restaura')`.
+- [ ] **Step 1:** testes que falham: `it('RF-009: salva papéis, situação e telas ocultas')`, `it('RN-007: mostra a recusa da API ao tirar o próprio proprietário')`, `it('RF-061: arquivadas lista quem foi arquivado e restaura')`.
 - [ ] **Step 2:** → FAIL. **Step 3:** implementar. **Step 4:** → PASS.
 - [ ] **Step 5:** `git commit -m "feat(usuarios): editar acessos, arquivar e restaurar pessoas"`
 
@@ -363,7 +363,7 @@ it('acesso não liberado continua levando a /acesso-negado, com ou sem caminho p
 
 **Interfaces:**
 - Produces: `auditSentence(change: Change): { sentence: string; detail: string } | null` e `changedFields(before, after): { field: string; from: string; to: string; technical: boolean }[]`, com a lógica de `lib/registro/traduzir.js` do legado: objetos por entidade (`profiles` → `um usuário`), ações `criou`/`alterou`, ruído (RN-035) com os nomes da NODU (`updatedAt`, `createdAt`, `authSub`, `firebaseUid`), rótulos (`name` → `nome`, `roles` → `papéis`, `active` → `ativo`, `archivedAt` → `arquivamento`, `hiddenScreens` → `telas ocultas`, `email` → `e-mail`), valores `vazio`, `alterado` (objeto ou lista), `preenchido` (data) ou texto até 60 caracteres, até 3 campos.
-- Textos: título `Registro do sistema`; abas `Acessos` e `Alterações` (a segunda só para admin); linha de acesso `{nome} entrou · {aparelho} · {ipPrefix}`; vazio `Nada registrado ainda.`
+- Textos: título `Registro do sistema`; abas `Acessos` e `Alterações` (a segunda só para proprietário); linha de acesso `{nome} entrou · {aparelho} · {ipPrefix}`; vazio `Nada registrado ainda.`
 
 - [ ] **Step 1:** testes que falham, com os casos do legado adaptados (RNF-014):
 
@@ -384,9 +384,9 @@ it('RF-023: strategy vê só a aba de acessos', ...);
 
 ### Task 14: Conferência de ponta a ponta
 
-- [ ] **Step 1:** subir o ambiente local (auth com emuladores, api-nodu, web-nodu; ver o README das duas repos) e entrar como `admin@nodu.test`.
+- [ ] **Step 1:** subir o ambiente local (auth com emuladores, api-nodu, web-nodu; ver o README das duas repos) e entrar como `owner@nodu.test`.
 - [ ] **Step 2:** em `/config/usuarios`, cadastrar `nova@nodu.test` com `Comercial`: aparece `Aguardando primeiro acesso`; a conta existe no emulador de Auth e o membro em `workspaces/{NODU_WORKSPACE_ID}/products/nodu/members/{uid}`.
 - [ ] **Step 3:** definir a senha de `nova@nodu.test` pelo "Esqueci minha senha" do auth local (o e-mail fica no emulador), entrar, abrir a NODU por `/produtos` e conferir o início com o painel Comercial.
-- [ ] **Step 4:** como admin, desativar a pessoa: o próximo acesso dela vai a `/acesso-negado` e a NODU some de `/produtos`. Tentar tirar o próprio admin: aparece a recusa.
+- [ ] **Step 4:** como owner, desativar a pessoa: o próximo acesso dela vai a `/acesso-negado` e a NODU some de `/produtos`. Tentar tirar o próprio proprietário: aparece a recusa.
 - [ ] **Step 5:** `/config/registro`: a aba `Alterações` mostra o cadastro e a desativação em português; a aba `Acessos` mostra os logins com aparelho e IP truncado.
 - [ ] **Step 6:** `git push origin milestone/01-fundacao` nas duas repos com CI verde; marcar nas issues `api-nodu#3`, `#6`, `#7`, `web-nodu#2`, `#5` as tasks feitas (T-22 a T-25, T-43, T-45, T-46 em parte, T-47 em parte, T-48 a T-50) e comentar o que ficou para depois (clientes liberados, registro por cliente, portal, MFA).

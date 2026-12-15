@@ -6,7 +6,7 @@ A ADR 0006 recusa com 401 o token do login central que não traz e-mail. O web-n
 
 ## Decisão
 
-- Token válido sem e-mail recebe 403 `ACCESS_NOT_GRANTED` com a mensagem "Sua conta não informou um e-mail. Fale com o administrador."
+- Token válido sem e-mail recebe 403 `ACCESS_NOT_GRANTED` com a mensagem "Sua conta não informou um e-mail. Fale com o proprietário."
 - O 401 fica reservado para token ausente, inválido ou vencido.
 - Substitui o trecho da ADR 0006 que diz que o token sem e-mail é recusado com 401.
 

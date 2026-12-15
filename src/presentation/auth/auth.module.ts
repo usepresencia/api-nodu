@@ -4,7 +4,7 @@
  * @module auth.module
  * @author presencia.com.br
  */
-import { INITIAL_ADMIN_EMAILS } from '@/application/profiles/initial-admins.js';
+import { INITIAL_OWNER_EMAILS } from '@/application/profiles/initial-owners.js';
 import { ProvisionProfileService } from '@/application/profiles/provision-profile.service.js';
 import type { Env } from '@/config/env.schema.js';
 import { AuthenticationGuard } from '@/presentation/auth/authentication.guard.js';
@@ -18,9 +18,9 @@ import { APP_GUARD } from '@nestjs/core';
     providers: [
         ProvisionProfileService,
         {
-            provide: INITIAL_ADMIN_EMAILS,
+            provide: INITIAL_OWNER_EMAILS,
             useFactory: (config: ConfigService<Env, true>): string | undefined =>
-                config.get<Env['INITIAL_ADMIN_EMAILS']>('INITIAL_ADMIN_EMAILS'),
+                config.get<Env['INITIAL_OWNER_EMAILS']>('INITIAL_OWNER_EMAILS'),
             inject: [ConfigService],
         },
         { provide: APP_GUARD, useClass: AuthenticationGuard },

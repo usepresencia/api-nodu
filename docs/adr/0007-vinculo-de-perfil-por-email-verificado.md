@@ -11,7 +11,7 @@ O pacote `@usepresencia/auth` orienta usar o e-mail para vincular contas somente
 - O e-mail do perfil é gravado sempre em minúsculas.
 - Conta nova (`sub` desconhecido) com e-mail já cadastrado:
   - com e-mail verificado, o perfil existente passa a ser dessa conta (`auth_sub` atualizado), mantendo papéis e restrições;
-  - sem e-mail verificado, a API responde 409 `CONFLICT` com a mensagem "Já existe um perfil com este e-mail. Fale com o administrador."
+  - sem e-mail verificado, a API responde 409 `CONFLICT` com a mensagem "Já existe um perfil com este e-mail. Fale com o proprietário."
 - Conta conhecida com e-mail verificado diferente do gravado: o perfil passa a usar o novo e-mail, desde que ele não pertença a outro perfil.
 - Substitui o trecho da ADR 0006 que diz que trocar de conta cria um perfil novo.
 
