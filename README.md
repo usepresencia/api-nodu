@@ -103,3 +103,5 @@ Os e2e criam o banco `nodu_e2e` no começo da rodada, aplicam as migrações e o
 ## Deploy
 
 O CD (`.github/workflows/cd.yaml`) publica a imagem no GHCR e atualiza a VPS depois do CI na `main`. Ele só roda com a variável de repositório `DEPLOY_ENABLED=true` e os secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` e `API_DOMAIN`, que serão definidos quando a infraestrutura da NODU existir.
+
+A primeira implantação com multiempresa tem ordem própria (banco vazio, catálogo com `tenantLogin`, api e web juntos): veja a seção "Implantação" da [ADR 0012](docs/adr/0012-nodu-multiempresa.md).

@@ -23,6 +23,20 @@ Até aqui a api-nodu atendia uma empresa só, fixada pela variável `NODU_WORKSP
 - Os dados do legado (api#10), quando vierem, entram na empresa da Presencia.
 - Os repositórios não têm como consultar sem informar a empresa, o que fecha o vazamento entre empresas por construção.
 
+## Implantação
+
+A primeira implantação com multiempresa segue esta ordem:
+
+1. Fazer o backup do banco da NODU de produção (em `/srv/nodu`) e esvaziar as tabelas `profiles`, `audit_log`, `access_log` e `access_events_applied`, ou recriar o banco.
+2. Gravar no Firestore de produção o catálogo `products/nodu` com `tenantLogin: true`, `access` e `emails`. É passo do dono, no repositório do auth.
+3. Dar acesso aos primeiros proprietários, com ids de empresa em UUID v4.
+4. Implantar a api-nodu e o web-nodu juntos.
+
+Fora dessa ordem:
+
+- Se a migração `20261217120000_workspace_por_registro` encontrar linhas em qualquer das quatro tabelas, ela aborta e a api não sobe com o esquema novo.
+- Se a api-nodu subir antes do catálogo com `tenantLogin` (ou antes do web-nodu novo), os tokens chegam sem `tenant` e toda requisição responde 401.
+
 ## Status
 
 Aceita (16/12/2026). Substitui o trecho da ADR 0009 que fixava a empresa em `NODU_WORKSPACE_ID` e `NODU_WORKSPACE_NAME`.
