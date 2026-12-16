@@ -10,6 +10,9 @@ Fazer agora é barato: a api-nodu tem 4 tabelas e nenhuma tela de negócio. Depo
 
 ## Decisões do dono
 
+- O id da empresa (workspace) é padronizado em UUID v4 em todo o ecossistema: parâmetro `tenant`, claims, coluna `workspace_id` (tipo `uuid`) e validações.
+- Ainda não há clientes em produção: nada precisa ser preservado na migração.
+
 - A NODU é multiempresa.
 - Trocar de empresa dentro do produto reautentica na empresa nova: um novo `/authorize` para a empresa escolhida, que não pede senha enquanto a sessão central estiver viva (sem `prompt=login`).
 - Caminho A: o token é emitido para a empresa escolhida, e a api-nodu lê a empresa só do token.
@@ -50,7 +53,7 @@ Fazer agora é barato: a api-nodu tem 4 tabelas e nenhuma tela de negócio. Depo
 ### Login central (`api-auth-presencia`)
 
 - O catálogo do produto (`products/{produto}` no Firestore) ganha a opção `tenantLogin: true`. Só a NODU liga agora.
-- O `/authorize` aceita o parâmetro `tenant` (id do workspace, formato `[A-Za-z0-9_-]{1,128}`, o mesmo aceito hoje para workspace; fora dele é `invalid_request`). Para client com `tenantLogin`: *(formato: decisão de quem escreveu o desenho)*
+- O `/authorize` aceita o parâmetro `tenant` (id do workspace, UUID v4; fora disso é `invalid_request`). Para client com `tenantLogin`:
   - `tenant` informado e a pessoa tem o produto ativo naquele workspace ativo: o access token sai com `tenant` e `tenantName`.
   - `tenant` informado sem acesso: erro `access_denied` de volta ao produto.
   - `tenant` ausente e a pessoa tem o produto em uma empresa só: usa essa empresa.
@@ -72,7 +75,7 @@ Fazer agora é barato: a api-nodu tem 4 tabelas e nenhuma tela de negócio. Depo
 - O guard de autenticação exige a claim `tenant` e um vínculo da NODU para aquele `tenant` em `noduMemberships`; o papel vem desse vínculo. Sem `tenant`: 401. Com `tenant` sem vínculo: 403 com o código de acesso não liberado que já existe.
 - Acesso revogado com token ainda válido: vale a regra que já existe. O webhook `access.revoked` desativa o perfil daquela empresa e a api recusa perfil inativo em toda requisição, sem esperar o token expirar. O `tenantName` só se atualiza na renovação do token, o que é aceitável.
 - Toda requisição autenticada leva a empresa (`workspaceId`) até a aplicação; os repositórios sempre filtram por ela. Nenhum caso de uso recebe a empresa do corpo, da URL ou de um cabeçalho.
-- Banco: `workspace_id` (texto, obrigatório) em `profiles`, `audit_logs`, `access_logs` e `access_events_applied`. Únicos passam a ser por empresa: `(workspace_id, auth_sub)` e `(workspace_id, email)`. Já existe um banco da NODU na VPS de produção, montado em 14/12 com a empresa Presencia Ltda. Por isso a migração não apaga nada: preenche o `workspace_id` das linhas existentes com o workspace que era o `NODU_WORKSPACE_ID` (Presencia Ltda), o único que existia, e só depois torna a coluna obrigatória. *(decisão de quem escreveu o desenho)*
+- Banco: `workspace_id` (`uuid`, obrigatório) em `profiles`, `audit_logs`, `access_logs` e `access_events_applied`. Únicos passam a ser por empresa: `(workspace_id, auth_sub)` e `(workspace_id, email)`. Ainda não há clientes em produção (decisão do dono): a migração não preserva dados, cria as colunas obrigatórias direto e falha se alguma das tabelas tiver linhas; o banco local é recriado.
 - Webhook de acesso: aceita eventos de qualquer workspace do produto NODU (antes ignorava os de outro workspace) e aplica no perfil daquela empresa. Evento de outro produto continua ignorado com 204.
 - `/me` devolve `workspace: { id, name }` (do token: `tenant` e `tenantName`) e `workspaces: { id, name }[]` (de `noduMemberships`, em ordem alfabética do nome). Esta é a rota que devolve as empresas NODU da pessoa.
 - Auditoria e registro de acessos gravam e listam só a empresa atual.
@@ -101,8 +104,8 @@ Fazer agora é barato: a api-nodu tem 4 tabelas e nenhuma tela de negócio. Depo
 
 ## Testes que provam o bloco
 
-- Auth: `tenant` válido sai no token; `tenant` fora do formato é `invalid_request`; `tenant` sem acesso dá `access_denied`; ausente com uma empresa escolhe essa; ausente com várias dá `tenant_required`; refresh mantém o `tenant`; client sem `tenantLogin` não muda.
-- api-nodu: a migração preenche o `workspace_id` das linhas existentes; token sem `tenant` é 401; `tenant` sem vínculo é 403; dados de uma empresa não aparecem em outra (perfis, usuários, auditoria, acessos), com e2e de duas empresas; webhook de outra empresa NODU cria o perfil nela; `/me` lista as empresas.
+- Auth: `tenant` válido sai no token; `tenant` que não é UUID v4 é `invalid_request`; `tenant` sem acesso dá `access_denied`; ausente com uma empresa escolhe essa; ausente com várias dá `tenant_required`; refresh mantém o `tenant`; client sem `tenantLogin` não muda.
+- api-nodu: a migração cria `workspace_id` obrigatório; token sem `tenant` é 401; `tenant` sem vínculo é 403; dados de uma empresa não aparecem em outra (perfis, usuários, auditoria, acessos), com e2e de duas empresas; webhook de outra empresa NODU cria o perfil nela; `/me` lista as empresas.
 - web-nodu: `access_denied` com `tenant` apaga o `nodu-tenant` e vai à tela de produtos; `/?empresa=` da mesma empresa vai ao Início e de outra inicia login com `tenant`; `TENANT_REQUIRED` leva à tela de produtos; dropdown some com uma empresa; botão de setor some com um painel.
 - Conferência de ponta a ponta com duas empresas NODU nos emuladores.
 
