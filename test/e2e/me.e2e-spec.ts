@@ -93,6 +93,60 @@ describe('Rotas /me e /profiles/names', () => {
         ]);
     });
 
+    it('vínculo com id fora do UUID v4 fica fora de /me.workspaces e não quebra o /me', async () => {
+        const token = testIssuer.sign({
+            ...claims('sub-ana', 'ana@presencia.com.br'),
+            noduMemberships: [
+                { companyId: TEST_WORKSPACE_ID, role: 'sales', name: TEST_WORKSPACE_NAME },
+                { companyId: 'agencia-antiga', role: 'sales', name: 'Antiga' },
+            ],
+        });
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        expect((response.body as MeResponse).workspaces).toEqual([
+            { id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME },
+        ]);
+    });
+
+    it('companyId em maiúsculas igual ao tenant dá o papel certo, não 403', async () => {
+        const token = testIssuer.sign({
+            ...claims('sub-ana', 'ana@presencia.com.br'),
+            noduMemberships: [
+                {
+                    companyId: TEST_WORKSPACE_ID.toUpperCase(),
+                    role: 'owner',
+                    name: TEST_WORKSPACE_NAME,
+                },
+            ],
+        });
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        const me = response.body as MeResponse;
+        expect(me.roles).toEqual(['owner']);
+        expect(me.workspaces).toEqual([{ id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME }]);
+    });
+
+    it('vínculos repetidos aparecem uma vez em /me.workspaces', async () => {
+        const token = testIssuer.sign({
+            ...claims('sub-ana', 'ana@presencia.com.br'),
+            noduMemberships: [
+                { companyId: TEST_WORKSPACE_ID, role: 'sales', name: TEST_WORKSPACE_NAME },
+                { companyId: TEST_WORKSPACE_ID.toUpperCase(), role: 'owner', name: 'Repetida' },
+            ],
+        });
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        const me = response.body as MeResponse;
+        expect(me.roles).toEqual(['sales']);
+        expect(me.workspaces).toEqual([{ id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME }]);
+    });
+
     it('RF-011: proprietário vê os painéis calculados', async () => {
         await http().get('/api/v1/me').set('Authorization', `Bearer ${token}`).expect(200);
         await prisma.profile.updateMany({ data: { roles: ['owner'] } });

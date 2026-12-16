@@ -6,18 +6,21 @@
  */
 import { membershipsFrom } from '@/infrastructure/auth/memberships-claim.js';
 
+const AGENCIA = '5b0c1f4e-6a53-4f0b-9d0e-3c2a7e8d1a01';
+const OUTRA = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+
 describe('membershipsFrom', () => {
     it('lê noduMemberships com companyId e role', () => {
         expect(
             membershipsFrom({
                 noduMemberships: [
-                    { companyId: 'agencia', role: 'sales', name: 'Agência' },
-                    { companyId: 'outra', role: 'owner', name: 'Outra' },
+                    { companyId: AGENCIA, role: 'sales', name: 'Agência' },
+                    { companyId: OUTRA, role: 'owner', name: 'Outra' },
                 ],
             }),
         ).toEqual([
-            { companyId: 'agencia', role: 'sales', name: 'Agência' },
-            { companyId: 'outra', role: 'owner', name: 'Outra' },
+            { companyId: AGENCIA, role: 'sales', name: 'Agência' },
+            { companyId: OUTRA, role: 'owner', name: 'Outra' },
         ]);
     });
 
@@ -34,12 +37,51 @@ describe('membershipsFrom', () => {
             membershipsFrom({
                 noduMemberships: [
                     null,
-                    { companyId: 'agencia' },
+                    { companyId: AGENCIA },
                     { companyId: 1, role: 'sales' },
-                    { companyId: 'agencia', role: 'strategy', name: 'Agência', extra: true },
-                    { companyId: 'agencia', role: 'sales' },
+                    { companyId: AGENCIA, role: 'strategy', name: 'Agência', extra: true },
+                    { companyId: AGENCIA, role: 'sales' },
                 ],
             }),
-        ).toEqual([{ companyId: 'agencia', role: 'strategy', name: 'Agência' }]);
+        ).toEqual([{ companyId: AGENCIA, role: 'strategy', name: 'Agência' }]);
+    });
+
+    it('descarta vínculo com companyId fora do UUID v4', () => {
+        expect(
+            membershipsFrom({
+                noduMemberships: [
+                    { companyId: 'agencia', role: 'sales', name: 'Antiga' },
+                    {
+                        companyId: '5b0c1f4e-6a53-1f0b-9d0e-3c2a7e8d1a01',
+                        role: 'sales',
+                        name: 'V1',
+                    },
+                    { companyId: OUTRA, role: 'owner', name: 'Outra' },
+                ],
+            }),
+        ).toEqual([{ companyId: OUTRA, role: 'owner', name: 'Outra' }]);
+    });
+
+    it('devolve o companyId em minúsculas', () => {
+        expect(
+            membershipsFrom({
+                noduMemberships: [{ companyId: AGENCIA.toUpperCase(), role: 'sales', name: 'A' }],
+            }),
+        ).toEqual([{ companyId: AGENCIA, role: 'sales', name: 'A' }]);
+    });
+
+    it('mantém só o primeiro vínculo de cada empresa', () => {
+        expect(
+            membershipsFrom({
+                noduMemberships: [
+                    { companyId: AGENCIA, role: 'sales', name: 'Agência' },
+                    { companyId: OUTRA, role: 'owner', name: 'Outra' },
+                    { companyId: AGENCIA.toUpperCase(), role: 'owner', name: 'Repetida' },
+                ],
+            }),
+        ).toEqual([
+            { companyId: AGENCIA, role: 'sales', name: 'Agência' },
+            { companyId: OUTRA, role: 'owner', name: 'Outra' },
+        ]);
     });
 });
