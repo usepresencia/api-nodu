@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { createHmac, randomUUID } from 'node:crypto';
+import { TEST_WORKSPACE_ID } from './memberships.js';
 
 /** Corpo de um evento de acesso da agência de teste, com o vínculo ativo como Comercial. */
 export function accessEvent(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -13,7 +14,7 @@ export function accessEvent(overrides: Record<string, unknown> = {}): Record<str
         type: 'access.granted',
         occurredAt: new Date().toISOString(),
         productId: 'nodu',
-        workspaceId: 'agencia-teste',
+        workspaceId: TEST_WORKSPACE_ID,
         identityId: 'identity-nova',
         firebaseUid: 'fb-nova',
         email: 'nova@presencia.com.br',

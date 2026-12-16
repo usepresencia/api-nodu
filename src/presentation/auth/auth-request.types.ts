@@ -7,5 +7,13 @@
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import type { Request } from 'express';
 
-/** Requisição Express com o perfil autenticado gravado pelo guard. */
-export type AuthenticatedRequest = Request & { profile?: Profile };
+/** Empresa (workspace) do token. */
+export type RequestWorkspace = { id: string; name: string };
+
+/** Requisição Express com o perfil e a empresa autenticados, gravados pelo guard. */
+export type AuthenticatedRequest = Request & {
+    profile?: Profile;
+    workspace?: RequestWorkspace;
+    /** Empresas NODU da pessoa (`noduMemberships`), com o nome de cada uma. */
+    workspaces?: RequestWorkspace[];
+};

@@ -4,7 +4,6 @@
  * @module provision-profile.service
  * @author presencia.com.br
  */
-import { NODU_WORKSPACE } from '@/application/access/nodu-product.js';
 import { profileAudit } from '@/application/profiles/profile-audit.js';
 import { ROLES, type Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
@@ -27,8 +26,8 @@ const isConflict = (error: unknown) =>
 
 const isRole = (value: string): value is Role => (ROLES as readonly string[]).includes(value);
 
-/** Vínculo de um produto no token: o workspace (`companyId`) e o papel. */
-export type ProductMembership = { companyId: string; role: string };
+/** Vínculo de um produto no token: a empresa (`companyId`), o papel e o nome da empresa. */
+export type ProductMembership = { companyId: string; role: string; name: string };
 
 /** Dados da pessoa autenticada pelo login central. */
 export type AuthenticatedIdentity = {
@@ -60,23 +59,22 @@ export class ProvisionProfileService {
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
-        @Inject(NODU_WORKSPACE) private readonly workspaceId: string,
     ) {}
 
     /**
-     * Localiza ou cria o perfil.
+     * Localiza ou cria o perfil. Os perfis ainda são globais no banco: a empresa decide só o papel.
      *
      * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail, sem vínculo com a agência no token ou
      *   com o e-mail de outro acesso
      */
-    async execute(identity: AuthenticatedIdentity): Promise<Profile> {
+    async execute(identity: AuthenticatedIdentity, workspaceId: string): Promise<Profile> {
         if (!identity.email) {
             throw new DomainError(
                 ErrorCode.ACCESS_NOT_GRANTED,
                 'Sua conta não informou um e-mail. Fale com o responsável pelo acesso.',
             );
         }
-        const role = this.roleOf(identity.memberships);
+        const role = this.roleOf(identity.memberships, workspaceId);
         if (!role) throw noAccess();
         const email = identity.email.toLowerCase();
         const existing = await this.profiles.findByAuthSub(identity.sub);
@@ -126,9 +124,9 @@ export class ProvisionProfileService {
     }
 
     /** Papel da pessoa na agência, entre os vínculos do token. */
-    private roleOf(memberships: readonly ProductMembership[]): Role | null {
+    private roleOf(memberships: readonly ProductMembership[], workspaceId: string): Role | null {
         const found = memberships.find(
-            membership => membership.companyId === this.workspaceId && isRole(membership.role),
+            membership => membership.companyId === workspaceId && isRole(membership.role),
         );
         return found ? (found.role as Role) : null;
     }

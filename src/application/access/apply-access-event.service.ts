@@ -4,7 +4,6 @@
  * @module apply-access-event.service
  * @author presencia.com.br
  */
-import { NODU_PRODUCT_ID, NODU_WORKSPACE } from '@/application/access/nodu-product.js';
 import { profileAudit } from '@/application/profiles/profile-audit.js';
 import {
     type AccessEvent,
@@ -27,6 +26,9 @@ import {
 } from '@/domain/repositories/unit-of-work.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+
+/** Produto da NODU no catálogo do login central. */
+const NODU_PRODUCT_ID = 'nodu';
 
 const isRole = (value: string | null): value is Role =>
     value !== null && (ROLES as readonly string[]).includes(value);
@@ -51,14 +53,12 @@ export class ApplyAccessEventService {
         @Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
-        @Inject(NODU_WORKSPACE) private readonly workspaceId: string,
     ) {}
 
     async apply(event: AccessEvent): Promise<AccessEventOutcome> {
         const identityId = event.identityId;
         if (
             event.productId !== NODU_PRODUCT_ID ||
-            event.workspaceId !== this.workspaceId ||
             !isKnownEventType(event.type) ||
             event.type === 'access.invited' ||
             !identityId

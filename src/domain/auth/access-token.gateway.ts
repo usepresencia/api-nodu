@@ -15,8 +15,10 @@ export type VerifiedPerson = {
     email?: string;
     emailVerified: boolean;
     name?: string;
-    /** Vínculos com a NODU no token (`noduMemberships`): workspace e papel. */
-    memberships: { companyId: string; role: string }[];
+    /** Empresa do token (`tenant` e `tenantName`), ou nulo se o token não a traz ou ela é inválida. */
+    tenant: { id: string; name: string } | null;
+    /** Vínculos com a NODU no token (`noduMemberships`): empresa, papel e nome da empresa. */
+    memberships: { companyId: string; role: string; name: string }[];
     /** Quando o token foi emitido (`iat`), ou nulo se ele não disser. */
     issuedAt: Date | null;
 };

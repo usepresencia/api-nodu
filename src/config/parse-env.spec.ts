@@ -9,8 +9,6 @@ import { parseEnv } from '@/config/parse-env.js';
 const VALID = {
     DATABASE_URL: 'postgresql://nodu:nodu@localhost:5432/nodu',
     AUTH_ISSUER: 'https://auth.web.presencia.com.br',
-    NODU_WORKSPACE_ID: 'agencia',
-    NODU_WORKSPACE_NAME: 'Presencia',
     ACCESS_WEBHOOK_SECRET: 'w'.repeat(32),
 };
 
@@ -59,8 +57,9 @@ describe('parseEnv', () => {
         expect(() => parseEnv({ ...VALID, AUTH_ISSUER: 'não é url' })).toThrow(/AUTH_ISSUER/);
     });
 
-    it('recusa id de workspace com caracteres inválidos', () => {
-        expect(() => parseEnv({ ...VALID, NODU_WORKSPACE_ID: 'a/b' })).toThrow(/NODU_WORKSPACE_ID/);
+    it('env sem NODU_WORKSPACE_ID valida', () => {
+        expect(VALID).not.toHaveProperty('NODU_WORKSPACE_ID');
+        expect(() => parseEnv(VALID)).not.toThrow();
     });
 
     it('recusa NODE_ENV desconhecido', () => {

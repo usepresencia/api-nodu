@@ -18,7 +18,10 @@ const clock = { now: () => now };
 function setup(clk: { now: () => Date } = clock) {
     const repo = new InMemoryProfileRepository();
     const unitOfWork = new InMemoryUnitOfWork(repo);
-    const service = new ProvisionProfileService(repo, unitOfWork, clk, 'agencia');
+    const provisioner = new ProvisionProfileService(repo, unitOfWork, clk);
+    const service = {
+        execute: (identity: AuthenticatedIdentity) => provisioner.execute(identity, 'agencia'),
+    };
     return { repo, service, audit: unitOfWork.audit, events: unitOfWork.accessEvents };
 }
 
@@ -29,7 +32,7 @@ const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedId
     email: 'ana@x.com',
     emailVerified: true,
     name: 'Ana',
-    memberships: [{ companyId: 'agencia', role: 'sales' }],
+    memberships: [{ companyId: 'agencia', role: 'sales', name: 'Agência' }],
     issuedAt: new Date('2026-12-14T11:59:00.000Z'),
     ...overrides,
 });
@@ -50,7 +53,7 @@ describe('ProvisionProfileService', () => {
     it('primeiro login com vínculo nas claims cria o perfil com o papel das claims', async () => {
         const { repo, service } = setup();
         const profile = await service.execute(
-            person({ memberships: [{ companyId: 'agencia', role: 'strategy' }] }),
+            person({ memberships: [{ companyId: 'agencia', role: 'strategy', name: 'Agência' }] }),
         );
         expect(profile.toProps()).toMatchObject({
             authSub: 's1',
@@ -65,8 +68,11 @@ describe('ProvisionProfileService', () => {
 
     it.each([
         ['sem vínculos', []],
-        ['vínculo de outro workspace', [{ companyId: 'outra', role: 'owner' }]],
-        ['papel que não é da NODU', [{ companyId: 'agencia', role: 'client_owner' }]],
+        ['vínculo de outro workspace', [{ companyId: 'outra', role: 'owner', name: 'Outra' }]],
+        [
+            'papel que não é da NODU',
+            [{ companyId: 'agencia', role: 'client_owner', name: 'Agência' }],
+        ],
     ])(
         'login sem vínculo da NODU nas claims responde ACCESS_NOT_GRANTED (%s)',
         async (_n, memberships) => {
@@ -78,6 +84,19 @@ describe('ProvisionProfileService', () => {
             expect(repo.rows.size).toBe(0);
         },
     );
+
+    it('o papel vem do vínculo da empresa informada, entre vários', async () => {
+        const { repo, service } = setup();
+        await service.execute(
+            person({
+                memberships: [
+                    { companyId: 'outra', role: 'owner', name: 'Outra' },
+                    { companyId: 'agencia', role: 'strategy', name: 'Agência' },
+                ],
+            }),
+        );
+        expect((await repo.findByAuthSub('s1'))?.roles).toEqual(['strategy']);
+    });
 
     it('token emitido antes de um evento de acesso da pessoa não cria o perfil', async () => {
         const { repo, service, events } = setup();

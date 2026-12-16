@@ -18,12 +18,13 @@ const base = Profile.create({
     now,
 });
 const workspace = { id: 'presencia', name: 'Presencia' };
+const workspaces = [workspace];
 const with_ = (roles: Profile['roles'], hiddenScreens: Profile['hiddenScreens'] = []) =>
     Profile.rehydrate({ ...base.toProps(), roles: [...roles], hiddenScreens: [...hiddenScreens] });
 
 describe('toMeResponse', () => {
     it('RF-011: proprietário vê os três painéis completos e o financeiro', () => {
-        expect(toMeResponse(with_(['owner']), workspace)).toEqual({
+        expect(toMeResponse(with_(['owner']), workspace, workspaces)).toEqual({
             id: 'p1',
             email: 'ana@x.com',
             name: 'Ana',
@@ -32,20 +33,36 @@ describe('toMeResponse', () => {
             financial: true,
             hiddenScreens: [],
             workspace: { id: 'presencia', name: 'Presencia' },
+            workspaces: [{ id: 'presencia', name: 'Presencia' }],
         });
     });
 
+    it('lista as empresas em ordem alfabética do nome, em pt-BR', () => {
+        const unordered = [
+            { id: 'z', name: 'Zeta' },
+            { id: 'o', name: 'Ótima' },
+            { id: 'a', name: 'Alfa' },
+        ];
+        expect(toMeResponse(with_([]), workspace, unordered).workspaces.map(w => w.id)).toEqual([
+            'a',
+            'o',
+            'z',
+        ]);
+    });
+
     it('perfil sem papéis tem todos os painéis nulos e sem financeiro', () => {
-        expect(toMeResponse(with_([]), workspace)).toMatchObject({
+        expect(toMeResponse(with_([]), workspace, workspaces)).toMatchObject({
             panels: { sales: null, operations: null, traffic: null },
             financial: false,
         });
     });
 
     it('RN-004: telas ocultas aparecem e zeram o painel', () => {
-        expect(toMeResponse(with_(['strategy'], ['traffic']), workspace)).toMatchObject({
-            panels: { sales: 'read', operations: 'full', traffic: null },
-            hiddenScreens: ['traffic'],
-        });
+        expect(toMeResponse(with_(['strategy'], ['traffic']), workspace, workspaces)).toMatchObject(
+            {
+                panels: { sales: 'read', operations: 'full', traffic: null },
+                hiddenScreens: ['traffic'],
+            },
+        );
     });
 });

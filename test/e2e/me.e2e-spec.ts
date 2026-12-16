@@ -12,7 +12,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { resetDatabase } from './support/database.js';
-import { noduMemberships } from './support/memberships.js';
+import {
+    noduMemberships,
+    noduTenant,
+    TEST_WORKSPACE_ID,
+    TEST_WORKSPACE_NAME,
+} from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -20,6 +25,7 @@ const claims = (sub: string, email: string) => ({
     firebase_uid: `fb-${sub}`,
     firebase_project: 'demo-nodu',
     email,
+    ...noduTenant(),
     noduMemberships: noduMemberships(email),
     email_verified: true,
     name: 'Ana',
@@ -63,15 +69,28 @@ describe('Rotas /me e /profiles/names', () => {
         });
     });
 
-    it('devolve a empresa da NODU, a mesma da tela de produtos do login central', async () => {
+    it('/me devolve a empresa do token e a lista das empresas em ordem alfabética', async () => {
+        const outra = '7c1d2e5f-8b64-4a1c-8e1f-4d3b8f9e2b02';
+        const maisUma = '9e3f4a7b-0d86-4c3e-a031-6f5d0b1c4d03';
+        const multi = testIssuer.sign({
+            ...claims('sub-ana', 'ana@presencia.com.br'),
+            noduMemberships: [
+                { companyId: maisUma, role: 'sales', name: 'Zeta' },
+                { companyId: TEST_WORKSPACE_ID, role: 'sales', name: TEST_WORKSPACE_NAME },
+                { companyId: outra, role: 'sales', name: 'Ótima' },
+            ],
+        });
         const response = await http()
             .get('/api/v1/me')
-            .set('Authorization', `Bearer ${token}`)
+            .set('Authorization', `Bearer ${multi}`)
             .expect(200);
-        expect((response.body as MeResponse).workspace).toEqual({
-            id: 'agencia-teste',
-            name: 'Agência Teste',
-        });
+        const me = response.body as MeResponse;
+        expect(me.workspace).toEqual({ id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME });
+        expect(me.workspaces).toEqual([
+            { id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME },
+            { id: outra, name: 'Ótima' },
+            { id: maisUma, name: 'Zeta' },
+        ]);
     });
 
     it('RF-011: proprietário vê os painéis calculados', async () => {

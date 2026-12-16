@@ -20,11 +20,6 @@ export const envSchema = z.object({
     /** Origens permitidas para CORS, separadas por vírgula. */
     CORS_ALLOWED_ORIGINS: z.string().optional(),
 
-    /** Workspace da agência no login central, onde ficam os vínculos do produto `nodu`. */
-    NODU_WORKSPACE_ID: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'NODU_WORKSPACE_ID inválido'),
-    /** Nome da agência, exibido na NODU. */
-    NODU_WORKSPACE_NAME: z.string().min(1, 'NODU_WORKSPACE_NAME é obrigatória'),
-
     /** Segredo do webhook de acesso do login central (gerado no cadastro do produto). */
     ACCESS_WEBHOOK_SECRET: z
         .string()

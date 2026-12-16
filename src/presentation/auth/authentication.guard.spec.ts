@@ -17,6 +17,10 @@ const person = {
     email: 'ana@x.com',
     emailVerified: true,
     name: 'Ana',
+    tenant: { id: '5b0c1f4e-6a53-4f0b-9d0e-3c2a7e8d1a01', name: 'Agência' },
+    memberships: [
+        { companyId: '5b0c1f4e-6a53-4f0b-9d0e-3c2a7e8d1a01', role: 'sales', name: 'Agência' },
+    ],
 };
 
 function context(headers: Record<string, string>, isPublic = false) {
@@ -63,7 +67,11 @@ describe('AuthenticationGuard', () => {
         const { ctx, request } = context({ authorization: 'Bearer tok' });
         await expect(g.canActivate(ctx)).resolves.toBe(true);
         expect(verify).toHaveBeenCalledWith('tok');
-        expect(execute).toHaveBeenCalledWith(person);
+        expect(execute).toHaveBeenCalledWith(
+            expect.objectContaining({ sub: 's1' }),
+            person.tenant.id,
+        );
+        expect(request.workspace).toEqual(person.tenant);
         expect(request.profile).toBe(active);
     });
 
@@ -76,6 +84,15 @@ describe('AuthenticationGuard', () => {
             code: 'ACCESS_NOT_GRANTED',
             message: 'Seu acesso ainda não foi liberado. Fale com o responsável pelo acesso.',
         });
+    });
+
+    it('token sem tenant responde 401 e não provisiona', async () => {
+        const { guard: g, verify, execute } = guard(active);
+        verify.mockResolvedValue({ ...person, tenant: null });
+        await expect(
+            g.canActivate(context({ authorization: 'Bearer tok' }).ctx),
+        ).rejects.toMatchObject({ status: 401 });
+        expect(execute).not.toHaveBeenCalled();
     });
 
     it('sem token responde 401', async () => {

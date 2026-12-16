@@ -31,7 +31,7 @@ const event = (overrides: Partial<AccessEvent> = {}): AccessEvent => ({
 function setup() {
     const repo = new InMemoryProfileRepository();
     const unitOfWork = new InMemoryUnitOfWork(repo);
-    const service = new ApplyAccessEventService(repo, unitOfWork, { now: () => now }, 'agencia');
+    const service = new ApplyAccessEventService(repo, unitOfWork, { now: () => now });
     const profile = async () => repo.findByAuthSub('identity-1');
     return { repo, service, audit: unitOfWork.audit, profile };
 }
@@ -190,9 +190,8 @@ describe('ApplyAccessEventService', () => {
         expect(await service.apply(older)).toBe('duplicate');
     });
 
-    it('evento de outro workspace ou produto é ignored sem gravar', async () => {
+    it('evento de outro produto é ignored sem gravar', async () => {
         const { service, repo, audit } = setup();
-        expect(await service.apply(event({ workspaceId: 'outra' }))).toBe('ignored');
         expect(await service.apply(event({ productId: 'kontal' }))).toBe('ignored');
         expect(repo.rows.size).toBe(0);
         expect(audit.entries).toHaveLength(0);

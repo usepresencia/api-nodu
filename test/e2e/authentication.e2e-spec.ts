@@ -13,7 +13,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { accessEvent, signAccessEvent } from './support/access-webhook.js';
 import { resetDatabase } from './support/database.js';
-import { noduMemberships } from './support/memberships.js';
+import { noduMemberships, noduTenant, TEST_WORKSPACE_ID } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 @Controller('rota-teste')
@@ -31,8 +31,11 @@ const base = {
     email: 'ana@presencia.com.br',
     email_verified: true,
     name: 'Ana',
+    ...noduTenant(),
     noduMemberships: noduMemberships('ana@presencia.com.br'),
 };
+
+const OUTRA_EMPRESA = '7c1d2e5f-8b64-4a1c-8e1f-4d3b8f9e2b02';
 
 describe('Autenticação', () => {
     let app: NestExpressApplication;
@@ -111,12 +114,41 @@ describe('Autenticação', () => {
     });
 
     it('login sem vínculo da NODU nas claims responde 403 ACCESS_NOT_GRANTED', async () => {
-        const outra = [{ companyId: 'outra-agencia', role: 'owner' }];
+        const outra = [{ companyId: OUTRA_EMPRESA, role: 'owner', name: 'Outra' }];
         for (const claims of [{ noduMemberships: undefined }, { noduMemberships: outra }]) {
             const response = await get(testIssuer.sign({ ...base, ...claims })).expect(403);
             expect(response.body).toMatchObject({ code: 'ACCESS_NOT_GRANTED' });
         }
         expect(await prisma.profile.count()).toBe(0);
+    });
+
+    it('token sem tenant é 401', async () => {
+        await get(testIssuer.sign({ ...base, tenant: undefined, tenantName: undefined })).expect(
+            401,
+        );
+        await get(testIssuer.sign({ ...base, tenant: 'agencia' })).expect(401);
+        expect(await prisma.profile.count()).toBe(0);
+    });
+
+    it('tenant sem vínculo é 403 ACCESS_NOT_GRANTED', async () => {
+        const response = await get(
+            testIssuer.sign({ ...base, ...noduTenant(OUTRA_EMPRESA) }),
+        ).expect(403);
+        expect(response.body).toMatchObject({ code: 'ACCESS_NOT_GRANTED' });
+        expect(await prisma.profile.count()).toBe(0);
+    });
+
+    it('papel vem do vínculo do tenant', async () => {
+        await get(
+            testIssuer.sign({
+                ...base,
+                noduMemberships: [
+                    { companyId: OUTRA_EMPRESA, role: 'owner', name: 'Outra' },
+                    { companyId: TEST_WORKSPACE_ID, role: 'strategy', name: 'Agência Teste' },
+                ],
+            }),
+        ).expect(200);
+        expect(await prisma.profile.findFirstOrThrow()).toMatchObject({ roles: ['strategy'] });
     });
 
     it('webhook granted depois do login não cria segundo perfil', async () => {

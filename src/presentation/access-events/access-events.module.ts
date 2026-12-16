@@ -10,7 +10,6 @@ import {
     ACCESS_WEBHOOK_SECRET,
     AccessEventsController,
 } from '@/presentation/access-events/access-events.controller.js';
-import { noduWorkspaceProvider } from '@/presentation/access/nodu-workspace.provider.js';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -19,7 +18,6 @@ import { ConfigService } from '@nestjs/config';
     controllers: [AccessEventsController],
     providers: [
         ApplyAccessEventService,
-        noduWorkspaceProvider,
         {
             provide: ACCESS_WEBHOOK_SECRET,
             useFactory: (config: ConfigService<Env, true>): string[] => {

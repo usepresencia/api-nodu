@@ -6,6 +6,7 @@
  */
 import type { Env } from '@/config/env.schema.js';
 import type { IAccessTokenVerifier, VerifiedPerson } from '@/domain/auth/access-token.gateway.js';
+import { parseWorkspaceId } from '@/domain/workspace/workspace-id.js';
 import { membershipsFrom } from '@/infrastructure/auth/memberships-claim.js';
 import {
     ForbiddenException,
@@ -19,6 +20,14 @@ import { createTokenVerifier, TokenError, type AuthenticatedPerson } from '@usep
 
 const AUDIENCE = 'api-nodu';
 const SCOPE = 'api';
+
+/** Empresa das claims `tenant` (UUID v4) e `tenantName`; nulo sem `tenant` válido. */
+function tenantFrom(claims: Readonly<Record<string, unknown>>): VerifiedPerson['tenant'] {
+    const id = parseWorkspaceId(claims.tenant);
+    if (!id) return null;
+    const name = claims.tenantName;
+    return { id, name: typeof name === 'string' ? name : '' };
+}
 
 /**
  * Verifica assinatura, emissor, audience `api-nodu`, escopo `api` e validade do token, e lê os
@@ -53,6 +62,7 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
             email: person.email,
             emailVerified: person.emailVerified,
             name: person.name,
+            tenant: tenantFrom(person.claims),
             memberships: membershipsFrom(person.claims),
             issuedAt:
                 typeof person.claims.iat === 'number' ? new Date(person.claims.iat * 1000) : null,

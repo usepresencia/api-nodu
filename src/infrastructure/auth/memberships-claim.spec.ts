@@ -11,13 +11,13 @@ describe('membershipsFrom', () => {
         expect(
             membershipsFrom({
                 noduMemberships: [
-                    { companyId: 'agencia', role: 'sales' },
-                    { companyId: 'outra', role: 'owner' },
+                    { companyId: 'agencia', role: 'sales', name: 'Agência' },
+                    { companyId: 'outra', role: 'owner', name: 'Outra' },
                 ],
             }),
         ).toEqual([
-            { companyId: 'agencia', role: 'sales' },
-            { companyId: 'outra', role: 'owner' },
+            { companyId: 'agencia', role: 'sales', name: 'Agência' },
+            { companyId: 'outra', role: 'owner', name: 'Outra' },
         ]);
     });
 
@@ -36,9 +36,10 @@ describe('membershipsFrom', () => {
                     null,
                     { companyId: 'agencia' },
                     { companyId: 1, role: 'sales' },
-                    { companyId: 'agencia', role: 'strategy', extra: true },
+                    { companyId: 'agencia', role: 'strategy', name: 'Agência', extra: true },
+                    { companyId: 'agencia', role: 'sales' },
                 ],
             }),
-        ).toEqual([{ companyId: 'agencia', role: 'strategy' }]);
+        ).toEqual([{ companyId: 'agencia', role: 'strategy', name: 'Agência' }]);
     });
 });

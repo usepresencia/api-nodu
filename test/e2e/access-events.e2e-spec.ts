@@ -89,8 +89,7 @@ describe('POST /access-events', () => {
         expect(await prisma.profile.count()).toBe(1);
     });
 
-    it('evento de outro workspace ou produto responde 204 sem gravar', async () => {
-        await send(JSON.stringify(accessEvent({ workspaceId: 'outra' }))).expect(204);
+    it('evento de outro produto responde 204 sem gravar', async () => {
         await send(JSON.stringify(accessEvent({ productId: 'kontal' }))).expect(204);
         expect(await prisma.profile.count()).toBe(0);
     });

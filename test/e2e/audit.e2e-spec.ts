@@ -17,7 +17,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { resetDatabase } from './support/database.js';
-import { noduMemberships } from './support/memberships.js';
+import { noduMemberships, noduTenant } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -25,6 +25,7 @@ const claims = (sub: string, email: string) => ({
     firebase_uid: `fb-${sub}`,
     firebase_project: 'demo-nodu',
     email,
+    ...noduTenant(),
     noduMemberships: noduMemberships(email),
     email_verified: true,
     name: 'Pessoa',
