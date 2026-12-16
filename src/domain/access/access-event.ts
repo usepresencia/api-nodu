@@ -5,6 +5,9 @@
  * @author presencia.com.br
  */
 
+/** Produto da NODU no catálogo do login central: só os eventos dele são aplicados. */
+export const NODU_PRODUCT_ID = 'nodu';
+
 /** Tipos de evento de acesso do login central. */
 export const ACCESS_EVENT_TYPES = [
     'access.invited',

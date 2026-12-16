@@ -72,9 +72,55 @@ describe('POST /access-events', () => {
         ]);
     });
 
-    it('evento com empresa que não é UUID v4 responde 204 sem gravar', async () => {
-        await send(JSON.stringify(accessEvent({ workspaceId: 'agencia' }))).expect(204);
-        expect(await prisma.profile.count()).toBe(0);
+    it.each(['agencia', '5b0c1f4e-6a53-1f0b-9d0e-3c2a7e8d1a01', ''])(
+        'evento com empresa %j que não é UUID v4 responde 400 sem gravar',
+        async workspaceId => {
+            await send(JSON.stringify(accessEvent({ workspaceId }))).expect(400);
+            expect(await prisma.profile.count()).toBe(0);
+            expect(await prisma.accessEventApplied.count()).toBe(0);
+        },
+    );
+
+    it('empresa em maiúsculas é gravada em minúsculas', async () => {
+        await send(
+            JSON.stringify(accessEvent({ workspaceId: TEST_WORKSPACE_ID.toUpperCase() })),
+        ).expect(204);
+        expect((await prisma.profile.findFirstOrThrow()).workspaceId).toBe(TEST_WORKSPACE_ID);
+    });
+
+    it('granted, changed e revoked da empresa B não alteram a mesma pessoa na empresa A', async () => {
+        const other = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+        const stateA = async () =>
+            prisma.profile.findFirstOrThrow({ where: { workspaceId: TEST_WORKSPACE_ID } });
+        await send(JSON.stringify(accessEvent())).expect(204);
+        const before = await stateA();
+        for (const overrides of [
+            { workspaceId: other, role: 'owner' },
+            { workspaceId: other, type: 'access.changed', role: 'admin' },
+            { workspaceId: other, type: 'access.revoked', status: 'disabled' },
+        ]) {
+            await send(JSON.stringify(accessEvent(overrides))).expect(204);
+            expect(await stateA()).toEqual(before);
+        }
+        const b = await prisma.profile.findFirstOrThrow({ where: { workspaceId: other } });
+        expect(b.active).toBe(false);
+        expect(await prisma.auditLog.count({ where: { workspaceId: TEST_WORKSPACE_ID } })).toBe(1);
+    });
+
+    it('evento mais antigo e já visto valem por empresa e pessoa', async () => {
+        const other = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+        const at = (m: number) => new Date(Date.UTC(2026, 11, 15, 11, m)).toISOString();
+        await send(
+            JSON.stringify(
+                accessEvent({ type: 'access.revoked', status: 'disabled', occurredAt: at(30) }),
+            ),
+        ).expect(204);
+        const older = JSON.stringify(accessEvent({ workspaceId: other, occurredAt: at(10) }));
+        await send(older).expect(204);
+        await send(older).expect(204);
+        const b = await prisma.profile.findFirstOrThrow({ where: { workspaceId: other } });
+        expect(b.active).toBe(true);
+        expect(await prisma.accessEventApplied.count({ where: { workspaceId: other } })).toBe(1);
     });
 
     it('evento repetido responde 204 e aplica uma vez', async () => {

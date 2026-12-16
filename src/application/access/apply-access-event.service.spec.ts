@@ -9,7 +9,7 @@ import type { AccessEvent } from '@/domain/access/access-event.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
-import { WS } from '@test/support/workspaces.js';
+import { OTHER_WS, WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
 let sequence = 0;
@@ -230,5 +230,49 @@ describe('ApplyAccessEventService', () => {
         await service.apply(event());
         expect(await service.apply(event({ type: 'access.changed' }))).toBe('applied');
         expect(audit.entries).toHaveLength(1);
+    });
+    it('evento de outra empresa NODU cria o perfil nela', async () => {
+        const { service, repo } = setup();
+        expect(await service.apply(event({ workspaceId: OTHER_WS }))).toBe('applied');
+        expect(await repo.findByAuthSub(OTHER_WS, 'identity-1')).not.toBeNull();
+        expect(await repo.findByAuthSub(WS, 'identity-1')).toBeNull();
+    });
+
+    it('workspaceId em maiúsculas cai na mesma empresa', async () => {
+        const { service, repo } = setup();
+        await service.apply(event({ workspaceId: OTHER_WS.toUpperCase() }));
+        expect(await repo.findByAuthSub(OTHER_WS, 'identity-1')).not.toBeNull();
+    });
+
+    it('evento da empresa B não altera o perfil da mesma pessoa na empresa A', async () => {
+        const { service, repo, profile } = setup();
+        await service.apply(event());
+        await service.apply(event({ workspaceId: OTHER_WS, role: 'owner' }));
+        await service.apply(
+            event({ workspaceId: OTHER_WS, type: 'access.changed', role: 'admin' }),
+        );
+        await service.apply(
+            event({ workspaceId: OTHER_WS, type: 'access.revoked', status: 'disabled' }),
+        );
+        expect((await profile())?.toProps()).toMatchObject({ roles: ['sales'], active: true });
+        expect((await repo.findByAuthSub(OTHER_WS, 'identity-1'))?.active).toBe(false);
+    });
+
+    it('evento mais antigo e já visto valem por empresa e pessoa', async () => {
+        const { service, repo } = setup();
+        await service.apply(
+            event({
+                type: 'access.revoked',
+                status: 'disabled',
+                occurredAt: new Date('2026-12-15T11:30:00.000Z'),
+            }),
+        );
+        const older = event({
+            workspaceId: OTHER_WS,
+            occurredAt: new Date('2026-12-15T11:10:00.000Z'),
+        });
+        expect(await service.apply(older)).toBe('applied');
+        expect((await repo.findByAuthSub(OTHER_WS, 'identity-1'))?.active).toBe(true);
+        expect(await service.apply(older)).toBe('duplicate');
     });
 });

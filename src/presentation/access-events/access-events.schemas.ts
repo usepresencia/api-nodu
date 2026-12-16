@@ -21,7 +21,8 @@ export const accessEventSchema = z.object({
     type: text(64),
     occurredAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)),
     productId: text(64),
-    workspaceId: text(128),
+    // Empresa do evento: UUID v4 (qualquer empresa NODU); outro valor é 400, e a gravação é em minúsculas.
+    workspaceId: z.uuid({ version: 'v4' }).transform(value => value.toLowerCase()),
     identityId: optional(128),
     firebaseUid: optional(128),
     email: optional(320),

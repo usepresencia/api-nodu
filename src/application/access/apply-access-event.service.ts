@@ -9,9 +9,10 @@ import {
     type AccessEvent,
     type AccessEventOutcome,
     isKnownEventType,
+    NODU_PRODUCT_ID,
 } from '@/domain/access/access-event.js';
 import { withPrimaryRole } from '@/domain/access/product-role.policy.js';
-import { ROLES, type Role } from '@/domain/access/role.js';
+import { type Role, ROLES } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
@@ -27,9 +28,6 @@ import {
 import { parseWorkspaceId } from '@/domain/workspace/workspace-id.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-
-/** Produto da NODU no catálogo do login central. */
-const NODU_PRODUCT_ID = 'nodu';
 
 const isRole = (value: string | null): value is Role =>
     value !== null && (ROLES as readonly string[]).includes(value);
