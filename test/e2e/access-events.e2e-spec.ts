@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { accessEvent, signAccessEvent } from './support/access-webhook.js';
 import { resetDatabase } from './support/database.js';
+import { TEST_WORKSPACE_ID } from './support/memberships.js';
 
 describe('POST /access-events', () => {
     let app: NestExpressApplication;
@@ -43,12 +44,37 @@ describe('POST /access-events', () => {
 
     it('evento assinado cria o perfil e responde 204', async () => {
         await send(JSON.stringify(accessEvent())).expect(204);
-        const profile = await prisma.profile.findUnique({ where: { authSub: 'identity-nova' } });
+        const profile = await prisma.profile.findUnique({
+            where: {
+                workspaceId_authSub: { workspaceId: TEST_WORKSPACE_ID, authSub: 'identity-nova' },
+            },
+        });
         expect(profile).toMatchObject({ email: 'nova@presencia.com.br', roles: ['sales'] });
         const audit = await prisma.auditLog.findMany({ where: { entity: 'profiles' } });
         expect(audit).toEqual([
             expect.objectContaining({ origin: 'integration', action: 'insert', actorId: null }),
         ]);
+    });
+
+    it('evento de outra empresa cria o perfil nela e não toca o da primeira', async () => {
+        const other = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+        await send(JSON.stringify(accessEvent())).expect(204);
+        await send(JSON.stringify(accessEvent({ workspaceId: other, role: 'owner' }))).expect(204);
+        await send(
+            JSON.stringify(
+                accessEvent({ workspaceId: other, type: 'access.revoked', status: null }),
+            ),
+        ).expect(204);
+        const rows = await prisma.profile.findMany({ orderBy: { workspaceId: 'asc' } });
+        expect(rows.map(r => [r.workspaceId, r.roles, r.active])).toEqual([
+            [TEST_WORKSPACE_ID, ['sales'], true],
+            [other, ['owner'], false],
+        ]);
+    });
+
+    it('evento com empresa que não é UUID v4 responde 204 sem gravar', async () => {
+        await send(JSON.stringify(accessEvent({ workspaceId: 'agencia' }))).expect(204);
+        expect(await prisma.profile.count()).toBe(0);
     });
 
     it('evento repetido responde 204 e aplica uma vez', async () => {
@@ -104,11 +130,36 @@ describe('POST /access-events', () => {
         const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
         await prisma.accessEventApplied.createMany({
             data: [
-                { eventId: randomUUID(), identityId: 'velha-a', occurredAt: daysAgo(40) },
-                { eventId: randomUUID(), identityId: 'velha-a', occurredAt: daysAgo(35) },
-                { eventId: randomUUID(), identityId: 'velha-b', occurredAt: daysAgo(50) },
-                { eventId: randomUUID(), identityId: 'recente', occurredAt: daysAgo(10) },
-                { eventId: randomUUID(), identityId: 'recente', occurredAt: daysAgo(5) },
+                {
+                    eventId: randomUUID(),
+                    workspaceId: TEST_WORKSPACE_ID,
+                    identityId: 'velha-a',
+                    occurredAt: daysAgo(40),
+                },
+                {
+                    eventId: randomUUID(),
+                    workspaceId: TEST_WORKSPACE_ID,
+                    identityId: 'velha-a',
+                    occurredAt: daysAgo(35),
+                },
+                {
+                    eventId: randomUUID(),
+                    workspaceId: TEST_WORKSPACE_ID,
+                    identityId: 'velha-b',
+                    occurredAt: daysAgo(50),
+                },
+                {
+                    eventId: randomUUID(),
+                    workspaceId: TEST_WORKSPACE_ID,
+                    identityId: 'recente',
+                    occurredAt: daysAgo(10),
+                },
+                {
+                    eventId: randomUUID(),
+                    workspaceId: TEST_WORKSPACE_ID,
+                    identityId: 'recente',
+                    occurredAt: daysAgo(5),
+                },
             ],
         });
         await send(JSON.stringify(accessEvent())).expect(204);

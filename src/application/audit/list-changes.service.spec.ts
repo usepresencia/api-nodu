@@ -9,10 +9,11 @@ import { ListChangesService } from '@/application/audit/list-changes.service.js'
 import type { IAccessLogRepository } from '@/domain/repositories/access-log.repository.interface.js';
 import type { IAuditLogRepository } from '@/domain/repositories/audit-log.repository.interface.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
+import { WS } from '@test/support/workspaces.js';
 
 const names = (list: { id: string; name: string }[]) =>
     ({
-        findNames: (ids: readonly string[]) =>
+        findNames: (_workspaceId: string, ids: readonly string[]) =>
             Promise.resolve(list.filter(p => ids.includes(p.id))),
     }) as unknown as IProfileRepository;
 
@@ -30,7 +31,7 @@ describe('ListChangesService', () => {
         let asked = 0;
         const audit: IAuditLogRepository = {
             append: () => Promise.resolve(),
-            latest: limit => {
+            latest: (_workspaceId, limit) => {
                 asked = limit;
                 return Promise.resolve([
                     { ...base, id: '3', actorId: 'p1' },
@@ -42,7 +43,7 @@ describe('ListChangesService', () => {
         const result = await new ListChangesService(
             audit,
             names([{ id: 'p1', name: 'Ana' }]),
-        ).execute();
+        ).execute(WS);
         expect(asked).toBe(80);
         expect(result.map(r => r.actor)).toEqual([{ id: 'p1', name: 'Ana' }, null, null]);
     });
@@ -53,7 +54,7 @@ describe('ListAccessesService', () => {
         let asked = 0;
         const access: IAccessLogRepository = {
             recordUnlessRecent: () => Promise.resolve(true),
-            latest: limit => {
+            latest: (_workspaceId, limit) => {
                 asked = limit;
                 return Promise.resolve([
                     {
@@ -74,7 +75,7 @@ describe('ListAccessesService', () => {
         const result = await new ListAccessesService(
             access,
             names([{ id: 'p1', name: 'Ana' }]),
-        ).execute();
+        ).execute(WS);
         expect(asked).toBe(80);
         expect(result[0]?.profile).toEqual({ id: 'p1', name: 'Ana' });
     });

@@ -24,9 +24,10 @@ enum Screen {
 
 model Profile {
   id               String    @id @db.Uuid
-  authSub          String?   @unique @map("auth_sub")
-  firebaseUid      String?   @unique @map("firebase_uid")
-  email            String    @unique
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  authSub          String?   @map("auth_sub")
+  firebaseUid      String?   @map("firebase_uid")
+  email            String
   name             String
   roles            Role[]
   active           Boolean   @default(true)
@@ -39,6 +40,9 @@ model Profile {
 
   accessLogs AccessLog[]
 
+  @@unique([workspaceId, authSub])
+  @@unique([workspaceId, firebaseUid])
+  @@unique([workspaceId, email])
   @@map("profiles")
 }
 
@@ -66,45 +70,48 @@ enum AccessWho {
 
 /// Trilha de auditoria somente inserção (RN-034).
 model AuditLog {
-  id        BigInt      @id @default(autoincrement())
-  actorId   String?     @map("actor_id") @db.Uuid
-  origin    AuditOrigin
-  entity    String
-  entityId  String      @map("entity_id") @db.Uuid
-  action    AuditAction
-  before    Json?
-  after     Json?
-  createdAt DateTime    @default(now()) @map("created_at")
+  id          BigInt      @id @default(autoincrement())
+  workspaceId String      @map("workspace_id") @db.Uuid
+  actorId     String?     @map("actor_id") @db.Uuid
+  origin      AuditOrigin
+  entity      String
+  entityId    String      @map("entity_id") @db.Uuid
+  action      AuditAction
+  before      Json?
+  after       Json?
+  createdAt   DateTime    @default(now()) @map("created_at")
 
-  @@index([createdAt])
+  @@index([workspaceId, createdAt])
   @@map("audit_log")
 }
 
 /// Registro de acessos somente inserção (RN-034).
 model AccessLog {
-  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  occurredAt DateTime   @default(now()) @map("occurred_at")
-  kind       AccessKind
-  who        AccessWho
-  profileId  String?    @map("profile_id") @db.Uuid
-  profile    Profile?   @relation(fields: [profileId], references: [id], onDelete: Restrict)
-  city       String?
-  region     String?
-  country    String?
-  device     String
-  ipPrefix   String?    @map("ip_prefix")
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String     @map("workspace_id") @db.Uuid
+  occurredAt  DateTime   @default(now()) @map("occurred_at")
+  kind        AccessKind
+  who         AccessWho
+  profileId   String?    @map("profile_id") @db.Uuid
+  profile     Profile?   @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  city        String?
+  region      String?
+  country     String?
+  device      String
+  ipPrefix    String?    @map("ip_prefix")
 
-  @@index([occurredAt])
+  @@index([workspaceId, occurredAt])
   @@map("access_log")
 }
 
 /// Eventos de acesso do login central já recebidos: cada um é aplicado uma vez, e um mais antigo que
 /// o último aplicado da mesma pessoa não desfaz o mais novo.
 model AccessEventApplied {
-  eventId    String   @id @map("event_id") @db.Uuid
-  identityId String   @map("identity_id")
-  occurredAt DateTime @map("occurred_at")
-  appliedAt  DateTime @default(now()) @map("applied_at")
+  eventId     String   @id @map("event_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  identityId  String   @map("identity_id")
+  occurredAt  DateTime @map("occurred_at")
+  appliedAt   DateTime @default(now()) @map("applied_at")
 
   @@index([identityId, occurredAt])
   @@map("access_events_applied")

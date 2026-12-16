@@ -24,6 +24,7 @@ import {
     type TransactionalRepositories,
     UNIT_OF_WORK,
 } from '@/domain/repositories/unit-of-work.interface.js';
+import { parseWorkspaceId } from '@/domain/workspace/workspace-id.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -57,7 +58,9 @@ export class ApplyAccessEventService {
 
     async apply(event: AccessEvent): Promise<AccessEventOutcome> {
         const identityId = event.identityId;
+        const workspaceId = parseWorkspaceId(event.workspaceId);
         if (
+            !workspaceId ||
             event.productId !== NODU_PRODUCT_ID ||
             !isKnownEventType(event.type) ||
             event.type === 'access.invited' ||
@@ -71,7 +74,7 @@ export class ApplyAccessEventService {
         return this.unitOfWork.run(async repos => {
             const { accessEvents } = repos;
             if (
-                !(await accessEvents.record({
+                !(await accessEvents.record(workspaceId, {
                     id: event.id,
                     identityId,
                     occurredAt: event.occurredAt,
@@ -79,13 +82,17 @@ export class ApplyAccessEventService {
             ) {
                 return 'duplicate';
             }
-            await accessEvents.prune(new Date(this.clock.now().getTime() - RETENTION_MS));
-            const latest = await accessEvents.latestOccurredAt(identityId, event.id);
+            await accessEvents.prune(
+                workspaceId,
+                new Date(this.clock.now().getTime() - RETENTION_MS),
+            );
+            const latest = await accessEvents.latestOccurredAt(workspaceId, identityId, event.id);
             if (latest && latest > event.occurredAt) return 'stale';
-            const profile = await this.profileOf(repos, identityId, event);
+            const profile = await this.profileOf(repos, workspaceId, identityId, event);
             if (!profile) return active ? 'ignored' : 'applied';
             const changed = active ? this.grant(profile, event.role as Role) : this.revoke(profile);
-            if (changed || profile.persistedProps() === null) await this.write(repos, profile);
+            if (changed || profile.persistedProps() === null)
+                await this.write(repos, workspaceId, profile);
             return 'applied';
         });
     }
@@ -93,17 +100,20 @@ export class ApplyAccessEventService {
     /** Perfil da pessoa; sem perfil, vínculo ativo cria um, a menos que o e-mail já tenha perfil. */
     private async profileOf(
         { profiles }: TransactionalRepositories,
+        workspaceId: string,
         identityId: string,
         event: AccessEvent,
     ): Promise<Profile | null> {
         const now = this.clock.now();
-        const found = await profiles.findByAuthSub(identityId);
+        const found = await profiles.findByAuthSub(workspaceId, identityId);
         if (found) return found;
         const email = event.email?.trim().toLowerCase();
         if (!email) return null;
-        if (event.status !== 'active' || (await profiles.findByEmail(email))) return null;
+        if (event.status !== 'active' || (await profiles.findByEmail(workspaceId, email)))
+            return null;
         return Profile.create({
             id: randomUUID(),
+            workspaceId,
             authSub: identityId,
             firebaseUid: event.firebaseUid,
             email,
@@ -139,10 +149,14 @@ export class ApplyAccessEventService {
         return true;
     }
 
-    private async write({ profiles, audit }: TransactionalRepositories, profile: Profile) {
+    private async write(
+        { profiles, audit }: TransactionalRepositories,
+        workspaceId: string,
+        profile: Profile,
+    ) {
         const entry = profileAudit(profile, null, 'integration');
-        if (profile.persistedProps() === null) await profiles.insert(profile);
-        else await profiles.save(profile);
-        await audit.append(entry);
+        if (profile.persistedProps() === null) await profiles.insert(workspaceId, profile);
+        else await profiles.save(workspaceId, profile);
+        await audit.append(workspaceId, entry);
     }
 }

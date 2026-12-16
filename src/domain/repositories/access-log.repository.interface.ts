@@ -32,11 +32,11 @@ export type AccessRecord = Omit<AccessEntry, 'city' | 'region' | 'country'> & {
 /** Registro somente inserção: não há como alterar nem apagar uma linha. */
 export interface IAccessLogRepository {
     /**
-     * Grava o acesso, salvo se já há um igual (mesmo tipo, quem, perfil, aparelho e prefixo de IP) desde `since`.
+     * Grava o acesso da empresa, salvo se já há um igual (mesmo tipo, quem, perfil, aparelho e prefixo de IP) desde `since`.
      *
      * @returns `true` se gravou
      */
-    recordUnlessRecent(entry: AccessEntry, since: Date): Promise<boolean>;
-    /** Os últimos acessos, do mais novo para o mais antigo. */
-    latest(limit: number): Promise<AccessRecord[]>;
+    recordUnlessRecent(workspaceId: string, entry: AccessEntry, since: Date): Promise<boolean>;
+    /** Os últimos acessos da empresa, do mais novo para o mais antigo. */
+    latest(workspaceId: string, limit: number): Promise<AccessRecord[]>;
 }

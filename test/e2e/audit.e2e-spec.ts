@@ -17,7 +17,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { resetDatabase } from './support/database.js';
-import { noduMemberships, noduTenant } from './support/memberships.js';
+import { noduMemberships, noduTenant, TEST_WORKSPACE_ID } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
 
 const claims = (sub: string, email: string) => ({
@@ -102,7 +102,9 @@ describe('Rotas /accesses e /audit', () => {
         };
         const since = new Date(Date.now() - 30 * 60 * 1000);
         const results = await Promise.all(
-            Array.from({ length: 20 }, () => repo.recordUnlessRecent(entry, since)),
+            Array.from({ length: 20 }, () =>
+                repo.recordUnlessRecent(TEST_WORKSPACE_ID, entry, since),
+            ),
         );
         expect(results.filter(Boolean)).toHaveLength(1);
         expect(await prisma.accessLog.count()).toBe(1);
@@ -125,11 +127,15 @@ describe('Rotas /accesses e /audit', () => {
         };
         const since = new Date(Date.now() - 30 * 60 * 1000);
         await prisma.$transaction(async tx => {
-            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${accessLockKey(entry)}, 0))`;
-            expect(await repo.recordUnlessRecent(entry, since)).toBe(false);
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${accessLockKey(TEST_WORKSPACE_ID, entry)}, 0))`;
+            expect(await repo.recordUnlessRecent(TEST_WORKSPACE_ID, entry, since)).toBe(false);
             // Outro aparelho não depende desse registro e grava.
             expect(
-                await repo.recordUnlessRecent({ ...entry, device: 'Celular · Safari' }, since),
+                await repo.recordUnlessRecent(
+                    TEST_WORKSPACE_ID,
+                    { ...entry, device: 'Celular · Safari' },
+                    since,
+                ),
             ).toBe(true);
         });
         expect(await prisma.accessLog.count()).toBe(1);
@@ -184,6 +190,7 @@ describe('Rotas /accesses e /audit', () => {
         });
         await prisma.accessLog.createMany({
             data: Array.from({ length: 85 }, (_, i) => ({
+                workspaceId: TEST_WORKSPACE_ID,
                 kind: 'login' as const,
                 who: 'team' as const,
                 profileId: profile.id,
@@ -228,6 +235,7 @@ describe('Rotas /accesses e /audit', () => {
         ).id;
         await prisma.auditLog.create({
             data: {
+                workspaceId: TEST_WORKSPACE_ID,
                 actorId: adminId,
                 origin: 'user',
                 entity: 'profiles',
@@ -238,6 +246,7 @@ describe('Rotas /accesses e /audit', () => {
         });
         await prisma.auditLog.create({
             data: {
+                workspaceId: TEST_WORKSPACE_ID,
                 actorId: salesProfile.id,
                 origin: 'user',
                 entity: 'profiles',

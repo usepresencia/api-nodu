@@ -38,7 +38,7 @@ export class MeController {
         @Body(new ZodValidationPipe(renameMeSchema)) body: RenameMeInput,
     ): Promise<MeResponse> {
         return toMeResponse(
-            await this.renameOwnProfile.execute(profile.id, body.name),
+            await this.renameOwnProfile.execute(workspace.id, profile.id, body.name),
             workspace,
             workspaces,
         );

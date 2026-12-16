@@ -35,11 +35,12 @@ export class UpdateUserAccessService {
      * @throws DomainError `NOT_FOUND` se a pessoa não existe; `CONFLICT` se o ator tiraria o próprio acesso
      */
     async execute(
+        workspaceId: string,
         actorId: string,
         userId: string,
         input: { roles: Role[]; hiddenScreens: Screen[] },
     ): Promise<Profile> {
-        const profile = await this.profiles.findById(userId);
+        const profile = await this.profiles.findById(workspaceId, userId);
         if (!profile) throw profileNotFound();
 
         const roles = [...new Set(input.roles)];
@@ -53,7 +54,7 @@ export class UpdateUserAccessService {
             { roles, active: profile.active, hiddenScreens: [...new Set(input.hiddenScreens)] },
             this.clock.now(),
         );
-        await commitProfileChange({ unitOfWork: this.unitOfWork }, profile, actorId);
+        await commitProfileChange({ unitOfWork: this.unitOfWork }, workspaceId, profile, actorId);
         return profile;
     }
 }

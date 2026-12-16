@@ -14,12 +14,14 @@ import { RequirePanel } from '@/presentation/auth/require-panel.decorator.js';
 import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 
 function profile(roles: Role[], hiddenScreens: Screen[] = []) {
     const base = Profile.create({
         id: 'p',
+        workspaceId: WS,
         authSub: 's',
         firebaseUid: null,
         email: 'a@x.com',

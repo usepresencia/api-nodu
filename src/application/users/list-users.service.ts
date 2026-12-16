@@ -11,18 +11,19 @@ import {
 } from '@/domain/repositories/profile.repository.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 
-/** Lista os perfis da equipe. */
+/** Lista os perfis da equipe da empresa. */
 @Injectable()
 export class ListUsersService {
     constructor(@Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository) {}
 
     /** Perfis arquivados ou não, por nome, e quantos perfis não arquivados estão ativos (qualquer filtro). */
-    async execute(filter: {
-        archived: boolean;
-    }): Promise<{ users: Profile[]; activeCount: number }> {
+    async execute(
+        workspaceId: string,
+        filter: { archived: boolean },
+    ): Promise<{ users: Profile[]; activeCount: number }> {
         const [users, activeCount] = await Promise.all([
-            this.profiles.list(filter),
-            this.profiles.countActive(),
+            this.profiles.list(workspaceId, filter),
+            this.profiles.countActive(workspaceId),
         ]);
         return { users, activeCount };
     }

@@ -20,6 +20,13 @@ const concurrentChange = () =>
         'Este perfil foi alterado por outra pessoa. Recarregue a página e tente novamente.',
     );
 
+/** Erro de programação: o perfil a gravar não é da empresa informada. */
+function assertSameWorkspace(workspaceId: string, profile: Profile): void {
+    if (profile.workspaceId !== workspaceId) {
+        throw new Error('O perfil não pertence à empresa informada.');
+    }
+}
+
 /** E-mail ou conta já usados por outro perfil viram `CONFLICT`; o resto sobe como veio. */
 function uniqueViolation(error: unknown): unknown {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -50,24 +57,29 @@ export class ProfilePrismaRepository implements IProfileRepository {
         else profile.markPersisted();
     }
 
-    async findByAuthSub(authSub: string): Promise<Profile | null> {
-        const row = await this.prisma.profile.findUnique({ where: { authSub } });
+    async findByAuthSub(workspaceId: string, authSub: string): Promise<Profile | null> {
+        const row = await this.prisma.profile.findUnique({
+            where: { workspaceId_authSub: { workspaceId, authSub } },
+        });
         return row ? toDomain(row) : null;
     }
 
-    async findByEmail(email: string): Promise<Profile | null> {
-        const row = await this.prisma.profile.findUnique({ where: { email } });
+    async findByEmail(workspaceId: string, email: string): Promise<Profile | null> {
+        const row = await this.prisma.profile.findUnique({
+            where: { workspaceId_email: { workspaceId, email } },
+        });
         return row ? toDomain(row) : null;
     }
 
-    async findById(id: string): Promise<Profile | null> {
-        const row = await this.prisma.profile.findUnique({ where: { id } });
+    async findById(workspaceId: string, id: string): Promise<Profile | null> {
+        const row = await this.prisma.profile.findFirst({ where: { id, workspaceId } });
         return row ? toDomain(row) : null;
     }
 
-    async createIfAbsent(profile: Profile): Promise<Profile> {
+    async createIfAbsent(workspaceId: string, profile: Profile): Promise<Profile> {
         const authSub = profile.authSub;
         if (authSub === null) throw new Error('createIfAbsent exige um perfil com authSub.');
+        assertSameWorkspace(workspaceId, profile);
         // `skipDuplicates` vira ON CONFLICT DO NOTHING: sem erro, a transação não é abortada pelo banco.
         await this.prisma.profile.createMany({
             data: [
@@ -79,12 +91,13 @@ export class ProfilePrismaRepository implements IProfileRepository {
             ],
             skipDuplicates: true,
         });
-        const stored = await this.findByAuthSub(authSub);
+        const stored = await this.findByAuthSub(workspaceId, authSub);
         if (!stored) throw emailInUse();
         return stored;
     }
 
-    async insert(profile: Profile): Promise<void> {
+    async insert(workspaceId: string, profile: Profile): Promise<void> {
+        assertSameWorkspace(workspaceId, profile);
         try {
             await this.prisma.profile.create({
                 data: {
@@ -99,23 +112,26 @@ export class ProfilePrismaRepository implements IProfileRepository {
         }
     }
 
-    async list(filter: { archived: boolean }): Promise<Profile[]> {
+    async list(workspaceId: string, filter: { archived: boolean }): Promise<Profile[]> {
         const rows = await this.prisma.profile.findMany({
-            where: { archivedAt: filter.archived ? { not: null } : null },
+            where: { workspaceId, archivedAt: filter.archived ? { not: null } : null },
             orderBy: [{ name: 'asc' }, { id: 'asc' }],
         });
         return rows.map(toDomain);
     }
 
-    countActive(): Promise<number> {
-        return this.prisma.profile.count({ where: { archivedAt: null, active: true } });
+    countActive(workspaceId: string): Promise<number> {
+        return this.prisma.profile.count({
+            where: { workspaceId, archivedAt: null, active: true },
+        });
     }
 
-    async save(profile: Profile): Promise<void> {
+    async save(workspaceId: string, profile: Profile): Promise<void> {
+        assertSameWorkspace(workspaceId, profile);
         const { id, ...data } = toPersistence(profile);
         const { count } = await this.prisma.profile
             .updateMany({
-                where: { id, updatedAt: profile.persistedUpdatedAt },
+                where: { id, workspaceId, updatedAt: profile.persistedUpdatedAt },
                 data: { ...data, updatedAt: profile.updatedAt },
             })
             .catch((error: unknown) => {
@@ -125,9 +141,12 @@ export class ProfilePrismaRepository implements IProfileRepository {
         this.wasWritten(profile);
     }
 
-    async findNames(ids: readonly string[]): Promise<{ id: string; name: string }[]> {
+    async findNames(
+        workspaceId: string,
+        ids: readonly string[],
+    ): Promise<{ id: string; name: string }[]> {
         return this.prisma.profile.findMany({
-            where: { id: { in: [...ids] } },
+            where: { workspaceId, id: { in: [...ids] } },
             select: { id: true, name: true },
             orderBy: { name: 'asc' },
         });

@@ -7,11 +7,13 @@
 import { ListUsersService } from '@/application/users/list-users.service.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const make = (id: string, name: string) =>
     Profile.preRegister({
         id,
+        workspaceId: WS,
         email: `${id}@x.com`,
         name,
         roles: [],
@@ -27,9 +29,9 @@ describe('ListUsersService', () => {
         const inativo = Profile.rehydrate({ ...make('i', 'Caio').toProps(), active: false });
         const arquivado = make('a', 'Ana');
         arquivado.archive(now);
-        for (const p of [zeca, bia, inativo, arquivado]) await repo.save(p);
+        for (const p of [zeca, bia, inativo, arquivado]) await repo.save(WS, p);
 
-        const result = await new ListUsersService(repo).execute({ archived: false });
+        const result = await new ListUsersService(repo).execute(WS, { archived: false });
         expect(result.users.map(u => u.name)).toEqual(['Bia', 'Caio', 'Zeca']);
         expect(result.activeCount).toBe(2);
     });
@@ -38,10 +40,10 @@ describe('ListUsersService', () => {
         const repo = new InMemoryProfileRepository();
         const arquivado = make('a', 'Ana');
         arquivado.archive(now);
-        await repo.save(arquivado);
-        await repo.save(make('b', 'Bia'));
+        await repo.save(WS, arquivado);
+        await repo.save(WS, make('b', 'Bia'));
 
-        const result = await new ListUsersService(repo).execute({ archived: true });
+        const result = await new ListUsersService(repo).execute(WS, { archived: true });
         expect(result.users.map(u => u.name)).toEqual(['Ana']);
         expect(result.activeCount).toBe(1);
     });

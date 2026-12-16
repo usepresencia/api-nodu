@@ -6,10 +6,12 @@
  */
 import { Profile, type ProfileProps } from '@/domain/profiles/profile.entity.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const props = (allowedClientIds: string[] | null): ProfileProps => ({
     id: 'id-1',
+    workspaceId: WS,
     authSub: 'sub-1',
     firebaseUid: null,
     email: 'ana@presencia.com.br',

@@ -6,11 +6,13 @@
  */
 import type { Role } from '@/domain/access/role.js';
 import { Profile, type ProfileProps } from '@/domain/profiles/profile.entity.js';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 
 const props = (overrides: Partial<ProfileProps> = {}): ProfileProps => ({
     id: 'id-1',
+    workspaceId: WS,
     authSub: 'sub-1',
     firebaseUid: 'fb-1',
     email: 'ana@presencia.com.br',
@@ -29,6 +31,7 @@ describe('Profile', () => {
     it('RN-008: perfil novo nasce ativo, sem telas ocultas e vendo todos os clientes', () => {
         const profile = Profile.create({
             id: 'id',
+            workspaceId: WS,
             authSub: 'sub',
             firebaseUid: 'fb',
             email: 'a@b.c',
@@ -38,6 +41,7 @@ describe('Profile', () => {
         });
         expect(profile.toProps()).toEqual({
             id: 'id',
+            workspaceId: WS,
             authSub: 'sub',
             firebaseUid: 'fb',
             email: 'a@b.c',
@@ -62,6 +66,7 @@ describe('Profile', () => {
         expect(loaded.persistedProps()).toEqual(props());
         const created = Profile.create({
             id: 'id',
+            workspaceId: WS,
             authSub: 'sub',
             firebaseUid: null,
             email: 'a@b.c',
@@ -101,6 +106,7 @@ describe('Profile', () => {
     it('RF-008: pré-cadastro nasce ativo, com os papéis e sem sub do login', () => {
         const p = Profile.preRegister({
             id: 'p1',
+            workspaceId: WS,
             email: 'ana@x.com',
             name: 'Ana',
             roles: ['sales'],

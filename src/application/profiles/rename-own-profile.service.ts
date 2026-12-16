@@ -30,14 +30,14 @@ export class RenameOwnProfileService {
      *
      * @throws DomainError `NOT_FOUND` sem perfil; `PROFILE_NAME_INVALID` com nome inválido
      */
-    async execute(profileId: string, name: string): Promise<Profile> {
-        const profile = await this.profiles.findById(profileId);
+    async execute(workspaceId: string, profileId: string, name: string): Promise<Profile> {
+        const profile = await this.profiles.findById(workspaceId, profileId);
         if (!profile) throw new DomainError(ErrorCode.NOT_FOUND, 'Nenhuma informação encontrada.');
         profile.rename(name, this.clock.now());
         const entry = profileAudit(profile, profile.id);
         await this.unitOfWork.run(async ({ profiles, audit }) => {
-            await profiles.save(profile);
-            await audit.append(entry);
+            await profiles.save(workspaceId, profile);
+            await audit.append(workspaceId, entry);
         });
         return profile;
     }

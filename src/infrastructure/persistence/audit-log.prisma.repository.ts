@@ -15,9 +15,10 @@ import type { Prisma } from '@prisma/client';
 export class AuditLogPrismaRepository implements IAuditLogRepository {
     constructor(private readonly db: Prisma.TransactionClient) {}
 
-    async append(entry: AuditEntry): Promise<void> {
+    async append(workspaceId: string, entry: AuditEntry): Promise<void> {
         await this.db.auditLog.create({
             data: {
+                workspaceId,
                 actorId: entry.actorId,
                 origin: entry.origin,
                 entity: entry.entity,
@@ -29,8 +30,12 @@ export class AuditLogPrismaRepository implements IAuditLogRepository {
         });
     }
 
-    async latest(limit: number): Promise<AuditRecord[]> {
-        const rows = await this.db.auditLog.findMany({ orderBy: { id: 'desc' }, take: limit });
+    async latest(workspaceId: string, limit: number): Promise<AuditRecord[]> {
+        const rows = await this.db.auditLog.findMany({
+            where: { workspaceId },
+            orderBy: { id: 'desc' },
+            take: limit,
+        });
         return rows.map(row => ({
             id: row.id.toString(),
             createdAt: row.createdAt,

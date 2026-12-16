@@ -11,6 +11,7 @@ import {
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+import { OTHER_WS, WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const clock = { now: () => now };
@@ -20,7 +21,7 @@ function setup(clk: { now: () => Date } = clock) {
     const unitOfWork = new InMemoryUnitOfWork(repo);
     const provisioner = new ProvisionProfileService(repo, unitOfWork, clk);
     const service = {
-        execute: (identity: AuthenticatedIdentity) => provisioner.execute(identity, 'agencia'),
+        execute: (identity: AuthenticatedIdentity) => provisioner.execute(identity, WS),
     };
     return { repo, service, audit: unitOfWork.audit, events: unitOfWork.accessEvents };
 }
@@ -32,7 +33,7 @@ const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedId
     email: 'ana@x.com',
     emailVerified: true,
     name: 'Ana',
-    memberships: [{ companyId: 'agencia', role: 'sales', name: 'Agência' }],
+    memberships: [{ companyId: WS, role: 'sales', name: 'Agência' }],
     issuedAt: new Date('2026-12-14T11:59:00.000Z'),
     ...overrides,
 });
@@ -40,6 +41,7 @@ const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedId
 const stored = (overrides: Partial<Parameters<typeof Profile.create>[0]> = {}) =>
     Profile.create({
         id: 'p1',
+        workspaceId: WS,
         authSub: 's1',
         firebaseUid: null,
         email: 'a@x.com',
@@ -53,7 +55,7 @@ describe('ProvisionProfileService', () => {
     it('primeiro login com vínculo nas claims cria o perfil com o papel das claims', async () => {
         const { repo, service } = setup();
         const profile = await service.execute(
-            person({ memberships: [{ companyId: 'agencia', role: 'strategy', name: 'Agência' }] }),
+            person({ memberships: [{ companyId: WS, role: 'strategy', name: 'Agência' }] }),
         );
         expect(profile.toProps()).toMatchObject({
             authSub: 's1',
@@ -68,11 +70,8 @@ describe('ProvisionProfileService', () => {
 
     it.each([
         ['sem vínculos', []],
-        ['vínculo de outro workspace', [{ companyId: 'outra', role: 'owner', name: 'Outra' }]],
-        [
-            'papel que não é da NODU',
-            [{ companyId: 'agencia', role: 'client_owner', name: 'Agência' }],
-        ],
+        ['vínculo de outro workspace', [{ companyId: OTHER_WS, role: 'owner', name: 'Outra' }]],
+        ['papel que não é da NODU', [{ companyId: WS, role: 'client_owner', name: 'Agência' }]],
     ])(
         'login sem vínculo da NODU nas claims responde ACCESS_NOT_GRANTED (%s)',
         async (_n, memberships) => {
@@ -90,17 +89,17 @@ describe('ProvisionProfileService', () => {
         await service.execute(
             person({
                 memberships: [
-                    { companyId: 'outra', role: 'owner', name: 'Outra' },
-                    { companyId: 'agencia', role: 'strategy', name: 'Agência' },
+                    { companyId: OTHER_WS, role: 'owner', name: 'Outra' },
+                    { companyId: WS, role: 'strategy', name: 'Agência' },
                 ],
             }),
         );
-        expect((await repo.findByAuthSub('s1'))?.roles).toEqual(['strategy']);
+        expect((await repo.findByAuthSub(WS, 's1'))?.roles).toEqual(['strategy']);
     });
 
     it('token emitido antes de um evento de acesso da pessoa não cria o perfil', async () => {
         const { repo, service, events } = setup();
-        await events.record({
+        await events.record(WS, {
             id: 'e-revogado',
             identityId: 's1',
             occurredAt: new Date('2026-12-14T11:59:05.000Z'),
@@ -109,30 +108,30 @@ describe('ProvisionProfileService', () => {
             code: 'ACCESS_NOT_GRANTED',
             message: 'Seu acesso mudou depois deste login. Saia e entre de novo.',
         });
-        expect(await repo.findByAuthSub('s1')).toBeNull();
+        expect(await repo.findByAuthSub(WS, 's1')).toBeNull();
     });
 
     it('evento no mesmo segundo do token não barra (o iat é truncado no segundo)', async () => {
         const { repo, service, events } = setup();
-        await events.record({
+        await events.record(WS, {
             id: 'e-aceite',
             identityId: 's1',
             occurredAt: new Date('2026-12-14T11:59:00.900Z'),
         });
         await service.execute(person());
-        expect(await repo.findByAuthSub('s1')).not.toBeNull();
+        expect(await repo.findByAuthSub(WS, 's1')).not.toBeNull();
     });
 
     it('token sem iat não é comparado com os eventos', async () => {
         const { repo, service, events } = setup();
-        await events.record({ id: 'e1', identityId: 's1', occurredAt: now });
+        await events.record(WS, { id: 'e1', identityId: 's1', occurredAt: now });
         await service.execute(person({ issuedAt: null }));
-        expect(await repo.findByAuthSub('s1')).not.toBeNull();
+        expect(await repo.findByAuthSub(WS, 's1')).not.toBeNull();
     });
 
     it('perfil existente sem vínculo nas claims também é recusado', async () => {
         const { repo, service } = setup();
-        await repo.save(stored({ email: 'ana@x.com', roles: ['owner'] }));
+        await repo.save(WS, stored({ email: 'ana@x.com', roles: ['owner'] }));
         await expect(service.execute(person({ memberships: [] }))).rejects.toMatchObject({
             code: 'ACCESS_NOT_GRANTED',
         });
@@ -141,6 +140,7 @@ describe('ProvisionProfileService', () => {
     it('perfil existente não tem os cargos trocados pelas claims', async () => {
         const { repo, service } = setup();
         await repo.save(
+            WS,
             stored({ email: 'ana@x.com', firebaseUid: 'fb-s1', roles: ['strategy', 'sales'] }),
         );
         const profile = await service.execute(person());
@@ -150,8 +150,10 @@ describe('ProvisionProfileService', () => {
     it('perfil sem login com o mesmo e-mail é ligado à conta em vez de criar outro', async () => {
         const { repo, service } = setup();
         await repo.insert(
+            WS,
             Profile.preRegister({
                 id: 'pre-1',
+                workspaceId: WS,
                 email: 'ana@x.com',
                 name: 'Pré',
                 roles: ['performance'],
@@ -171,7 +173,7 @@ describe('ProvisionProfileService', () => {
 
     it('perfil criado por um acesso paralelo da mesma conta entre as duas buscas é devolvido, sem 403', async () => {
         const { repo, service } = setup();
-        await repo.insert(stored({ email: 'ana@x.com', roles: ['sales'] }));
+        await repo.insert(WS, stored({ email: 'ana@x.com', roles: ['sales'] }));
         // A busca pela conta roda antes do outro acesso gravar; a busca pelo e-mail, depois.
         vi.spyOn(repo, 'findByAuthSub').mockResolvedValueOnce(null);
         const profile = await service.execute(person());
@@ -182,8 +184,10 @@ describe('ProvisionProfileService', () => {
     it('ADR 0007: e-mail não verificado não toma o perfil sem login com o mesmo e-mail', async () => {
         const { repo, service } = setup();
         await repo.insert(
+            WS,
             Profile.preRegister({
                 id: 'pre-1',
+                workspaceId: WS,
                 email: 'ana@x.com',
                 name: 'Pré',
                 roles: ['owner'],
@@ -196,7 +200,7 @@ describe('ProvisionProfileService', () => {
             message: 'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
         });
         expect(repo.rows.size).toBe(1);
-        expect((await repo.findById('pre-1'))?.authSub).toBeNull();
+        expect((await repo.findById(WS, 'pre-1'))?.authSub).toBeNull();
     });
 
     it('RF-022: criar o perfil no primeiro acesso grava insert em profiles com a própria pessoa como autor', async () => {
@@ -223,7 +227,7 @@ describe('ProvisionProfileService', () => {
 
     it('RF-022: atribuir o uid do Firebase a um perfil que não o tinha grava update', async () => {
         const { repo, service, audit } = setup();
-        await repo.save(stored());
+        await repo.save(WS, stored());
         await service.execute(person({ email: 'a@x.com' }));
         expect(audit.entries).toHaveLength(1);
         expect(audit.entries[0]).toMatchObject({
@@ -269,13 +273,13 @@ describe('ProvisionProfileService', () => {
 
     it('perfil gravado por outro acesso entre a leitura e a gravação não responde CONFLICT', async () => {
         const { repo, service } = setup();
-        await repo.save(stored());
+        await repo.save(WS, stored());
         const save = repo.save.bind(repo);
-        vi.spyOn(repo, 'save').mockImplementationOnce(async profile => {
-            const concurrent = await repo.findByAuthSub('s1');
+        vi.spyOn(repo, 'save').mockImplementationOnce(async (_ws, profile) => {
+            const concurrent = await repo.findByAuthSub(WS, 's1');
             concurrent!.attachFirebaseUid('fb-s1', new Date(now.getTime() + 1000));
-            await save(concurrent!);
-            return save(profile);
+            await save(WS, concurrent!);
+            return save(WS, profile);
         });
         const profile = await service.execute(person({ email: 'a@x.com' }));
         expect(profile.firebaseUid).toBe('fb-s1');
@@ -294,12 +298,12 @@ describe('ProvisionProfileService', () => {
         const { repo, service, audit } = setup({
             now: () => new Date(now.getTime() + tick++ * 1000),
         });
-        await repo.save(stored());
+        await repo.save(WS, stored());
 
         const profile = await service.execute(person({ email: 'b@x.com' }));
         expect(profile.email).toBe('b@x.com');
         expect(profile.firebaseUid).toBe('fb-s1');
-        const saved = (await repo.findByAuthSub('s1'))!;
+        const saved = (await repo.findByAuthSub(WS, 's1'))!;
         expect(saved.email).toBe('b@x.com');
         expect(saved.firebaseUid).toBe('fb-s1');
         expect(audit.entries).toHaveLength(2);

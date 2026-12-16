@@ -26,10 +26,15 @@ export class RecordLoginService {
     ) {}
 
     /** Registra o login (RN-036); qualquer erro só vai para o log, sem dados pessoais. */
-    async execute(profileId: string, input: { ip?: string; userAgent?: string }): Promise<void> {
+    async execute(
+        workspaceId: string,
+        profileId: string,
+        input: { ip?: string; userAgent?: string },
+    ): Promise<void> {
         try {
             const since = new Date(this.clock.now().getTime() - WINDOW_MS);
             await this.accessLog.recordUnlessRecent(
+                workspaceId,
                 {
                     kind: 'login',
                     who: 'team',

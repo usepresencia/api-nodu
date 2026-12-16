@@ -29,12 +29,12 @@ export class RestoreUserService {
      *
      * @throws DomainError `NOT_FOUND` se a pessoa não existe
      */
-    async execute(actorId: string, userId: string): Promise<Profile> {
-        const profile = await this.profiles.findById(userId);
+    async execute(workspaceId: string, actorId: string, userId: string): Promise<Profile> {
+        const profile = await this.profiles.findById(workspaceId, userId);
         if (!profile) throw profileNotFound();
 
         if (!profile.restore(this.clock.now())) return profile;
-        await commitProfileChange({ unitOfWork: this.unitOfWork }, profile, actorId);
+        await commitProfileChange({ unitOfWork: this.unitOfWork }, workspaceId, profile, actorId);
         return profile;
     }
 }

@@ -5,6 +5,8 @@
  * @author presencia.com.br
  */
 import { ListProfileNamesService } from '@/application/profiles/list-profile-names.service.js';
+import type { RequestWorkspace } from '@/presentation/auth/auth-request.types.js';
+import { CurrentWorkspace } from '@/presentation/auth/current-workspace.decorator.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 import {
     type ProfileNamesQuery,
@@ -18,7 +20,10 @@ export class ProfileNamesController {
     constructor(private readonly listProfileNames: ListProfileNamesService) {}
 
     @Get('names')
-    names(@Query(new ZodValidationPipe(profileNamesQuerySchema)) query: ProfileNamesQuery) {
-        return this.listProfileNames.execute(query.ids);
+    names(
+        @CurrentWorkspace() workspace: RequestWorkspace,
+        @Query(new ZodValidationPipe(profileNamesQuerySchema)) query: ProfileNamesQuery,
+    ) {
+        return this.listProfileNames.execute(workspace.id, query.ids);
     }
 }

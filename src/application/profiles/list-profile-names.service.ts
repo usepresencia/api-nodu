@@ -20,15 +20,18 @@ export class ListProfileNamesService {
     constructor(@Inject(PROFILE_REPOSITORY) private readonly profiles: IProfileRepository) {}
 
     /**
-     * Busca os nomes, sem repetir ids.
+     * Busca os nomes dos perfis da empresa, sem repetir ids.
      *
      * @throws DomainError `VALIDATION_ERROR` com mais de 200 ids
      */
-    async execute(ids: readonly string[]): Promise<{ id: string; name: string }[]> {
+    async execute(
+        workspaceId: string,
+        ids: readonly string[],
+    ): Promise<{ id: string; name: string }[]> {
         const unique = [...new Set(ids)];
         if (unique.length > MAX_IDS) {
             throw new DomainError(ErrorCode.VALIDATION_ERROR, 'Peça no máximo 200 perfis por vez.');
         }
-        return this.profiles.findNames(unique);
+        return this.profiles.findNames(workspaceId, unique);
     }
 }

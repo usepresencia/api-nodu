@@ -20,6 +20,7 @@ import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-wo
 import { PrismaUnitOfWork } from '@/infrastructure/persistence/prisma-unit-of-work.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { WS } from '@test/support/workspaces.js';
 import { randomUUID } from 'node:crypto';
 import { resetDatabase } from './support/database.js';
 
@@ -27,8 +28,10 @@ const now = new Date('2026-12-14T12:00:00.000Z');
 
 async function seedProfile(repo: IProfileRepository) {
     return repo.createIfAbsent(
+        WS,
         Profile.create({
             id: randomUUID(),
+            workspaceId: WS,
             authSub: 'sub-audit',
             firebaseUid: null,
             email: 'ana@presencia.com.br',
@@ -66,9 +69,11 @@ describe('auditoria do perfil', () => {
         await boot();
         const profile = await seedProfile(moduleRef.get<IProfileRepository>(PROFILE_REPOSITORY));
 
-        await moduleRef.get(RenameOwnProfileService).execute(profile.id, 'Ana Souza');
+        await moduleRef.get(RenameOwnProfileService).execute(WS, profile.id, 'Ana Souza');
 
-        const [entry] = await moduleRef.get<IAuditLogRepository>(AUDIT_LOG_REPOSITORY).latest(1);
+        const [entry] = await moduleRef
+            .get<IAuditLogRepository>(AUDIT_LOG_REPOSITORY)
+            .latest(WS, 1);
         expect(entry).toMatchObject({
             actorId: profile.id,
             origin: 'user',
@@ -89,7 +94,7 @@ describe('auditoria do perfil', () => {
         const profile = await seedProfile(moduleRef.get<IProfileRepository>(PROFILE_REPOSITORY));
 
         await expect(
-            moduleRef.get(RenameOwnProfileService).execute(profile.id, 'Ana Souza'),
+            moduleRef.get(RenameOwnProfileService).execute(WS, profile.id, 'Ana Souza'),
         ).rejects.toThrow('auditoria indisponível');
 
         expect((await prisma.profile.findUnique({ where: { id: profile.id } }))?.name).toBe('Ana');
@@ -105,21 +110,21 @@ describe('auditoria do perfil', () => {
         const unitOfWork = moduleRef.get<IUnitOfWork>(UNIT_OF_WORK);
         const profile = (await moduleRef
             .get<IProfileRepository>(PROFILE_REPOSITORY)
-            .findById(seeded.id))!;
+            .findById(WS, seeded.id))!;
         const readAt = profile.persistedUpdatedAt;
 
         profile.rename('Ana Souza', new Date('2026-12-15T10:00:00.000Z'));
         await expect(
             unitOfWork.run(async ({ profiles, audit }) => {
-                await profiles.save(profile);
-                await audit.append(profileAudit(profile, profile.id));
+                await profiles.save(WS, profile);
+                await audit.append(WS, profileAudit(profile, profile.id));
             }),
         ).rejects.toThrow('auditoria indisponível');
         expect(profile.persistedUpdatedAt).toEqual(readAt);
         expect(profile.persistedProps()?.name).toBe('Ana');
 
         const ok = new PrismaUnitOfWork(prisma);
-        await ok.run(({ profiles }) => profiles.save(profile));
+        await ok.run(({ profiles }) => profiles.save(WS, profile));
         expect(profile.persistedUpdatedAt).toEqual(profile.updatedAt);
         expect(profile.persistedProps()?.name).toBe('Ana Souza');
     });

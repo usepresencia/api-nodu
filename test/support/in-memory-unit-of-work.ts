@@ -16,47 +16,74 @@ import type {
     TransactionalRepositories,
 } from '@/domain/repositories/unit-of-work.interface.js';
 
-/** Guarda as entradas num vetor. */
+/** Guarda as entradas num vetor; `workspaces` tem a empresa de cada uma, na mesma ordem. */
 export class InMemoryAuditLogRepository implements IAuditLogRepository {
     readonly entries: AuditEntry[] = [];
+    readonly workspaces: string[] = [];
 
-    append(entry: AuditEntry): Promise<void> {
+    append(workspaceId: string, entry: AuditEntry): Promise<void> {
         this.entries.push(entry);
+        this.workspaces.push(workspaceId);
         return Promise.resolve();
     }
 
-    latest(limit: number): Promise<AuditRecord[]> {
-        const records = this.entries.map((entry, index) => ({
-            ...entry,
-            id: String(index + 1),
-            createdAt: new Date(0),
-        }));
+    latest(workspaceId: string, limit: number): Promise<AuditRecord[]> {
+        const records = this.entries
+            .map((entry, index) => ({
+                ...entry,
+                id: String(index + 1),
+                createdAt: new Date(0),
+            }))
+            .filter((_, index) => this.workspaces[index] === workspaceId);
         return Promise.resolve(records.reverse().slice(0, limit));
     }
 }
 
 /** Eventos de acesso registrados num mapa. */
 export class InMemoryAccessEventRepository implements IAccessEventRepository {
-    readonly rows = new Map<string, { identityId: string; occurredAt: Date }>();
+    readonly rows = new Map<
+        string,
+        { workspaceId: string; identityId: string; occurredAt: Date }
+    >();
 
-    record(event: { id: string; identityId: string; occurredAt: Date }): Promise<boolean> {
+    record(
+        workspaceId: string,
+        event: { id: string; identityId: string; occurredAt: Date },
+    ): Promise<boolean> {
         if (this.rows.has(event.id)) return Promise.resolve(false);
-        this.rows.set(event.id, { identityId: event.identityId, occurredAt: event.occurredAt });
+        this.rows.set(event.id, {
+            workspaceId,
+            identityId: event.identityId,
+            occurredAt: event.occurredAt,
+        });
         return Promise.resolve(true);
     }
 
-    latestOccurredAt(identityId: string, exceptId?: string): Promise<Date | null> {
+    latestOccurredAt(
+        workspaceId: string,
+        identityId: string,
+        exceptId?: string,
+    ): Promise<Date | null> {
         const times = [...this.rows.entries()]
-            .filter(([id, row]) => id !== exceptId && row.identityId === identityId)
+            .filter(
+                ([id, row]) =>
+                    id !== exceptId &&
+                    row.workspaceId === workspaceId &&
+                    row.identityId === identityId,
+            )
             .map(([, row]) => row.occurredAt.getTime());
         return Promise.resolve(times.length ? new Date(Math.max(...times)) : null);
     }
 
-    prune(before: Date): Promise<number> {
+    prune(workspaceId: string, before: Date): Promise<number> {
         let removed = 0;
         for (const [id, row] of [...this.rows.entries()]) {
+            if (row.workspaceId !== workspaceId) continue;
             const newer = [...this.rows.values()].some(
-                other => other.identityId === row.identityId && other.occurredAt > row.occurredAt,
+                other =>
+                    other.workspaceId === workspaceId &&
+                    other.identityId === row.identityId &&
+                    other.occurredAt > row.occurredAt,
             );
             if (row.occurredAt < before && newer) {
                 this.rows.delete(id);

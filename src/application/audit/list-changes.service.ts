@@ -21,7 +21,7 @@ const LIMIT = 80;
 /** Alteração com o nome de quem a fez (nulo se não há autor ou ele não existe mais). */
 export type ChangeItem = AuditRecord & { actor: { id: string; name: string } | null };
 
-/** Lista as 80 alterações mais recentes. */
+/** Lista as 80 alterações mais recentes da empresa. */
 @Injectable()
 export class ListChangesService {
     constructor(
@@ -30,10 +30,11 @@ export class ListChangesService {
     ) {}
 
     /** Da mais nova para a mais antiga, com o autor resolvido. */
-    async execute(): Promise<ChangeItem[]> {
-        const records = await this.audit.latest(LIMIT);
+    async execute(workspaceId: string): Promise<ChangeItem[]> {
+        const records = await this.audit.latest(workspaceId, LIMIT);
         const names = await namesById(
             this.profiles,
+            workspaceId,
             records.map(r => r.actorId),
         );
         return records.map(r => ({

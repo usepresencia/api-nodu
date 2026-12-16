@@ -12,6 +12,8 @@ import {
     toAccessResponse,
     toChangeResponse,
 } from '@/presentation/audit/audit.mapper.js';
+import type { RequestWorkspace } from '@/presentation/auth/auth-request.types.js';
+import { CurrentWorkspace } from '@/presentation/auth/current-workspace.decorator.js';
 import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
 import { Controller, Get } from '@nestjs/common';
 
@@ -25,13 +27,13 @@ export class AuditController {
 
     @Get('changes')
     @RequireRoles('owner')
-    async changes(): Promise<ChangeResponse[]> {
-        return (await this.listChanges.execute()).map(toChangeResponse);
+    async changes(@CurrentWorkspace() workspace: RequestWorkspace): Promise<ChangeResponse[]> {
+        return (await this.listChanges.execute(workspace.id)).map(toChangeResponse);
     }
 
     @Get('accesses')
     @RequireRoles('owner', 'strategy')
-    async accesses(): Promise<AccessResponse[]> {
-        return (await this.listAccesses.execute()).map(toAccessResponse);
+    async accesses(@CurrentWorkspace() workspace: RequestWorkspace): Promise<AccessResponse[]> {
+        return (await this.listAccesses.execute(workspace.id)).map(toAccessResponse);
     }
 }

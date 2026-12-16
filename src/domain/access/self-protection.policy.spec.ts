@@ -6,10 +6,12 @@
  */
 import { assertNotSelfLockout } from '@/domain/access/self-protection.policy.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const target = Profile.preRegister({
     id: 'a1',
+    workspaceId: WS,
     email: 'a@x.com',
     name: 'Ana',
     roles: ['owner'],

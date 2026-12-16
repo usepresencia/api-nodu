@@ -31,8 +31,9 @@ describe('tabelas somente inserção', () => {
 
     it('RN-034: o banco recusa UPDATE e DELETE em audit_log e access_log', async () => {
         const id = randomUUID();
-        await prisma.$executeRaw`INSERT INTO audit_log (origin, entity, entity_id, action) VALUES ('user', 'profiles', ${id}::uuid, 'insert')`;
-        await prisma.$executeRaw`INSERT INTO access_log (kind, who, device) VALUES ('login', 'team', 'Chrome')`;
+        const workspaceId = randomUUID();
+        await prisma.$executeRaw`INSERT INTO audit_log (workspace_id, origin, entity, entity_id, action) VALUES (${workspaceId}::uuid, 'user', 'profiles', ${id}::uuid, 'insert')`;
+        await prisma.$executeRaw`INSERT INTO access_log (workspace_id, kind, who, device) VALUES (${workspaceId}::uuid, 'login', 'team', 'Chrome')`;
         await expect(prisma.$executeRaw`UPDATE audit_log SET entity = 'x'`).rejects.toThrow(
             /somente inserção/,
         );

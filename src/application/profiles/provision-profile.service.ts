@@ -62,7 +62,7 @@ export class ProvisionProfileService {
     ) {}
 
     /**
-     * Localiza ou cria o perfil. Os perfis ainda são globais no banco: a empresa decide só o papel.
+     * Localiza ou cria o perfil. Perfis, e-mails e contas são separados por empresa: a empresa do token decide o papel e onde o perfil mora.
      *
      * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail, sem vínculo com a agência no token ou
      *   com o e-mail de outro acesso
@@ -77,17 +77,18 @@ export class ProvisionProfileService {
         const role = this.roleOf(identity.memberships, workspaceId);
         if (!role) throw noAccess();
         const email = identity.email.toLowerCase();
-        const existing = await this.profiles.findByAuthSub(identity.sub);
-        if (existing) return this.updateExisting(existing, email, identity);
+        const existing = await this.profiles.findByAuthSub(workspaceId, identity.sub);
+        if (existing) return this.updateExisting(workspaceId, existing, email, identity);
 
-        const sameEmail = await this.profiles.findByEmail(email);
+        const sameEmail = await this.profiles.findByEmail(workspaceId, email);
         // Da mesma conta: um acesso paralelo criou o perfil entre as duas buscas.
         if (sameEmail?.authSub === identity.sub)
-            return this.updateExisting(sameEmail, email, identity);
-        if (sameEmail) return this.link(sameEmail, identity);
+            return this.updateExisting(workspaceId, sameEmail, email, identity);
+        if (sameEmail) return this.link(workspaceId, sameEmail, identity);
 
         const draft = Profile.create({
             id: randomUUID(),
+            workspaceId,
             authSub: identity.sub,
             firebaseUid: identity.firebaseUid,
             email,
@@ -96,10 +97,11 @@ export class ProvisionProfileService {
             now: this.clock.now(),
         });
         return this.unitOfWork.run(async ({ profiles, audit, accessEvents }) => {
-            await this.assertTokenIsCurrent(identity, accessEvents);
-            const stored = await profiles.createIfAbsent(draft);
+            await this.assertTokenIsCurrent(workspaceId, identity, accessEvents);
+            const stored = await profiles.createIfAbsent(workspaceId, draft);
             // Só audita quando esta chamada criou; se outro acesso (ou o webhook) criou antes, não há mudança nossa.
-            if (stored.id === draft.id) await audit.append(profileAudit(draft, draft.id));
+            if (stored.id === draft.id)
+                await audit.append(workspaceId, profileAudit(draft, draft.id));
             return stored;
         });
     }
@@ -110,11 +112,12 @@ export class ProvisionProfileService {
      * a partir do segundo seguinte; assim o aceite logo antes do login não barra ninguém.
      */
     private async assertTokenIsCurrent(
+        workspaceId: string,
         identity: AuthenticatedIdentity,
         accessEvents: IAccessEventRepository,
     ): Promise<void> {
         if (!identity.issuedAt) return;
-        const latest = await accessEvents.latestOccurredAt(identity.sub);
+        const latest = await accessEvents.latestOccurredAt(workspaceId, identity.sub);
         if (latest && latest.getTime() >= identity.issuedAt.getTime() + 1000) {
             throw new DomainError(
                 ErrorCode.ACCESS_NOT_GRANTED,
@@ -135,7 +138,11 @@ export class ProvisionProfileService {
      * Perfil sem login com o mesmo e-mail passa a ser desta conta, se o e-mail for verificado (ADR
      * 0007); de outra conta, não.
      */
-    private async link(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
+    private async link(
+        workspaceId: string,
+        profile: Profile,
+        identity: AuthenticatedIdentity,
+    ): Promise<Profile> {
         if (!identity.emailVerified) throw emailInUse();
         if (profile.authSub !== null) {
             throw new DomainError(
@@ -144,23 +151,29 @@ export class ProvisionProfileService {
             );
         }
         profile.relink(identity.sub, identity.firebaseUid, this.clock.now());
-        await this.saveWithAudit(profile);
+        await this.saveWithAudit(workspaceId, profile);
         return profile;
     }
 
     private async updateExisting(
+        workspaceId: string,
         profile: Profile,
         email: string,
         identity: AuthenticatedIdentity,
     ): Promise<Profile> {
         try {
-            const refreshed = await this.refreshEmail(profile, email, identity.emailVerified);
+            const refreshed = await this.refreshEmail(
+                workspaceId,
+                profile,
+                email,
+                identity.emailVerified,
+            );
             return refreshed.firebaseUid
                 ? refreshed
-                : await this.attachFirebaseUid(refreshed, identity);
+                : await this.attachFirebaseUid(workspaceId, refreshed, identity);
         } catch (error) {
             const current = isConflict(error)
-                ? await this.profiles.findByAuthSub(identity.sub)
+                ? await this.profiles.findByAuthSub(workspaceId, identity.sub)
                 : null;
             if (!current) throw error;
             return current;
@@ -168,32 +181,34 @@ export class ProvisionProfileService {
     }
 
     private async attachFirebaseUid(
+        workspaceId: string,
         profile: Profile,
         identity: AuthenticatedIdentity,
     ): Promise<Profile> {
         profile.attachFirebaseUid(identity.firebaseUid, this.clock.now());
-        await this.saveWithAudit(profile);
+        await this.saveWithAudit(workspaceId, profile);
         return profile;
     }
 
     private async refreshEmail(
+        workspaceId: string,
         profile: Profile,
         email: string,
         emailVerified: boolean,
     ): Promise<Profile> {
         if (!emailVerified || profile.email === email) return profile;
-        if (await this.profiles.findByEmail(email)) return profile;
+        if (await this.profiles.findByEmail(workspaceId, email)) return profile;
         profile.changeEmail(email, this.clock.now());
-        await this.saveWithAudit(profile);
+        await this.saveWithAudit(workspaceId, profile);
         return profile;
     }
 
     /** Grava a mudança e a auditoria na mesma transação; o autor é a própria pessoa do acesso. */
-    private async saveWithAudit(profile: Profile): Promise<void> {
+    private async saveWithAudit(workspaceId: string, profile: Profile): Promise<void> {
         const entry = profileAudit(profile, profile.id);
         await this.unitOfWork.run(async ({ profiles, audit }) => {
-            await profiles.save(profile);
-            await audit.append(entry);
+            await profiles.save(workspaceId, profile);
+            await audit.append(workspaceId, entry);
         });
     }
 }

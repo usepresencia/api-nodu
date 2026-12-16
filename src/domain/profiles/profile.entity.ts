@@ -11,6 +11,8 @@ import { parseProfileName } from '@/domain/profiles/profile-name.js';
 /** Propriedades persistidas de um perfil. */
 export type ProfileProps = {
     id: string;
+    /** Empresa (workspace) dona do perfil. */
+    workspaceId: string;
     authSub: string | null;
     firebaseUid: string | null;
     email: string;
@@ -59,6 +61,7 @@ export class Profile {
     /** Cria o perfil de quem entra pela primeira vez: ativo, sem telas ocultas e sem restrição de clientes. */
     static create(input: {
         id: string;
+        workspaceId: string;
         authSub: string;
         firebaseUid: string | null;
         email: string;
@@ -84,6 +87,7 @@ export class Profile {
     /** Cria o pré-cadastro de quem ainda não entrou: ativo, sem `authSub` (ligado no primeiro login). */
     static preRegister(input: {
         id: string;
+        workspaceId: string;
         email: string;
         name: string;
         roles: Role[];
@@ -113,6 +117,9 @@ export class Profile {
 
     get id() {
         return this.props.id;
+    }
+    get workspaceId() {
+        return this.props.workspaceId;
     }
     get authSub() {
         return this.props.authSub;

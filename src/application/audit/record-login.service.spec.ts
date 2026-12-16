@@ -9,6 +9,7 @@ import type {
     AccessEntry,
     IAccessLogRepository,
 } from '@/domain/repositories/access-log.repository.interface.js';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const clock = { now: () => now };
@@ -18,7 +19,7 @@ class FakeAccessLog implements IAccessLogRepository {
     entries: AccessEntry[] = [];
     fail = false;
 
-    recordUnlessRecent(entry: AccessEntry, since: Date): Promise<boolean> {
+    recordUnlessRecent(_workspaceId: string, entry: AccessEntry, since: Date): Promise<boolean> {
         if (this.fail) return Promise.reject(new TypeError('boom ana@x.com'));
         this.sinceSeen = since;
         this.entries.push(entry);
@@ -33,7 +34,7 @@ class FakeAccessLog implements IAccessLogRepository {
 describe('RecordLoginService', () => {
     it('RN-036: grava login da equipe com aparelho e IP truncado, janela de 30 minutos', async () => {
         const repo = new FakeAccessLog();
-        await new RecordLoginService(repo, clock).execute('p1', {
+        await new RecordLoginService(repo, clock).execute(WS, 'p1', {
             ip: '177.10.20.30',
             userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537.36',
         });
@@ -54,7 +55,7 @@ describe('RecordLoginService', () => {
 
     it('RN-036: sem IP nem userAgent grava o padrão e ipPrefix nulo', async () => {
         const repo = new FakeAccessLog();
-        await new RecordLoginService(repo, clock).execute('p1', {});
+        await new RecordLoginService(repo, clock).execute(WS, 'p1', {});
         expect(repo.entries[0]).toMatchObject({
             device: 'Computador · Navegador',
             ipPrefix: null,
@@ -65,7 +66,7 @@ describe('RecordLoginService', () => {
         const repo = new FakeAccessLog();
         repo.fail = true;
         await expect(
-            new RecordLoginService(repo, clock).execute('p1', {}),
+            new RecordLoginService(repo, clock).execute(WS, 'p1', {}),
         ).resolves.toBeUndefined();
     });
 });

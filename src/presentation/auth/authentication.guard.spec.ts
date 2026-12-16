@@ -9,6 +9,7 @@ import { AuthenticationGuard } from '@/presentation/auth/authentication.guard.js
 import { IS_PUBLIC_KEY } from '@/presentation/auth/public.decorator.js';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const person = {
@@ -47,6 +48,7 @@ function guard(profile: Profile) {
 
 const active = Profile.create({
     id: 'p1',
+    workspaceId: WS,
     authSub: 's1',
     firebaseUid: null,
     email: 'ana@x.com',

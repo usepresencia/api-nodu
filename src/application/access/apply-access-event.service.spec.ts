@@ -9,6 +9,7 @@ import type { AccessEvent } from '@/domain/access/access-event.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
 let sequence = 0;
@@ -18,7 +19,7 @@ const event = (overrides: Partial<AccessEvent> = {}): AccessEvent => ({
     type: 'access.granted',
     occurredAt: new Date('2026-12-15T11:00:00.000Z'),
     productId: 'nodu',
-    workspaceId: 'agencia',
+    workspaceId: WS,
     identityId: 'identity-1',
     firebaseUid: 'fb-1',
     email: 'Nova@Nodu.test',
@@ -32,7 +33,7 @@ function setup() {
     const repo = new InMemoryProfileRepository();
     const unitOfWork = new InMemoryUnitOfWork(repo);
     const service = new ApplyAccessEventService(repo, unitOfWork, { now: () => now });
-    const profile = async () => repo.findByAuthSub('identity-1');
+    const profile = async () => repo.findByAuthSub(WS, 'identity-1');
     return { repo, service, audit: unitOfWork.audit, profile };
 }
 
@@ -78,8 +79,10 @@ describe('ApplyAccessEventService', () => {
     it('o webhook não liga por e-mail: o perfil sem login espera o login com e-mail verificado', async () => {
         const { repo, service } = setup();
         await repo.insert(
+            WS,
             Profile.preRegister({
                 id: 'pre-1',
+                workspaceId: WS,
                 email: 'nova@nodu.test',
                 name: 'Pré Cadastro',
                 roles: ['strategy'],
@@ -87,7 +90,7 @@ describe('ApplyAccessEventService', () => {
                 now,
             }),
         );
-        const before = (await repo.findById('pre-1'))?.toProps();
+        const before = (await repo.findById(WS, 'pre-1'))?.toProps();
         for (const delivered of [
             event(),
             event({ type: 'access.revoked', status: null, role: null }),
@@ -95,7 +98,7 @@ describe('ApplyAccessEventService', () => {
             expect(await service.apply(delivered)).not.toBe('stale');
         }
         expect(repo.rows.size).toBe(1);
-        expect((await repo.findById('pre-1'))?.toProps()).toEqual(before);
+        expect((await repo.findById(WS, 'pre-1'))?.toProps()).toEqual(before);
     });
 
     it('papel novo acima do principal mantém os cargos extras abaixo dele', async () => {
@@ -106,7 +109,7 @@ describe('ApplyAccessEventService', () => {
             { roles: ['sales', 'performance'], active: true, hiddenScreens: [] },
             now,
         );
-        await repo.save(current);
+        await repo.save(WS, current);
         await service.apply(event({ type: 'access.changed', role: 'strategy' }));
         expect((await profile())?.roles).toEqual(['strategy', 'sales', 'performance']);
     });
@@ -119,7 +122,7 @@ describe('ApplyAccessEventService', () => {
             { roles: ['strategy', 'sales', 'performance'], active: true, hiddenScreens: [] },
             now,
         );
-        await repo.save(current);
+        await repo.save(WS, current);
         await service.apply(event({ type: 'access.changed', role: 'sales' }));
         expect((await profile())?.roles).toEqual(['sales', 'performance']);
     });
@@ -132,7 +135,7 @@ describe('ApplyAccessEventService', () => {
             { roles: ['strategy', 'sales'], active: true, hiddenScreens: [] },
             now,
         );
-        await repo.save(current);
+        await repo.save(WS, current);
         await service.apply(event({ type: 'access.changed', role: 'performance' }));
         expect((await profile())?.roles).toEqual(['performance']);
     });
@@ -145,7 +148,7 @@ describe('ApplyAccessEventService', () => {
             { roles: ['strategy', 'sales'], active: true, hiddenScreens: ['financial'] },
             now,
         );
-        await repo.save(current);
+        await repo.save(WS, current);
         expect(await service.apply(event({ type: 'access.changed', role: 'strategy' }))).toBe(
             'applied',
         );

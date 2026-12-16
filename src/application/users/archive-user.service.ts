@@ -30,8 +30,8 @@ export class ArchiveUserService {
      *
      * @throws DomainError `NOT_FOUND` se a pessoa não existe; `CONFLICT` se o ator arquivaria a si mesmo
      */
-    async execute(actorId: string, userId: string): Promise<Profile> {
-        const profile = await this.profiles.findById(userId);
+    async execute(workspaceId: string, actorId: string, userId: string): Promise<Profile> {
+        const profile = await this.profiles.findById(workspaceId, userId);
         if (!profile) throw profileNotFound();
 
         assertNotSelfLockout(actorId, profile, {
@@ -41,7 +41,7 @@ export class ArchiveUserService {
         });
 
         if (!profile.archive(this.clock.now())) return profile;
-        await commitProfileChange({ unitOfWork: this.unitOfWork }, profile, actorId);
+        await commitProfileChange({ unitOfWork: this.unitOfWork }, workspaceId, profile, actorId);
         return profile;
     }
 }

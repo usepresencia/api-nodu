@@ -14,8 +14,8 @@ export type AuditRecord = AuditEntry & { id: string; createdAt: Date };
 
 /** Trilha somente inserção: não há como alterar nem apagar uma linha. */
 export interface IAuditLogRepository {
-    /** Acrescenta uma linha à trilha. */
-    append(entry: AuditEntry): Promise<void>;
-    /** As últimas linhas gravadas, da mais nova para a mais antiga. */
-    latest(limit: number): Promise<AuditRecord[]>;
+    /** Acrescenta uma linha à trilha da empresa. */
+    append(workspaceId: string, entry: AuditEntry): Promise<void>;
+    /** As últimas linhas da empresa, da mais nova para a mais antiga. */
+    latest(workspaceId: string, limit: number): Promise<AuditRecord[]>;
 }

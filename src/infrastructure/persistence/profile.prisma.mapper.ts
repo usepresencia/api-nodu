@@ -21,6 +21,7 @@ export function toPersistence(profile: Profile): Prisma.ProfileUncheckedCreateIn
     const props = profile.toProps();
     return {
         id: props.id,
+        workspaceId: props.workspaceId,
         authSub: props.authSub,
         firebaseUid: props.firebaseUid,
         email: props.email,
