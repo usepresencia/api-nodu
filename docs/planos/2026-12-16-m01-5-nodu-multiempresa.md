@@ -19,7 +19,7 @@
 - Cookies do web-nodu: `nodu-tenant` e `nodu-panel` com `path=/`, `max-age=31536000`, `samesite=lax`.
 - Branches: `auth-sdk` em `feat/tenant-login` (a partir da `develop`); `api-auth-presencia` em `feat/issue-100-acesso-central-convites` (PR #101); `api-nodu` e `web-nodu` em `milestone/01-fundacao`. Nada vai para `main` nem `develop`.
 - **Paradas obrigatórias para o dono:** publicar o `@usepresencia/auth` 0.3.0; gravar o catálogo de produção (`tenantLogin` da NODU no Firestore de produção). Localmente, só emuladores.
-- Commits: api-nodu e web-nodu só com a linha de título (`feat(multiempresa): ...`); auth e `auth-sdk` com o trailer de coautoria. Sem travessões.
+- Commits: em todos os repositórios, só a linha de título (`feat(multiempresa): ...`), sem corpo e sem trailer de coautoria. Sem travessões.
 - Verificação: auth e `auth-sdk` `npm run lint && npm run typecheck && npm test`; api-nodu `npm run lint && npm run typecheck && npm run knip && npm test && npm run test:e2e`; web-nodu `npm run lint && npm run typecheck && npm run knip && npm run format:check && npm test`. PATH com `~/.nvm/versions/node/v25.9.0/bin`.
 
 ## Review Focus
