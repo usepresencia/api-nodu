@@ -23,4 +23,12 @@ O pacote `@usepresencia/auth` orienta usar o e-mail para vincular contas somente
 
 ## Status
 
-Aceita (13/12/2026).
+Aceita (13/12/2026). Revista em 16/12/2026.
+
+## Revisão de 16/12/2026 (acesso central)
+
+Com o acesso no login central (ADR 0010, seção "Substituída"), a regra ficou assim:
+
+- Só o login liga um perfil por e-mail, e só um perfil ainda sem login (`auth_sub` nulo), com o e-mail verificado. Sem e-mail verificado, 409 `CONFLICT` com "Já existe um perfil com este e-mail. Fale com o responsável pelo acesso."
+- Perfil que já tem login não passa para outra conta: a segunda conta recebe 403 `ACCESS_NOT_GRANTED` ("Este e-mail já pertence a outro acesso na NODU."). Deixa de valer a alternância entre duas contas com o mesmo e-mail.
+- O webhook de acesso nunca liga por e-mail: o evento não prova que o e-mail é da pessoa. Vínculo ativo para um e-mail que já tem perfil sem login é ignorado até o primeiro login.

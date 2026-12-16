@@ -22,4 +22,8 @@ A tela `/produtos` do login central (web-auth-presencia) lista os produtos que o
 
 ## Status
 
-Aceita (14/12/2026).
+Aceita (14/12/2026). Substituída em 15/12/2026.
+
+## Substituída pelo acesso central (ADR 0002 do auth)
+
+O login central passou a guardar quem tem acesso a cada produto e a montar a tela `/produtos` com o próprio Postgres (catálogo da NODU com `accessSource: auth`). A api-nodu deixou de gravar membros no Firestore e perdeu a conta de serviço do Firebase; os perfis são uma cópia local, atualizada pelo webhook de acesso e pelo login (ADR 0010, seção "Substituída").
