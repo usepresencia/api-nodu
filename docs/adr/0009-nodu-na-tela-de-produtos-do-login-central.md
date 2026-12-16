@@ -27,3 +27,7 @@ Aceita (14/12/2026). Substituída em 15/12/2026.
 ## Substituída pelo acesso central (ADR 0002 do auth)
 
 O login central passou a guardar quem tem acesso a cada produto e a montar a tela `/produtos` com o próprio Postgres (catálogo da NODU com `accessSource: auth`). A api-nodu deixou de gravar membros no Firestore e perdeu a conta de serviço do Firebase; os perfis são uma cópia local, atualizada pelo webhook de acesso e pelo login (ADR 0010, seção "Substituída").
+
+## Substituída em parte pela NODU multiempresa
+
+A empresa fixa (`NODU_WORKSPACE_ID` e `NODU_WORKSPACE_NAME`) deixou de existir: a empresa vem do token (ADR 0012).
