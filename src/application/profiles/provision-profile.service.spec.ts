@@ -150,6 +150,16 @@ describe('ProvisionProfileService', () => {
         });
     });
 
+    it('perfil criado por um acesso paralelo da mesma conta entre as duas buscas é devolvido, sem 403', async () => {
+        const { repo, service } = setup();
+        await repo.insert(stored({ email: 'ana@x.com', roles: ['sales'] }));
+        // A busca pela conta roda antes do outro acesso gravar; a busca pelo e-mail, depois.
+        vi.spyOn(repo, 'findByAuthSub').mockResolvedValueOnce(null);
+        const profile = await service.execute(person());
+        expect(profile.id).toBe('p1');
+        expect(repo.rows.size).toBe(1);
+    });
+
     it('ADR 0007: e-mail não verificado não toma o perfil sem login com o mesmo e-mail', async () => {
         const { repo, service } = setup();
         await repo.insert(

@@ -83,6 +83,9 @@ export class ProvisionProfileService {
         if (existing) return this.updateExisting(existing, email, identity);
 
         const sameEmail = await this.profiles.findByEmail(email);
+        // Da mesma conta: um acesso paralelo criou o perfil entre as duas buscas.
+        if (sameEmail?.authSub === identity.sub)
+            return this.updateExisting(sameEmail, email, identity);
         if (sameEmail) return this.link(sameEmail, identity);
 
         const draft = Profile.create({
