@@ -17,7 +17,7 @@ jobs:
             DATABASE_URL: postgresql://nodu:nodu@localhost:5432/nodu?schema=public
         services:
             postgres:
-                image: postgres:16-alpine
+                image: public.ecr.aws/docker/library/postgres:16-alpine
                 env:
                     POSTGRES_USER: nodu
                     POSTGRES_PASSWORD: nodu
