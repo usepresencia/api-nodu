@@ -11,7 +11,7 @@ import {
     type AccessEventOutcome,
     isKnownEventType,
 } from '@/domain/access/access-event.js';
-import { productRole } from '@/domain/access/product-role.policy.js';
+import { withPrimaryRole } from '@/domain/access/product-role.policy.js';
 import { ROLES, type Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
@@ -41,7 +41,9 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
  * Aplica o estado do vínculo que o evento traz: ativo cria ou reativa o perfil e alinha o papel
  * principal; desativado ou inexistente desativa. Cada evento é aplicado uma vez, e um evento mais
  * antigo que o último aplicado da mesma pessoa não desfaz o mais novo. O arquivo e os detalhes da
- * NODU (cargos extras, telas ocultas) não mudam.
+ * NODU (cargos extras abaixo do papel principal, telas ocultas) não mudam. O webhook nunca liga um
+ * perfil por e-mail: o evento não prova que o e-mail é da pessoa; quem liga é o login, com o
+ * e-mail verificado (ADR 0007).
  */
 @Injectable()
 export class ApplyAccessEventService {
@@ -88,7 +90,7 @@ export class ApplyAccessEventService {
         });
     }
 
-    /** Perfil da pessoa; o do mesmo e-mail sem login é ligado a ela; vínculo ativo cria um novo. */
+    /** Perfil da pessoa; sem perfil, vínculo ativo cria um, a menos que o e-mail já tenha perfil. */
     private async profileOf(
         { profiles }: TransactionalRepositories,
         identityId: string,
@@ -99,12 +101,7 @@ export class ApplyAccessEventService {
         if (found) return found;
         const email = event.email?.trim().toLowerCase();
         if (!email) return null;
-        const sameEmail = await profiles.findByEmail(email);
-        if (sameEmail && sameEmail.authSub === null) {
-            sameEmail.relink(identityId, event.firebaseUid, now);
-            return sameEmail;
-        }
-        if (sameEmail || event.status !== 'active') return null;
+        if (event.status !== 'active' || (await profiles.findByEmail(email))) return null;
         return Profile.create({
             id: randomUUID(),
             authSub: identityId,
@@ -118,11 +115,13 @@ export class ApplyAccessEventService {
 
     /** Ativa e alinha o papel principal; devolve se mudou algo. */
     private grant(profile: Profile, role: Role): boolean {
-        const keep = productRole(profile.roles, false) === role;
-        if (keep && profile.active && profile.persistedProps()?.authSub === profile.authSub) {
+        const roles = withPrimaryRole(profile.roles, role);
+        const same =
+            roles.length === profile.roles.length &&
+            roles.every((current, index) => current === profile.roles[index]);
+        if (same && profile.active && profile.persistedProps()?.authSub === profile.authSub) {
             return false;
         }
-        const roles = keep ? [...profile.roles] : [role];
         profile.updateAccess(
             { roles, active: true, hiddenScreens: [...profile.hiddenScreens] },
             this.clock.now(),

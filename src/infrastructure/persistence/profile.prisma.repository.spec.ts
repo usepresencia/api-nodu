@@ -57,3 +57,33 @@ describe('ProfilePrismaRepository.insert: violação de unicidade', () => {
         }
     });
 });
+
+describe('ProfilePrismaRepository.save: violação de unicidade', () => {
+    const repoSavingWith = (error: Error) =>
+        new ProfilePrismaRepository({
+            profile: { updateMany: () => Promise.reject(error) },
+        } as unknown as PrismaService);
+
+    it('índice do firebase_uid responde conta já ligada, não 500', async () => {
+        await expect(
+            repoSavingWith(p2002('profiles_firebase_uid_key')).save(profile()),
+        ).rejects.toMatchObject({
+            code: 'CONFLICT',
+            message: expect.stringContaining('conta') as string,
+        });
+    });
+
+    it('índice do e-mail responde e-mail já em uso', async () => {
+        await expect(
+            repoSavingWith(p2002('profiles_email_key')).save(profile()),
+        ).rejects.toMatchObject({
+            code: 'CONFLICT',
+            message: 'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
+        });
+    });
+
+    it('índice desconhecido sobe o erro original', async () => {
+        const error = p2002('profiles_auth_sub_key');
+        await expect(repoSavingWith(error).save(profile())).rejects.toBe(error);
+    });
+});

@@ -150,6 +150,26 @@ describe('ProvisionProfileService', () => {
         });
     });
 
+    it('ADR 0007: e-mail não verificado não toma o perfil sem login com o mesmo e-mail', async () => {
+        const { repo, service } = setup();
+        await repo.insert(
+            Profile.preRegister({
+                id: 'pre-1',
+                email: 'ana@x.com',
+                name: 'Pré',
+                roles: ['owner'],
+                firebaseUid: 'fb-antigo',
+                now,
+            }),
+        );
+        await expect(service.execute(person({ emailVerified: false }))).rejects.toMatchObject({
+            code: 'CONFLICT',
+            message: 'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
+        });
+        expect(repo.rows.size).toBe(1);
+        expect((await repo.findById('pre-1'))?.authSub).toBeNull();
+    });
+
     it('RF-022: criar o perfil no primeiro acesso grava insert em profiles com a própria pessoa como autor', async () => {
         const { service, audit } = setup();
         const profile = await service.execute(person());

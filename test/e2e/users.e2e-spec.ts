@@ -95,7 +95,7 @@ describe('Rotas /users', () => {
         const response = await http()
             .patch(`/api/v1/users/${(me.body as { id: string }).id}`)
             .set('Authorization', owner)
-            .send({ roles: ['sales'], active: true, hiddenScreens: [] })
+            .send({ roles: ['sales'], hiddenScreens: [] })
             .expect(409);
         expect(response.body).toMatchObject({ code: 'CONFLICT' });
     });
@@ -149,18 +149,6 @@ describe('Rotas /users', () => {
             expect(response.body).toMatchObject({ code: 'CONFLICT' });
             expect(await snapshot()).toEqual(before);
         });
-
-        it('desativar a si mesmo responde 409 CONFLICT e não grava nem audita', async () => {
-            const id = await selfId();
-            const before = await snapshot();
-            const response = await http()
-                .patch(`/api/v1/users/${id}`)
-                .set('Authorization', owner)
-                .send({ roles: ['owner'], active: false, hiddenScreens: [] })
-                .expect(409);
-            expect(response.body).toMatchObject({ code: 'CONFLICT' });
-            expect(await snapshot()).toEqual(before);
-        });
     });
 
     it('campo desconhecido no corpo responde 400 VALIDATION_ERROR', async () => {
@@ -168,7 +156,17 @@ describe('Rotas /users', () => {
         const response = await http()
             .patch(`/api/v1/users/${id}`)
             .set('Authorization', owner)
-            .send({ roles: [], active: true, hiddenScreens: [], extra: 1 })
+            .send({ roles: [], hiddenScreens: [], extra: 1 })
+            .expect(400);
+        expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+    });
+
+    it('a situação ativa não vem no PATCH (é do login central): active responde 400', async () => {
+        const id = await enter('ativa@presencia.com.br');
+        const response = await http()
+            .patch(`/api/v1/users/${id}`)
+            .set('Authorization', owner)
+            .send({ roles: ['sales'], active: false, hiddenScreens: [] })
             .expect(400);
         expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     });
@@ -179,7 +177,7 @@ describe('Rotas /users', () => {
             await http()
                 .patch('/api/v1/users/xyz')
                 .set('Authorization', owner)
-                .send({ roles: [], active: true, hiddenScreens: [] })
+                .send({ roles: [], hiddenScreens: [] })
                 .expect(400),
             await http()
                 .get('/api/v1/users?archived=talvez')

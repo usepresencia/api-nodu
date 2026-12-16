@@ -28,14 +28,16 @@ export class UpdateUserAccessService {
     ) {}
 
     /**
-     * Grava papéis, ativo e telas ocultas e a auditoria na mesma transação.
+     * Grava papéis e telas ocultas e a auditoria na mesma transação. A situação ativa não muda aqui:
+     * ela vem do login central (webhook), para um evento de lá não desfazer um bloqueio feito só na
+     * NODU.
      *
      * @throws DomainError `NOT_FOUND` se a pessoa não existe; `CONFLICT` se o ator tiraria o próprio acesso
      */
     async execute(
         actorId: string,
         userId: string,
-        input: { roles: Role[]; active: boolean; hiddenScreens: Screen[] },
+        input: { roles: Role[]; hiddenScreens: Screen[] },
     ): Promise<Profile> {
         const profile = await this.profiles.findById(userId);
         if (!profile) throw profileNotFound();
@@ -43,12 +45,12 @@ export class UpdateUserAccessService {
         const roles = [...new Set(input.roles)];
         assertNotSelfLockout(actorId, profile, {
             roles,
-            active: input.active,
+            active: profile.active,
             archived: profile.archivedAt !== null,
         });
 
         profile.updateAccess(
-            { ...input, roles, hiddenScreens: [...new Set(input.hiddenScreens)] },
+            { roles, active: profile.active, hiddenScreens: [...new Set(input.hiddenScreens)] },
             this.clock.now(),
         );
         await commitProfileChange({ unitOfWork: this.unitOfWork }, profile, actorId);

@@ -12,6 +12,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { displayNameFrom } from '@/domain/profiles/profile-name.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import type { IAccessEventRepository } from '@/domain/repositories/access-event.repository.interface.js';
 import {
     type IProfileRepository,
@@ -129,8 +130,12 @@ export class ProvisionProfileService {
         return found ? (found.role as Role) : null;
     }
 
-    /** Perfil sem login com o mesmo e-mail passa a ser desta conta; de outra conta, não. */
+    /**
+     * Perfil sem login com o mesmo e-mail passa a ser desta conta, se o e-mail for verificado (ADR
+     * 0007); de outra conta, não.
+     */
     private async link(profile: Profile, identity: AuthenticatedIdentity): Promise<Profile> {
+        if (!identity.emailVerified) throw emailInUse();
         if (profile.authSub !== null) {
             throw new DomainError(
                 ErrorCode.ACCESS_NOT_GRANTED,

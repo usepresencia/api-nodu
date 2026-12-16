@@ -20,6 +20,17 @@ const concurrentChange = () =>
         'Este perfil foi alterado por outra pessoa. Recarregue a página e tente novamente.',
     );
 
+/** E-mail ou conta já usados por outro perfil viram `CONFLICT`; o resto sobe como veio. */
+function uniqueViolation(error: unknown): unknown {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const fields = violatedUniqueFields(error.meta);
+        if (fields.some(field => field.includes('firebase_uid'))) return firebaseUidInUse();
+        if (fields.some(field => field.includes('email'))) return emailInUse();
+        // Índice que não conhecemos (ou formato novo do adaptador): erro inesperado, vira 500.
+    }
+    return error;
+}
+
 /**
  * Implementação Prisma do `IProfileRepository`; recebe o cliente ou o cliente de uma transação.
  *
@@ -84,13 +95,7 @@ export class ProfilePrismaRepository implements IProfileRepository {
             });
             this.wasWritten(profile);
         } catch (error) {
-            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-                const fields = violatedUniqueFields(error.meta);
-                if (fields.some(field => field.includes('firebase_uid'))) throw firebaseUidInUse();
-                if (fields.some(field => field.includes('email'))) throw emailInUse();
-                // Índice que não conhecemos (ou formato novo do adaptador): erro inesperado, vira 500.
-            }
-            throw error;
+            throw uniqueViolation(error);
         }
     }
 
@@ -108,10 +113,14 @@ export class ProfilePrismaRepository implements IProfileRepository {
 
     async save(profile: Profile): Promise<void> {
         const { id, ...data } = toPersistence(profile);
-        const { count } = await this.prisma.profile.updateMany({
-            where: { id, updatedAt: profile.persistedUpdatedAt },
-            data: { ...data, updatedAt: profile.updatedAt },
-        });
+        const { count } = await this.prisma.profile
+            .updateMany({
+                where: { id, updatedAt: profile.persistedUpdatedAt },
+                data: { ...data, updatedAt: profile.updatedAt },
+            })
+            .catch((error: unknown) => {
+                throw uniqueViolation(error);
+            });
         if (count === 0) throw concurrentChange();
         this.wasWritten(profile);
     }

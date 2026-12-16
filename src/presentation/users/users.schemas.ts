@@ -25,7 +25,6 @@ export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export const updateUserAccessSchema = z
     .object({
         roles: z.array(z.enum(ROLES)),
-        active: z.boolean(),
         hiddenScreens: z.array(z.enum(SCREENS)),
     })
     .strict();

@@ -75,7 +75,7 @@ describe('ApplyAccessEventService', () => {
         expect((await profile())?.toProps()).toMatchObject({ active: true, roles: ['sales'] });
     });
 
-    it('granted com o e-mail de um perfil sem login liga esse perfil em vez de criar outro', async () => {
+    it('o webhook não liga por e-mail: o perfil sem login espera o login com e-mail verificado', async () => {
         const { repo, service } = setup();
         await repo.insert(
             Profile.preRegister({
@@ -87,13 +87,41 @@ describe('ApplyAccessEventService', () => {
                 now,
             }),
         );
-        await service.apply(event());
+        const before = (await repo.findById('pre-1'))?.toProps();
+        for (const delivered of [
+            event(),
+            event({ type: 'access.revoked', status: null, role: null }),
+        ]) {
+            expect(await service.apply(delivered)).not.toBe('stale');
+        }
         expect(repo.rows.size).toBe(1);
-        expect((await repo.findById('pre-1'))?.toProps()).toMatchObject({
-            authSub: 'identity-1',
-            firebaseUid: 'fb-1',
-            roles: ['sales'],
-        });
+        expect((await repo.findById('pre-1'))?.toProps()).toEqual(before);
+    });
+
+    it('papel novo acima do principal mantém os cargos extras abaixo dele', async () => {
+        const { service, repo, profile } = setup();
+        await service.apply(event({ role: 'sales' }));
+        const current = (await profile())!;
+        current.updateAccess(
+            { roles: ['sales', 'performance'], active: true, hiddenScreens: [] },
+            now,
+        );
+        await repo.save(current);
+        await service.apply(event({ type: 'access.changed', role: 'strategy' }));
+        expect((await profile())?.roles).toEqual(['strategy', 'sales', 'performance']);
+    });
+
+    it('rebaixamento no auth tira os cargos acima do novo papel e mantém os de baixo', async () => {
+        const { service, repo, profile } = setup();
+        await service.apply(event({ role: 'strategy' }));
+        const current = (await profile())!;
+        current.updateAccess(
+            { roles: ['strategy', 'sales', 'performance'], active: true, hiddenScreens: [] },
+            now,
+        );
+        await repo.save(current);
+        await service.apply(event({ type: 'access.changed', role: 'sales' }));
+        expect((await profile())?.roles).toEqual(['sales', 'performance']);
     });
 
     it('changed com role diferente do principal troca a lista por [role]', async () => {
