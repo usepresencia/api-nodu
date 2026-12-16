@@ -87,6 +87,8 @@ npm run test:cov           # com cobertura mínima de 80%
 npm run test:e2e           # Postgres do docker compose
 ```
 
+Os e2e criam o banco `nodu_e2e` no começo da rodada, aplicam as migrações e o apagam no fim; o `DATABASE_URL` não é usado. Para outro servidor, defina `E2E_DATABASE_URL` (o nome do banco precisa terminar em `_e2e`).
+
 ## Qualidade
 
 `npm run lint`, `npm run typecheck`, `npm run knip` (código morto) e `npm run format:check` rodam no CI, junto com os testes, o build e `npm audit --omit=dev --audit-level=high`.

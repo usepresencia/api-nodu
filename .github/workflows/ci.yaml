@@ -81,9 +81,6 @@ jobs:
             - name: Build project
               run: npm run build
 
-            - name: Apply migrations
-              run: npm run prisma:deploy
-
             - name: Run e2e tests
               run: npm run test:e2e
 

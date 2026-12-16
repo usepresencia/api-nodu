@@ -12,6 +12,7 @@ export default defineConfig({
         globals: true,
         root: './',
         include: ['test/**/*.e2e-spec.ts'],
+        globalSetup: ['./test/e2e/global-setup.ts'],
         setupFiles: ['./test/e2e/setup-env.ts'],
         fileParallelism: false,
         testTimeout: 30_000,

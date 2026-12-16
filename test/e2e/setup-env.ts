@@ -5,10 +5,12 @@
  * @author presencia.com.br
  */
 import { configureZodLocale } from '@/config/zod-locale.js';
+import { e2eDatabaseUrl } from './support/e2e-database.js';
 import { testIssuer } from './support/test-issuer.js';
 
 process.env.NODE_ENV = 'test';
-process.env.DATABASE_URL ??= 'postgresql://nodu:nodu@localhost:5432/nodu?schema=public';
+// O banco é criado e apagado a cada rodada (global-setup); o DATABASE_URL do shell não vale aqui.
+process.env.DATABASE_URL = e2eDatabaseUrl().toString();
 process.env.AUTH_ISSUER = testIssuer.url;
 process.env.NODU_WORKSPACE_ID = 'agencia-teste';
 process.env.NODU_WORKSPACE_NAME = 'Agência Teste';
