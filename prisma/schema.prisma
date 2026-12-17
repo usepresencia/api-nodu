@@ -84,6 +84,8 @@ model AuditLog {
   createdAt   DateTime    @default(now()) @map("created_at")
 
   @@index([workspaceId, createdAt])
+  // Atende a leitura das últimas entradas da empresa (ORDER BY id DESC LIMIT).
+  @@index([workspaceId, id(sort: Desc)])
   @@map("audit_log")
 }
 
@@ -103,6 +105,8 @@ model AccessLog {
   ipPrefix    String?    @map("ip_prefix")
 
   @@index([workspaceId, occurredAt])
+  // Atende a janela de deduplicação por pessoa e a chave estrangeira composta para profiles.
+  @@index([workspaceId, profileId, occurredAt])
   @@map("access_log")
 }
 
