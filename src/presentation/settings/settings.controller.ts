@@ -50,7 +50,6 @@ export class SettingsController {
             'publication_checklist',
             body.text,
             body.version,
-            { workspaceName: workspace.name },
         );
     }
 
@@ -63,8 +62,6 @@ export class SettingsController {
     ): Promise<SettingState> {
         const key = parseSettingKey(raw);
         if (!key) throw subjectNotFound();
-        return this.updateSetting.execute(workspace.id, actor, key, body.value, body.version, {
-            workspaceName: workspace.name,
-        });
+        return this.updateSetting.execute(workspace.id, actor, key, body.value, body.version);
     }
 }

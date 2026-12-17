@@ -44,7 +44,7 @@ const hoursSchema = z.object({ start: TIME, end: TIME }).refine(hours => hours.s
     path: ['end'],
 });
 
-const DEFAULT_CHECKLIST: ChecklistItem[] = [
+const DEFAULT_CHECKLIST: readonly ChecklistItem[] = [
     { id: 'dominio', name: 'Domínio apontado e site no ar' },
     { id: 'ssl', name: 'SSL ativo (cadeado)' },
     { id: 'whatsapp', name: 'WhatsApp visível no topo' },
@@ -53,6 +53,9 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
     { id: 'pixel', name: 'Pixel e analytics instalados (Performance confere)' },
     { id: 'velocidade', name: 'Abre rápido no celular' },
 ];
+
+/** Checklist padrão (legado 0022); não depende da empresa. */
+export const defaultChecklist = (): ChecklistItem[] => DEFAULT_CHECKLIST.map(item => ({ ...item }));
 
 /** Esquema, valor padrão e papéis que podem escrever, por chave. */
 export const SETTINGS: {
@@ -69,7 +72,7 @@ export const SETTINGS: {
     },
     publication_checklist: {
         schema: checklistSchema,
-        defaultValue: () => DEFAULT_CHECKLIST.map(item => ({ ...item })),
+        defaultValue: defaultChecklist,
         writers: ['owner'],
     },
     business_hours: {

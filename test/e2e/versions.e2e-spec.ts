@@ -22,7 +22,6 @@ import { randomUUID } from 'node:crypto';
 import { resetDatabase } from './support/database.js';
 
 const now = new Date('2026-12-17T12:00:00.000Z');
-const ctx = { workspaceName: 'Agência Teste' };
 
 describe('versões das chaves de configuração no Postgres', () => {
     let moduleRef: TestingModule;
@@ -72,7 +71,7 @@ describe('versões das chaves de configuração no Postgres', () => {
         await expect(
             moduleRef
                 .get(UpdateSettingService)
-                .execute(WS, owner, 'brand', { agency: 'Aurora', contact: '' }, 0, ctx),
+                .execute(WS, owner, 'brand', { agency: 'Aurora', contact: '' }, 0),
         ).rejects.toThrow('falha depois da auditoria');
 
         expect(await prisma.setting.count()).toBe(0);
@@ -83,8 +82,8 @@ describe('versões das chaves de configuração no Postgres', () => {
     it('restaurar uma versão grava a seguinte com o valor dela, sem apagar o histórico', async () => {
         const owner = await boot();
         const update = moduleRef.get(UpdateSettingService);
-        await update.execute(WS, owner, 'brand', { agency: 'Primeira', contact: '' }, 0, ctx);
-        await update.execute(WS, owner, 'brand', { agency: 'Segunda', contact: '' }, 1, ctx);
+        await update.execute(WS, owner, 'brand', { agency: 'Primeira', contact: '' }, 0);
+        await update.execute(WS, owner, 'brand', { agency: 'Segunda', contact: '' }, 1);
 
         expect(
             await moduleRef

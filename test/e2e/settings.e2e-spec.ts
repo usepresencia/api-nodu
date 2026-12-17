@@ -145,6 +145,28 @@ describe('Rotas /config', () => {
         expect(await prisma.setting.count()).toBe(0);
     });
 
+    it('restaurar uma versão do checklist que troca o código de um item responde 422', async () => {
+        const putChecklist = (text: string, version: number) =>
+            http()
+                .put('/api/v1/config/publication_checklist')
+                .set('Authorization', owner)
+                .send({ text, version })
+                .expect(200);
+        await putChecklist('a | X', 0);
+        await putChecklist('b | Y', 1);
+        await putChecklist('c | X', 2);
+        const res = await http()
+            .post('/api/v1/config-versions/config:publication_checklist/1/restore')
+            .set('Authorization', owner)
+            .send({ version: 3 })
+            .expect(422);
+        expect(res.body).toMatchObject({ code: 'SETTING_INVALID' });
+        expect(await prisma.settingVersion.count()).toBe(3);
+        expect(
+            await prisma.setting.findFirstOrThrow({ where: { key: 'publication_checklist' } }),
+        ).toMatchObject({ value: [{ id: 'c', name: 'X' }], version: 3 });
+    });
+
     it('checklist enviado como valor, sem texto, responde 400', async () => {
         await http()
             .put('/api/v1/config/publication_checklist')
