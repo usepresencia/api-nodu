@@ -431,9 +431,6 @@ describe('repositórios de configurações', () => {
         await prisma.profile.create({
             data: { id: randomUUID(), workspaceId: OTHER_WS, email: 'a@x.com', name: 'Ana' },
         });
-        await prisma.$executeRawUnsafe(
-            'ALTER TABLE "deadline_rules" ALTER COLUMN "default_value" DROP NOT NULL',
-        );
         const statements = [
             ...migrationStatements('20261220120000_configuracoes_calendario', /^-- Sementes.*$/m),
             ...migrationStatements(
@@ -441,7 +438,19 @@ describe('repositórios de configurações', () => {
                 /^-- Preenchimento.*$/m,
             ),
         ];
-        for (const sql of statements) await prisma.$executeRawUnsafe(sql);
+        await prisma.$executeRawUnsafe(
+            'ALTER TABLE "deadline_rules" ALTER COLUMN "default_value" DROP NOT NULL',
+        );
+        try {
+            for (const sql of statements) await prisma.$executeRawUnsafe(sql);
+        } finally {
+            await prisma.$executeRawUnsafe(
+                'DELETE FROM "deadline_rules" WHERE "default_value" IS NULL',
+            );
+            await prisma.$executeRawUnsafe(
+                'ALTER TABLE "deadline_rules" ALTER COLUMN "default_value" SET NOT NULL',
+            );
+        }
         await products.seedDefaults(WS);
         await rules.seedDefaults(WS);
 
