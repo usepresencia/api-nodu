@@ -12,7 +12,7 @@ import {
 } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { WS } from '@test/support/workspaces.js';
+import { OTHER_WS, WS } from '@test/support/workspaces.js';
 import { randomUUID } from 'node:crypto';
 import { resetDatabase } from './support/database.js';
 
@@ -182,4 +182,14 @@ describe('ProfilePrismaRepository', () => {
         await repo.save(WS, profile);
         expect((await repo.findById(WS, created.id))?.name).toBe('Segunda');
     });
+
+    it.each(['insert', 'save', 'createIfAbsent'] as const)(
+        '%s com perfil de outra empresa lança erro de programação e não grava',
+        async method => {
+            await expect(repo[method](OTHER_WS, newProfile('sub-x'))).rejects.toThrow(
+                new Error('O perfil não pertence à empresa informada.'),
+            );
+            expect(await prisma.profile.count()).toBe(0);
+        },
+    );
 });

@@ -22,8 +22,9 @@ export interface IAccessEventRepository {
         exceptId?: string,
     ): Promise<Date | null>;
     /**
-     * Apaga os registros da empresa anteriores a `before`, menos o mais recente de cada pessoa (o que o controle
-     * de ordem consulta). Devolve quantos apagou.
+     * Apaga os registros de todas as empresas anteriores a `before`, menos o mais recente de cada
+     * pessoa em cada empresa (o que o controle de ordem consulta). A retenção vale para a tabela
+     * inteira, então a limpeza não se restringe à empresa do evento que chega. Devolve quantos apagou.
      */
-    prune(workspaceId: string, before: Date): Promise<number>;
+    prune(before: Date): Promise<number>;
 }

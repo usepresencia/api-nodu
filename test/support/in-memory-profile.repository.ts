@@ -13,6 +13,20 @@ import type { IProfileRepository } from '@/domain/repositories/profile.repositor
 const inWorkspace = (workspaceId: string) => (profile: Profile) =>
     profile.workspaceId === workspaceId;
 
+/** Erro de programação, igual ao do repositório Prisma: o perfil a gravar não é da empresa informada. */
+function assertSameWorkspace(workspaceId: string, profile: Profile): void {
+    if (profile.workspaceId !== workspaceId) {
+        throw new Error('O perfil não pertence à empresa informada.');
+    }
+}
+
+/** Como `assertSameWorkspace`, mas rejeita a promessa (os métodos do repositório são assíncronos). */
+function rejectOtherWorkspace(workspaceId: string, profile: Profile): Promise<never> | null {
+    return profile.workspaceId === workspaceId
+        ? null
+        : Promise.reject(new Error('O perfil não pertence à empresa informada.'));
+}
+
 /** Guarda cópias dos perfis num mapa, com a mesma semântica do repositório Prisma (separado por empresa). */
 export class InMemoryProfileRepository implements IProfileRepository {
     readonly rows = new Map<string, Profile>();
@@ -39,6 +53,7 @@ export class InMemoryProfileRepository implements IProfileRepository {
     }
 
     async createIfAbsent(workspaceId: string, profile: Profile): Promise<Profile> {
+        assertSameWorkspace(workspaceId, profile);
         if (profile.authSub === null)
             throw new Error('createIfAbsent exige um perfil com authSub.');
         const existing = await this.findByAuthSub(workspaceId, profile.authSub);
@@ -48,6 +63,8 @@ export class InMemoryProfileRepository implements IProfileRepository {
     }
 
     insert(workspaceId: string, profile: Profile): Promise<void> {
+        const other = rejectOtherWorkspace(workspaceId, profile);
+        if (other) return other;
         const mine = this.ofWorkspace(workspaceId);
         if (mine.some(p => p.email === profile.email)) {
             return Promise.reject(emailInUse());
@@ -74,6 +91,8 @@ export class InMemoryProfileRepository implements IProfileRepository {
     }
 
     save(workspaceId: string, profile: Profile): Promise<void> {
+        const other = rejectOtherWorkspace(workspaceId, profile);
+        if (other) return other;
         const stored = this.rows.get(profile.id);
         if (stored && stored.workspaceId !== workspaceId) {
             return Promise.reject(

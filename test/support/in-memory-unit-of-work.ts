@@ -75,13 +75,12 @@ export class InMemoryAccessEventRepository implements IAccessEventRepository {
         return Promise.resolve(times.length ? new Date(Math.max(...times)) : null);
     }
 
-    prune(workspaceId: string, before: Date): Promise<number> {
+    prune(before: Date): Promise<number> {
         let removed = 0;
         for (const [id, row] of [...this.rows.entries()]) {
-            if (row.workspaceId !== workspaceId) continue;
             const newer = [...this.rows.values()].some(
                 other =>
-                    other.workspaceId === workspaceId &&
+                    other.workspaceId === row.workspaceId &&
                     other.identityId === row.identityId &&
                     other.occurredAt > row.occurredAt,
             );

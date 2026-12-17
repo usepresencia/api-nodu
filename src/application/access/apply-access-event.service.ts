@@ -80,10 +80,7 @@ export class ApplyAccessEventService {
             ) {
                 return 'duplicate';
             }
-            await accessEvents.prune(
-                workspaceId,
-                new Date(this.clock.now().getTime() - RETENTION_MS),
-            );
+            await accessEvents.prune(new Date(this.clock.now().getTime() - RETENTION_MS));
             const latest = await accessEvents.latestOccurredAt(workspaceId, identityId, event.id);
             if (latest && latest > event.occurredAt) return 'stale';
             const profile = await this.profileOf(repos, workspaceId, identityId, event);

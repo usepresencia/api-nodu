@@ -34,7 +34,7 @@ function setup() {
     const unitOfWork = new InMemoryUnitOfWork(repo);
     const service = new ApplyAccessEventService(repo, unitOfWork, { now: () => now });
     const profile = async () => repo.findByAuthSub(WS, 'identity-1');
-    return { repo, service, audit: unitOfWork.audit, profile };
+    return { repo, service, unitOfWork, audit: unitOfWork.audit, profile };
 }
 
 describe('ApplyAccessEventService', () => {
@@ -274,5 +274,19 @@ describe('ApplyAccessEventService', () => {
         expect(await service.apply(older)).toBe('applied');
         expect((await repo.findByAuthSub(OTHER_WS, 'identity-1'))?.active).toBe(true);
         expect(await service.apply(older)).toBe('duplicate');
+    });
+
+    it('apaga os eventos antigos de todas as empresas, não só da empresa do evento que chega', async () => {
+        const { service, unitOfWork } = setup();
+        const { rows } = unitOfWork.accessEvents;
+        const row = (occurredAt: string) => ({
+            workspaceId: OTHER_WS,
+            identityId: 'identity-2',
+            occurredAt: new Date(occurredAt),
+        });
+        rows.set('old', row('2026-10-01T08:00:00.000Z'));
+        rows.set('latest', row('2026-10-01T09:00:00.000Z'));
+        await service.apply(event());
+        expect([...rows.keys()]).toEqual(['latest', expect.any(String)]);
     });
 });

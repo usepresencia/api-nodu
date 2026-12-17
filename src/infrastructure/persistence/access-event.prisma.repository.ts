@@ -43,12 +43,11 @@ export class AccessEventPrismaRepository implements IAccessEventRepository {
         return row?.occurredAt ?? null;
     }
 
-    prune(workspaceId: string, before: Date): Promise<number> {
-        // Mantém o último de cada identity_id (desempate pelo event_id) para o `stale` continuar certo.
+    prune(before: Date): Promise<number> {
+        // Mantém o último de cada (workspace_id, identity_id), com desempate pelo event_id, para o `stale` continuar certo.
         return this.db.$executeRaw`
             DELETE FROM access_events_applied AS old
-            WHERE old.workspace_id = ${workspaceId}::uuid
-              AND old.occurred_at < ${before}
+            WHERE old.occurred_at < ${before}
               AND EXISTS (
                   SELECT 1 FROM access_events_applied AS newer
                   WHERE newer.workspace_id = old.workspace_id
