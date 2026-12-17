@@ -74,6 +74,18 @@ describe('assertStableCodes', () => {
         ).toThrow('O código de "SSL ativo" não pode mudar.');
     });
 
+    it('aceita um item novo com o mesmo nome de um existente que manteve o código', () => {
+        expect(() =>
+            assertStableCodes(
+                [{ id: 'ssl', name: 'SSL ativo' }],
+                [
+                    { id: 'ssl', name: 'SSL ativo' },
+                    { id: 'cadeado', name: 'SSL ativo' },
+                ],
+            ),
+        ).not.toThrow();
+    });
+
     it('aceita remover e acrescentar itens', () => {
         const previous = [
             { id: 'ssl', name: 'SSL ativo' },

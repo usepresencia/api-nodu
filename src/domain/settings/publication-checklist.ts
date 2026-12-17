@@ -62,10 +62,13 @@ export function assertStableCodes(
     previous: readonly ChecklistItem[],
     next: readonly ChecklistItem[],
 ): void {
-    const codeByName = new Map(next.map(item => [item.name, item.id]));
+    const codesByName = new Map<string, Set<string>>();
+    for (const item of next) {
+        codesByName.set(item.name, (codesByName.get(item.name) ?? new Set()).add(item.id));
+    }
     for (const item of previous) {
-        const code = codeByName.get(item.name);
-        if (code !== undefined && code !== item.id) {
+        const codes = codesByName.get(item.name);
+        if (codes !== undefined && !codes.has(item.id)) {
             throw settingInvalid(`O código de "${item.name}" não pode mudar.`);
         }
     }
