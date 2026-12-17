@@ -20,6 +20,8 @@ describe('statusForCode', () => {
         [ErrorCode.PANEL_FORBIDDEN, 403],
         [ErrorCode.FINANCIAL_FORBIDDEN, 403],
         [ErrorCode.PROFILE_NAME_INVALID, 400],
+        [ErrorCode.PAYLOAD_TOO_LARGE, 413],
+        [ErrorCode.TOO_MANY_REQUESTS, 429],
     ])('mapeia %s para %i', (code, status) => {
         expect(statusForCode(code)).toBe(status);
     });

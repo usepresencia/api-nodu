@@ -19,6 +19,12 @@ import type { Request, Response } from 'express';
 
 const SERVER_ERROR_MESSAGE = 'Não foi possível concluir esta operação.';
 
+/** Mensagens fixas de códigos cujo texto do framework não deve chegar ao cliente. */
+const FIXED_MESSAGE_BY_CODE: Partial<Record<ErrorCode, string>> = {
+    PAYLOAD_TOO_LARGE: 'O conteúdo enviado passa do limite permitido.',
+    TOO_MANY_REQUESTS: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
+};
+
 /** Mensagem e erros por campo que podem ser mostrados ao cliente em um erro 4xx. */
 function clientDetails(exception: unknown): { message: string; errors?: unknown } {
     if (exception instanceof DomainError) return { message: exception.message };
@@ -58,6 +64,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
             return;
         }
         this.logger.warn(`${line} ${code}`);
+        const fixed = FIXED_MESSAGE_BY_CODE[code];
+        if (fixed) {
+            response
+                .status(status)
+                .json({ statusCode: status, code, message: fixed, correlationId });
+            return;
+        }
         response
             .status(status)
             .json({ statusCode: status, code, ...clientDetails(exception), correlationId });

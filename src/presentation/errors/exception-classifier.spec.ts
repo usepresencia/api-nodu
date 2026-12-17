@@ -10,7 +10,9 @@ import { classifyException } from '@/presentation/errors/exception-classifier.js
 import {
     BadRequestException,
     ForbiddenException,
+    HttpException,
     NotFoundException,
+    PayloadTooLargeException,
     ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -26,6 +28,8 @@ describe('classifyException', () => {
         [new BadRequestException(), 400, 'VALIDATION_ERROR'],
         [new ForbiddenException(), 403, 'FORBIDDEN'],
         [new NotFoundException(), 404, 'NOT_FOUND'],
+        [new PayloadTooLargeException(), 413, 'PAYLOAD_TOO_LARGE'],
+        [new HttpException('x', 429), 429, 'TOO_MANY_REQUESTS'],
     ])('deriva o código do status de HttpException (%#)', (exception, status, code) => {
         expect(classifyException(exception)).toEqual({ status, code });
     });
