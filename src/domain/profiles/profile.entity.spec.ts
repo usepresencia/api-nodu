@@ -28,6 +28,16 @@ const props = (overrides: Partial<ProfileProps> = {}): ProfileProps => ({
 });
 
 describe('Profile', () => {
+    it.each([true, false])('editar papéis e telas preserva situação ativa %s', active => {
+        const profile = aProfile({ active, roles: ['sales'], hiddenScreens: [] });
+        const later = new Date(now.getTime() + 1000);
+        profile.changeAccess({ roles: ['strategy'], hiddenScreens: ['traffic'] }, later);
+        expect(profile.active).toBe(active);
+        expect(profile.roles).toEqual(['strategy']);
+        expect(profile.hiddenScreens).toEqual(['traffic']);
+        expect(profile.updatedAt).toEqual(later);
+    });
+
     it('concede papel principal sem alterar telas ou arquivamento e detecta repetição', () => {
         const profile = aProfile({
             roles: ['owner', 'sales', 'performance'],
@@ -135,16 +145,13 @@ describe('Profile', () => {
         });
     });
 
-    it('RF-009: troca papéis, ativo e telas ocultas', () => {
+    it('RF-009: troca papéis e telas ocultas', () => {
         const later = new Date('2026-12-15T12:00:00.000Z');
         const p = Profile.rehydrate(props());
-        p.changeAccess(
-            { roles: ['owner', 'sales'], active: false, hiddenScreens: ['traffic'] },
-            later,
-        );
+        p.changeAccess({ roles: ['owner', 'sales'], hiddenScreens: ['traffic'] }, later);
         expect(p.toProps()).toMatchObject({
             roles: ['owner', 'sales'],
-            active: false,
+            active: true,
             hiddenScreens: ['traffic'],
             updatedAt: later,
         });

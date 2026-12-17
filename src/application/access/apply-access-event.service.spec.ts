@@ -118,10 +118,7 @@ describe('ApplyAccessEventService', () => {
         const { service, repo, profile } = setup();
         await service.apply(event({ role: 'sales' }));
         const current = (await profile())!;
-        current.changeAccess(
-            { roles: ['sales', 'performance'], active: true, hiddenScreens: [] },
-            now,
-        );
+        current.changeAccess({ roles: ['sales', 'performance'], hiddenScreens: [] }, now);
         await repo.save(WS, current);
         await service.apply(event({ type: 'access.changed', role: 'strategy' }));
         expect((await profile())?.roles).toEqual(['strategy', 'sales', 'performance']);
@@ -132,7 +129,7 @@ describe('ApplyAccessEventService', () => {
         await service.apply(event({ role: 'strategy' }));
         const current = (await profile())!;
         current.changeAccess(
-            { roles: ['strategy', 'sales', 'performance'], active: true, hiddenScreens: [] },
+            { roles: ['strategy', 'sales', 'performance'], hiddenScreens: [] },
             now,
         );
         await repo.save(WS, current);
@@ -144,10 +141,7 @@ describe('ApplyAccessEventService', () => {
         const { service, repo, profile } = setup();
         await service.apply(event({ role: 'strategy' }));
         const current = (await profile())!;
-        current.changeAccess(
-            { roles: ['strategy', 'sales'], active: true, hiddenScreens: [] },
-            now,
-        );
+        current.changeAccess({ roles: ['strategy', 'sales'], hiddenScreens: [] }, now);
         await repo.save(WS, current);
         await service.apply(event({ type: 'access.changed', role: 'performance' }));
         expect((await profile())?.roles).toEqual(['performance']);
@@ -157,10 +151,7 @@ describe('ApplyAccessEventService', () => {
         const { service, repo, profile } = setup();
         await service.apply(event({ role: 'strategy' }));
         const current = (await profile())!;
-        current.changeAccess(
-            { roles: ['strategy', 'sales'], active: true, hiddenScreens: ['financial'] },
-            now,
-        );
+        current.changeAccess({ roles: ['strategy', 'sales'], hiddenScreens: ['financial'] }, now);
         await repo.save(WS, current);
         expect(await service.apply(event({ type: 'access.changed', role: 'strategy' }))).toBe(
             'applied',

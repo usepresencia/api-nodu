@@ -61,7 +61,8 @@ describe('UpdateUserAccessService', () => {
     it('a situação ativa não muda por aqui: ela vem do login central', async () => {
         const { repo, service } = await setup();
         const target = (await repo.findById(WS, 'p1'))!;
-        target.changeAccess({ roles: ['sales'], active: false, hiddenScreens: [] }, now);
+        target.changeAccess({ roles: ['sales'], hiddenScreens: [] }, now);
+        target.deactivate(now);
         await repo.save(WS, target);
         await service.execute(WS, 'owner-1', 'p1', { roles: ['strategy'], hiddenScreens: [] });
         expect((await repo.findById(WS, 'p1'))?.toProps()).toMatchObject({

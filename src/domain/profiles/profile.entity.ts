@@ -175,13 +175,9 @@ export class Profile {
         return true;
     }
 
-    /** Troca papéis, situação ativa e telas ocultas. */
-    changeAccess(
-        input: { roles: Role[]; active: boolean; hiddenScreens: Screen[] },
-        now: Date,
-    ): void {
+    /** Troca papéis e telas ocultas, preservando a situação ativa. */
+    changeAccess(input: { roles: Role[]; hiddenScreens: Screen[] }, now: Date): void {
         this.props.roles = input.roles;
-        this.props.active = input.active;
         this.props.hiddenScreens = input.hiddenScreens;
         this.props.updatedAt = now;
     }

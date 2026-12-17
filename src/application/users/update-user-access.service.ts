@@ -1,5 +1,5 @@
 /**
- * Caso de uso: o proprietário troca papéis, situação e telas ocultas de uma pessoa.
+ * Caso de uso: o proprietário troca papéis e telas ocultas de uma pessoa.
  *
  * @module update-user-access.service
  * @author presencia.com.br
@@ -51,7 +51,7 @@ export class UpdateUserAccessService {
         });
 
         profile.changeAccess(
-            { roles, active: profile.active, hiddenScreens: [...new Set(input.hiddenScreens)] },
+            { roles, hiddenScreens: [...new Set(input.hiddenScreens)] },
             this.clock.now(),
         );
         await commitProfileChange({ unitOfWork: this.unitOfWork }, workspaceId, profile, actorId);
