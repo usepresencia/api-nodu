@@ -23,12 +23,14 @@ export class SettingPrismaRepository implements ISettingRepository {
         return row ? toDomain(row) : null;
     }
 
-    async upsert(workspaceId: string, row: SettingRow): Promise<void> {
+    async upsert(workspaceId: string, row: SettingRow): Promise<string> {
         const data = toPersistence(workspaceId, row);
-        await this.db.setting.upsert({
+        const saved = await this.db.setting.upsert({
             where: { workspaceId_key: { workspaceId, key: row.key } },
             create: data,
             update: data,
+            select: { id: true },
         });
+        return saved.id;
     }
 }

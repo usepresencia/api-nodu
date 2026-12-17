@@ -105,6 +105,13 @@ describe('RestoreVersionService', () => {
         expect(await versions.latest(WS, 'product:visao')).toBe(3);
     });
 
+    it('pergunta ao recurso quem grava aquele assunto', async () => {
+        const { resource, service, owner } = await setup();
+        const writers = vi.spyOn(resource, 'writers');
+        await service.execute(WS, owner, subject, 2, 3);
+        expect(writers).toHaveBeenCalledWith(subject);
+    });
+
     it('versão lida desatualizada responde CONFLICT', async () => {
         const { versions, service, owner } = await setup();
         await expect(service.execute(WS, owner, subject, 1, 2)).rejects.toMatchObject({

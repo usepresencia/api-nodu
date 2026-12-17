@@ -11,7 +11,7 @@ import {
 } from '@/application/versions/versioned-subject.js';
 import type { IClock } from '@/domain/clock.js';
 import type { IUnitOfWork } from '@/domain/repositories/unit-of-work.interface.js';
-import { versionConflict } from '@/domain/versions/version.errors.js';
+import { subjectNotFound, versionConflict } from '@/domain/versions/version.errors.js';
 
 /** O que gravar: `value` é o valor completo ou nulo (volta ao padrão); `restoredFrom` diz qual versão voltou. */
 export type VersionedChange = {
@@ -25,10 +25,11 @@ export type VersionedChange = {
 };
 
 /**
- * Numa só transação, confere a versão lida, grava o valor pelo recurso, a auditoria e a versão
- * seguinte. Devolve o número da versão nova.
+ * Numa só transação, confere que o assunto existe na empresa e a versão lida, grava o valor pelo
+ * recurso, a auditoria e a versão seguinte. Devolve o número da versão nova.
  *
- * @throws DomainError `CONFLICT` se a versão atual não é `expectedVersion`
+ * @throws DomainError `NOT_FOUND` se o assunto não existe na empresa; `CONFLICT` se a versão atual
+ *   não é `expectedVersion`
  * @throws Error se `value` é `undefined`
  */
 export async function commitVersionedChange(
@@ -41,17 +42,27 @@ export async function commitVersionedChange(
     const { workspaceId, actorId, subject, value, restoredFrom, resource } = input;
     const key = subjectKey(subject);
     return deps.unitOfWork.run(async repos => {
+        if (!(await resource.current(repos, workspaceId, subject))) throw subjectNotFound();
         const current = await repos.versions.latest(workspaceId, key);
         if (current !== input.expectedVersion) throw versionConflict();
         const version = current + 1;
-        const entry = await resource.write(repos, workspaceId, subject, value, actorId, version);
+        const now = deps.clock.now();
+        const entry = await resource.write(
+            repos,
+            workspaceId,
+            subject,
+            value,
+            actorId,
+            version,
+            now,
+        );
         await repos.audit.append(workspaceId, entry);
         await repos.versions.append(workspaceId, key, {
             version,
             value,
             restoredFrom,
             createdBy: actorId,
-            createdAt: deps.clock.now(),
+            createdAt: now,
         });
         return version;
     });

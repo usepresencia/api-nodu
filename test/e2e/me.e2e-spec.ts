@@ -162,6 +162,17 @@ describe('Rotas /me e /profiles/names', () => {
         expect((response.body as MeResponse).financial).toBe(true);
     });
 
+    it('/me traz a marca da empresa, com o nome do token como padrão', async () => {
+        const response = await http()
+            .get('/api/v1/me')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200);
+        expect((response.body as MeResponse).brand).toEqual({
+            agency: TEST_WORKSPACE_NAME,
+            contact: '',
+        });
+    });
+
     it('RN-006: PATCH /me troca só o nome', async () => {
         const response = await http()
             .patch('/api/v1/me')

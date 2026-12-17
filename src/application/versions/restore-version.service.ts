@@ -47,7 +47,7 @@ export class RestoreVersionService {
     ): Promise<number> {
         const resource = resourceFor(this.resources, subject);
         if (!resource) throw subjectNotFound();
-        if (!resource.writers.some(role => actor.roles.includes(role))) {
+        if (!resource.writers(subject).some(role => actor.roles.includes(role))) {
             throw subjectWriteForbidden();
         }
         const value = await this.unitOfWork.run(async repos => {

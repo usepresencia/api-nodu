@@ -14,7 +14,7 @@ import { FakeVersionedResource } from '@test/support/fake-versioned-resource.js'
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 import { InMemoryVersionRepository } from '@test/support/in-memory-version.repository.js';
-import { WS } from '@test/support/workspaces.js';
+import { OTHER_WS, WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-17T12:00:00.000Z');
 const subject: Subject = { kind: 'config', key: 'brand' };
@@ -45,15 +45,21 @@ class RollbackUnitOfWork implements IUnitOfWork {
 function setup() {
     const versions = new InMemoryVersionRepository();
     const resource = new FakeVersionedResource();
+    resource.seed(WS, subject, 'v0');
     const inner = new InMemoryUnitOfWork(new InMemoryProfileRepository(), undefined, undefined, {
         versions,
     });
     const unitOfWork = new RollbackUnitOfWork(inner, [versions, resource]);
-    const commit = (input: { expectedVersion: number; value: unknown; restoredFrom?: number }) =>
+    const commit = (input: {
+        expectedVersion: number;
+        value: unknown;
+        restoredFrom?: number;
+        workspaceId?: string;
+    }) =>
         commitVersionedChange(
             { unitOfWork, clock: { now: () => now } },
             {
-                workspaceId: WS,
+                workspaceId: input.workspaceId ?? WS,
                 actorId: 'owner-1',
                 subject,
                 expectedVersion: input.expectedVersion,
@@ -105,6 +111,23 @@ describe('commitVersionedChange', () => {
         expect(resource.writes.at(-1)?.value).toBeNull();
     });
 
+    it('passa ao recurso o mesmo instante gravado na versão', async () => {
+        const { resource, commit } = setup();
+        await commit({ expectedVersion: 0, value: { a: 1 } });
+        expect(resource.writes[0]?.now).toEqual(now);
+    });
+
+    it('assunto que não existe na empresa responde NOT_FOUND dentro da transação e nada é gravado', async () => {
+        const { versions, resource, audit, commit, unitOfWork } = setup();
+        await expect(
+            commit({ expectedVersion: 0, value: { a: 1 }, workspaceId: OTHER_WS }),
+        ).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Item não encontrado.' });
+        expect(unitOfWork.runs).toBe(1);
+        expect(await versions.latest(OTHER_WS, 'config:brand')).toBe(0);
+        expect(resource.writes).toHaveLength(0);
+        expect(audit.entries).toHaveLength(0);
+    });
+
     it('versão esperada diferente da atual responde CONFLICT e nada é gravado', async () => {
         const { versions, resource, audit, commit } = setup();
         await commit({ expectedVersion: 0, value: { a: 1 } });
@@ -123,7 +146,7 @@ describe('commitVersionedChange', () => {
         vi.spyOn(audit, 'append').mockRejectedValueOnce(new Error('banco caiu'));
         await expect(commit({ expectedVersion: 0, value: { a: 1 } })).rejects.toThrow('banco caiu');
         expect(await versions.latest(WS, 'config:brand')).toBe(0);
-        expect(await resource.current(null, WS, subject)).toBeNull();
+        expect(await resource.current(null, WS, subject)).toEqual({ version: 0, value: 'v0' });
         expect(audit.entries).toHaveLength(0);
     });
 

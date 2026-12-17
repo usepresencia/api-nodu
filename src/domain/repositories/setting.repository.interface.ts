@@ -23,6 +23,6 @@ export type SettingRow = {
 export interface ISettingRepository {
     /** Linha da chave na empresa, ou nulo se ela nunca foi gravada. */
     find(workspaceId: string, key: SettingKey): Promise<SettingRow | null>;
-    /** Grava o valor da chave (nulo volta ao padrão), criando a linha se ainda não existe. */
-    upsert(workspaceId: string, row: SettingRow): Promise<void>;
+    /** Grava o valor da chave (nulo volta ao padrão), criando a linha se ainda não existe; devolve o id da linha. */
+    upsert(workspaceId: string, row: SettingRow): Promise<string>;
 }

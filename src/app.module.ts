@@ -15,6 +15,7 @@ import { AuthModule } from '@/presentation/auth/auth.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
 import { MeModule } from '@/presentation/me/me.module.js';
 import { ProfilesModule } from '@/presentation/profiles/profiles.module.js';
+import { SettingsModule } from '@/presentation/settings/settings.module.js';
 import { UsersModule } from '@/presentation/users/users.module.js';
 import { VersionsModule } from '@/presentation/versions/versions.module.js';
 import { Module } from '@nestjs/common';
@@ -36,6 +37,7 @@ import { ConfigModule } from '@nestjs/config';
         AuditModule,
         AccessEventsModule,
         VersionsModule,
+        SettingsModule,
     ],
 })
 export class AppModule {}

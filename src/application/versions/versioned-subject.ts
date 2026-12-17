@@ -62,7 +62,7 @@ export type CurrentValue = { version: number; value: unknown };
  */
 export interface VersionedResource<S extends Subject = Subject> {
     /** Papéis que podem gravar o assunto. */
-    readonly writers: readonly Role[];
+    writers(subject: S): readonly Role[];
     /** Valor atual, ou nulo se o assunto não existe na empresa. */
     current(
         repos: TransactionalRepositories,
@@ -76,7 +76,7 @@ export interface VersionedResource<S extends Subject = Subject> {
         subject: S,
         ctx: SettingContext,
     ): Promise<unknown>;
-    /** Grava o valor (ou nulo) como a versão informada e devolve a auditoria da mudança. */
+    /** Grava o valor (ou nulo) como a versão informada, no instante `now`, e devolve a auditoria. */
     write(
         repos: TransactionalRepositories,
         workspaceId: string,
@@ -84,6 +84,7 @@ export interface VersionedResource<S extends Subject = Subject> {
         value: unknown,
         actorId: string,
         version: number,
+        now: Date,
     ): Promise<AuditEntry>;
 }
 
