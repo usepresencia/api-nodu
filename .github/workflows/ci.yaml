@@ -14,6 +14,7 @@ jobs:
             contents: read
             packages: read
         env:
+            TZ: UTC
             DATABASE_URL: postgresql://nodu:nodu@localhost:5432/nodu?schema=public
         services:
             postgres:
@@ -77,6 +78,9 @@ jobs:
 
             - name: Run tests with coverage
               run: npm run test:cov
+
+            - name: Check migrations
+              run: npm run check:migrations
 
             - name: Build project
               run: npm run build

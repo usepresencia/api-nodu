@@ -12,7 +12,14 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
     {
-        ignores: ['eslint.config.mjs', 'commitlint.config.cjs', 'dist/**', 'coverage/**'],
+        ignores: [
+            'eslint.config.mjs',
+            'scripts/**/*.mjs',
+            'scripts/**/*.d.mts',
+            'commitlint.config.cjs',
+            'dist/**',
+            'coverage/**',
+        ],
     },
     eslint.configs.recommended,
     ...tseslint.configs.recommendedTypeChecked,
