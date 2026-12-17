@@ -10,17 +10,18 @@ import { Reflector } from '@nestjs/core';
 
 describe('VersionsController', () => {
     const reflector = new Reflector();
+    const rolesOf = (method: 'list' | 'restore'): unknown =>
+        reflector.get(
+            REQUIRED_ROLES_KEY,
+            Object.getOwnPropertyDescriptor(VersionsController.prototype, method)?.value as object,
+        );
 
     it('o histórico exige proprietário', () => {
-        expect(reflector.get(REQUIRED_ROLES_KEY, VersionsController.prototype.list)).toEqual([
-            'owner',
-        ]);
+        expect(rolesOf('list')).toEqual(['owner']);
     });
 
     it('a restauração não fixa papel na rota: vale quem grava o assunto', () => {
         expect(reflector.get(REQUIRED_ROLES_KEY, VersionsController)).toBeUndefined();
-        expect(
-            reflector.get(REQUIRED_ROLES_KEY, VersionsController.prototype.restore),
-        ).toBeUndefined();
+        expect(rolesOf('restore')).toBeUndefined();
     });
 });
