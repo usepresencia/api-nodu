@@ -12,7 +12,7 @@ export const DEADLINE_RULE_REPOSITORY = Symbol('IDeadlineRuleRepository');
 
 /** Persistência das regras de prazo, separadas por empresa; uma regra nunca é apagada. */
 export interface IDeadlineRuleRepository {
-    /** Regras da empresa, arquivadas ou não, na ordem de criação. */
+    /** Regras da empresa, arquivadas ou não, por criação, nome e id. */
     list(workspaceId: string, filter: { archived: boolean }): Promise<DeadlineRule[]>;
     /** Regra da empresa pelo id, ou nulo (inclusive se o id é de outra empresa). */
     findById(workspaceId: string, id: string): Promise<DeadlineRule | null>;

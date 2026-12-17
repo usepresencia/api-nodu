@@ -14,7 +14,7 @@ import {
 } from '@/domain/repositories/deadline-rule.repository.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 
-/** Lista as regras ativas ou as arquivadas, na ordem de criação, com o vencimento de exemplo. */
+/** Lista as regras ativas ou as arquivadas, por criação e depois nome, com o vencimento de exemplo. */
 @Injectable()
 export class ListDeadlineRulesService {
     constructor(
