@@ -80,10 +80,9 @@ describe('regra de dependência das camadas', () => {
         expect(misplaced).toEqual([]);
     });
 
-    it('RN-038: nenhum repositório apaga registros, fora a chave de config que volta ao padrão', () => {
-        const settingBackToDefault = `${join('src', 'infrastructure', 'persistence', 'setting.prisma.repository.ts')} → .deleteMany(`;
+    it('RN-038: nenhum repositório apaga registros', () => {
         expect(
             forbiddenCalls(join('infrastructure', 'persistence'), ['.delete(', '.deleteMany(']),
-        ).toEqual([settingBackToDefault]);
+        ).toEqual([]);
     });
 });

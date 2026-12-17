@@ -15,7 +15,7 @@ CREATE TABLE "config" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "workspace_id" UUID NOT NULL,
     "key" TEXT NOT NULL,
-    "value" JSONB NOT NULL,
+    "value" JSONB,
     "version" INTEGER NOT NULL,
     "updated_at" TIMESTAMP(3) NOT NULL,
     "updated_by" UUID NOT NULL,

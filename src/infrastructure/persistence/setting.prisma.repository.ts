@@ -31,8 +31,4 @@ export class SettingPrismaRepository implements ISettingRepository {
             update: data,
         });
     }
-
-    async delete(workspaceId: string, key: SettingKey): Promise<void> {
-        await this.db.setting.deleteMany({ where: { workspaceId, key } });
-    }
 }

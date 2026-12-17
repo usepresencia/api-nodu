@@ -101,7 +101,7 @@ describe('repositórios de configurações', () => {
     });
 
     describe('configurações', () => {
-        it('grava, atualiza, lê e apaga a chave só na empresa', async () => {
+        it('grava, atualiza e lê a chave só na empresa', async () => {
             const row = {
                 key: 'brand' as const,
                 value: { agency: 'Presencia', contact: '' },
@@ -122,11 +122,21 @@ describe('repositórios de configurações', () => {
                 version: 2,
             });
             expect(await settings.find(OTHER_WS, 'brand')).toBeNull();
+        });
 
-            await settings.delete(OTHER_WS, 'brand');
-            expect(await settings.find(WS, 'brand')).not.toBeNull();
-            await settings.delete(WS, 'brand');
-            expect(await settings.find(WS, 'brand')).toBeNull();
+        it('volta ao padrão gravando valor nulo, sem apagar a linha', async () => {
+            const row = {
+                key: 'brand' as const,
+                value: { agency: 'Presencia', contact: '' },
+                version: 1,
+                updatedAt: now,
+                updatedBy: ACTOR,
+            };
+            await settings.upsert(WS, row);
+            await settings.upsert(WS, { ...row, value: null, version: 2 });
+
+            expect(await settings.find(WS, 'brand')).toEqual({ ...row, value: null, version: 2 });
+            expect(await settings.find(OTHER_WS, 'brand')).toBeNull();
         });
     });
 

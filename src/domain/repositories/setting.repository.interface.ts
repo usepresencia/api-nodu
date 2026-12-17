@@ -10,7 +10,7 @@ import type { SettingKey } from '@/domain/settings/setting-key.js';
 /** Token de injeção do `ISettingRepository`. */
 export const SETTING_REPOSITORY = Symbol('ISettingRepository');
 
-/** Valor gravado de uma chave; a ausência da linha significa "valor padrão". */
+/** Valor gravado de uma chave; sem linha ou com `value` nulo, a chave segue o padrão. */
 export type SettingRow = {
     key: SettingKey;
     value: unknown;
@@ -21,10 +21,8 @@ export type SettingRow = {
 
 /** Persistência das chaves de configuração, separadas por empresa. */
 export interface ISettingRepository {
-    /** Valor gravado da chave na empresa, ou nulo se ela segue o padrão. */
+    /** Linha da chave na empresa, ou nulo se ela nunca foi gravada. */
     find(workspaceId: string, key: SettingKey): Promise<SettingRow | null>;
-    /** Grava o valor da chave, criando a linha se ainda não existe. */
+    /** Grava o valor da chave (nulo volta ao padrão), criando a linha se ainda não existe. */
     upsert(workspaceId: string, row: SettingRow): Promise<void>;
-    /** Apaga o valor gravado: a chave volta a seguir o padrão. */
-    delete(workspaceId: string, key: SettingKey): Promise<void>;
 }

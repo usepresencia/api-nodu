@@ -123,12 +123,12 @@ model AccessEventApplied {
   @@map("access_events_applied")
 }
 
-/// Valor gravado de uma chave de configuração da empresa; sem linha, vale o padrão do domínio.
+/// Valor gravado de uma chave de configuração da empresa; sem linha ou com valor nulo, vale o padrão do domínio.
 model Setting {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspaceId String   @map("workspace_id") @db.Uuid
   key         String
-  value       Json
+  value       Json?
   version     Int
   updatedAt   DateTime @map("updated_at")
   updatedBy   String   @map("updated_by") @db.Uuid

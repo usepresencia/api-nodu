@@ -6,7 +6,7 @@
  */
 import type { SettingRow } from '@/domain/repositories/setting.repository.interface.js';
 import type { SettingKey } from '@/domain/settings/setting-key.js';
-import type { Prisma, Setting } from '@prisma/client';
+import { Prisma, type Setting } from '@prisma/client';
 
 /** Converte a linha do banco no valor gravado da chave. */
 export function toDomain(row: Setting): SettingRow {
@@ -19,7 +19,7 @@ export function toDomain(row: Setting): SettingRow {
     };
 }
 
-/** Converte o valor gravado nos dados de gravação do Prisma. */
+/** Converte o valor gravado nos dados de gravação do Prisma (`value` nulo vira nulo do banco). */
 export function toPersistence(
     workspaceId: string,
     row: SettingRow,
@@ -27,7 +27,7 @@ export function toPersistence(
     return {
         workspaceId,
         key: row.key,
-        value: row.value as Prisma.InputJsonValue,
+        value: row.value === null ? Prisma.DbNull : row.value,
         version: row.version,
         updatedAt: row.updatedAt,
         updatedBy: row.updatedBy,
