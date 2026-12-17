@@ -6,10 +6,7 @@
  */
 import { z } from 'zod';
 
-/**
- * Configura o zod do processo. Chamada uma vez no início do `main.ts` e no setup dos testes, antes
- * de qualquer schema ser avaliado, para que o idioma não dependa da ordem em que os módulos carregam.
- */
+/** Configura o idioma do zod e a mensagem de e-mail inválido. */
 export function configureZodLocale(): void {
     z.config({
         ...z.locales.pt(),

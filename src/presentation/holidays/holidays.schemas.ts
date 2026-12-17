@@ -4,6 +4,7 @@
  * @module holidays.schemas
  * @author presencia.com.br
  */
+import { archivedFlag } from '@/presentation/common/query.schemas.js';
 import { z } from 'zod';
 
 const nameSchema = z
@@ -25,10 +26,7 @@ const dateSchema = z.iso
 export const listHolidaysQuerySchema = z
     .object({
         year: z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR),
-        archived: z
-            .enum(['true', 'false'])
-            .default('false')
-            .transform(value => value === 'true'),
+        archived: archivedFlag,
     })
     .strict();
 

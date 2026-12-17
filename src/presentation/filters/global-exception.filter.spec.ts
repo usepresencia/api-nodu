@@ -11,7 +11,9 @@ import { GlobalExceptionFilter } from '@/presentation/filters/global-exception.f
 import {
     type ArgumentsHost,
     BadRequestException,
+    HttpException,
     Logger,
+    PayloadTooLargeException,
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -112,6 +114,35 @@ describe('GlobalExceptionFilter', () => {
             code: 'TOO_MANY_REQUESTS',
             message: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
             correlationId: 'corr-1234',
+        });
+    });
+
+    it.each([
+        [
+            new PayloadTooLargeException('detalhe técnico'),
+            413,
+            'PAYLOAD_TOO_LARGE',
+            'O conteúdo enviado passa do limite permitido.',
+        ],
+        [new HttpException('Mensagem pública.', 400), 400, 'VALIDATION_ERROR', 'Mensagem pública.'],
+        [
+            new HttpException({ message: ['campo inválido'], errors: { name: ['x'] } }, 400),
+            400,
+            'VALIDATION_ERROR',
+            'Http Exception',
+        ],
+    ])('mantém o corpo público de %s', (exception, expectedStatus, code, message) => {
+        const { host, status, json } = fakeHost();
+        new GlobalExceptionFilter().catch(exception, host);
+        expect(status).toHaveBeenCalledExactlyOnceWith(expectedStatus);
+        expect(json).toHaveBeenCalledExactlyOnceWith({
+            statusCode: expectedStatus,
+            code,
+            message,
+            correlationId: 'corr-1234',
+            ...(exception.getResponse() instanceof Object && expectedStatus === 400
+                ? { errors: { name: ['x'] } }
+                : {}),
         });
     });
 

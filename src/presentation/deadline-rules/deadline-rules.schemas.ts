@@ -8,15 +8,14 @@ import {
     deadlineRuleFieldsSchema,
     deadlineRuleValueSchema,
 } from '@/domain/deadline-rules/deadline-rule-value.js';
+import { archivedFlag } from '@/presentation/common/query.schemas.js';
+import { expectedVersion } from '@/presentation/common/version.schemas.js';
 import { z } from 'zod';
 
 /** Query de `GET /deadline-rules`: `archived` vale `false` se ausente. */
 export const listDeadlineRulesQuerySchema = z
     .object({
-        archived: z
-            .enum(['true', 'false'])
-            .default('false')
-            .transform(value => value === 'true'),
+        archived: archivedFlag,
     })
     .strict();
 
@@ -33,7 +32,7 @@ export type CreateDeadlineRuleInput = z.infer<typeof createDeadlineRuleSchema>;
 
 /** Corpo de `PATCH /deadline-rules/:id`: o valor completo e a versão lida pela tela; o evento não muda. */
 export const updateDeadlineRuleSchema = deadlineRuleValueSchema.extend({
-    version: z.number().int().min(0),
+    version: expectedVersion,
 });
 
 /** Corpo validado de `PATCH /deadline-rules/:id`. */

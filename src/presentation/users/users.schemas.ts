@@ -6,15 +6,13 @@
  */
 import { ROLES } from '@/domain/access/role.js';
 import { SCREENS } from '@/domain/access/screen.js';
+import { archivedFlag } from '@/presentation/common/query.schemas.js';
 import { z } from 'zod';
 
 /** Query de `GET /users`: `archived` aceita só `true` ou `false` e vale `false` se ausente. */
 export const listUsersQuerySchema = z
     .object({
-        archived: z
-            .enum(['true', 'false'])
-            .default('false')
-            .transform(value => value === 'true'),
+        archived: archivedFlag,
     })
     .strict();
 

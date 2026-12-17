@@ -7,6 +7,7 @@
 import { AppModule } from '@/app.module.js';
 import { configureApp } from '@/app.setup.js';
 import type { Env } from '@/config/env.schema.js';
+import { parseEnv } from '@/config/parse-env.js';
 import { configureZodLocale } from '@/config/zod-locale.js';
 import { ConsoleLogger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -15,12 +16,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
     configureZodLocale();
+    const env = parseEnv();
     const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-        // O webhook de acesso confere a assinatura sobre o corpo cru.
         rawBody: true,
-        // O logger nasce antes do ConfigService, por isso lê o ambiente direto.
-        // Uma linha JSON por evento em produção; em desenvolvimento o log legível.
-        ...(process.env.NODE_ENV === 'production'
+        ...(env.NODE_ENV === 'production'
             ? { logger: new ConsoleLogger({ json: true, flattenParams: true }) }
             : {}),
     });
