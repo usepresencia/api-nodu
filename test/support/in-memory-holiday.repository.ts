@@ -5,7 +5,7 @@
  * @author presencia.com.br
  */
 import type { LocalDate } from '@/domain/calendar/sao-paulo-time.js';
-import type { CompanyHoliday } from '@/domain/holidays/company-holiday.js';
+import type { CompanyHoliday, HolidayChanges } from '@/domain/holidays/company-holiday.js';
 import { dateTaken } from '@/domain/holidays/holiday.errors.js';
 import type { IHolidayRepository } from '@/domain/repositories/holiday.repository.interface.js';
 
@@ -36,6 +36,10 @@ export class InMemoryHolidayRepository implements IHolidayRepository {
         return Promise.resolve(row ? { ...row.holiday } : null);
     }
 
+    lock(workspaceId: string, id: string): Promise<CompanyHoliday | null> {
+        return this.findById(workspaceId, id);
+    }
+
     findByDate(workspaceId: string, date: LocalDate): Promise<CompanyHoliday | null> {
         const same = this.rows.filter(
             r => r.workspaceId === workspaceId && r.holiday.date === date,
@@ -52,18 +56,14 @@ export class InMemoryHolidayRepository implements IHolidayRepository {
         return Promise.resolve();
     }
 
-    save(workspaceId: string, holiday: CompanyHoliday): Promise<void> {
-        const row = this.rows.find(
-            r => r.workspaceId === workspaceId && r.holiday.id === holiday.id,
-        );
+    update(workspaceId: string, id: string, changes: HolidayChanges): Promise<void> {
+        const row = this.rows.find(r => r.workspaceId === workspaceId && r.holiday.id === id);
         if (!row) return Promise.reject(new Error('O feriado não pertence à empresa informada.'));
-        if (
-            holiday.archivedAt === null &&
-            this.activeOn(workspaceId, row.holiday.date, holiday.id)
-        ) {
+        const next = { ...row.holiday, ...changes };
+        if (next.archivedAt === null && this.activeOn(workspaceId, next.date, id)) {
             return Promise.reject(dateTaken());
         }
-        row.holiday = { ...holiday };
+        row.holiday = next;
         return Promise.resolve();
     }
 

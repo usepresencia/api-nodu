@@ -279,7 +279,7 @@ describe('repositórios de configurações', () => {
                 'Já existe um feriado nesta data.',
             );
 
-            await holidays.save(WS, { ...archived, archivedAt: now });
+            await holidays.update(WS, archived.id, { archivedAt: now });
             const active = holiday('2026-12-24', 'Véspera de Natal');
             await holidays.insert(WS, active);
 
@@ -294,7 +294,7 @@ describe('repositórios de configurações', () => {
             const jan = holiday('2026-01-20', 'São Sebastião');
             const next = holiday('2027-01-20', 'São Sebastião');
             for (const h of [dec, jan, next]) await holidays.insert(WS, h);
-            await holidays.save(WS, { ...dec, name: 'Véspera de Natal' });
+            await holidays.update(WS, dec.id, { name: 'Véspera de Natal' });
 
             expect(
                 await holidays.list(WS, { from: '2026-01-01', to: '2026-12-31', archived: false }),
@@ -314,7 +314,7 @@ describe('repositórios de configurações', () => {
         it('não grava feriado de outra empresa', async () => {
             const h = holiday('2026-01-20', 'São Sebastião');
             await holidays.insert(WS, h);
-            await expect(holidays.save(OTHER_WS, { ...h, name: 'Outro' })).rejects.toThrow(
+            await expect(holidays.update(OTHER_WS, h.id, { name: 'Outro' })).rejects.toThrow(
                 'O feriado não pertence à empresa informada.',
             );
             expect((await holidays.findById(WS, h.id))?.name).toBe('São Sebastião');

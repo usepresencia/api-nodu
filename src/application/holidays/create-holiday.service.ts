@@ -4,7 +4,7 @@
  * @module create-holiday.service
  * @author presencia.com.br
  */
-import { commitHolidayChange } from '@/application/holidays/commit-holiday-change.js';
+import { insertHoliday, updateHoliday } from '@/application/holidays/commit-holiday-change.js';
 import { nationalHolidays } from '@/domain/calendar/national-holidays.js';
 import type { LocalDate } from '@/domain/calendar/sao-paulo-time.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
@@ -27,30 +27,32 @@ export class CreateHolidayService {
      *
      * @throws DomainError `CONFLICT` se a data é feriado nacional ou já tem feriado ativo da empresa
      */
-    async execute(
+    execute(
         workspaceId: string,
         actorId: string,
         input: { date: LocalDate; name: string },
     ): Promise<CompanyHoliday> {
         const year = Number(input.date.slice(0, 4));
         if (nationalHolidays(year).some(holiday => holiday.date === input.date)) {
-            throw nationalDate();
+            return Promise.reject(nationalDate());
         }
-        const existing = await this.unitOfWork.run(({ holidays }) =>
-            holidays.findByDate(workspaceId, input.date),
-        );
-        if (existing && existing.archivedAt === null) throw dateTaken();
-
-        const holiday: CompanyHoliday = existing
-            ? { ...existing, name: input.name, archivedAt: null }
-            : {
-                  id: randomUUID(),
-                  date: input.date,
-                  name: input.name,
-                  archivedAt: null,
-                  createdAt: this.clock.now(),
-              };
-        await commitHolidayChange(this.unitOfWork, workspaceId, actorId, existing, holiday);
-        return holiday;
+        return this.unitOfWork.run(async repos => {
+            const found = await repos.holidays.findByDate(workspaceId, input.date);
+            const existing = found && (await repos.holidays.lock(workspaceId, found.id));
+            if (existing?.archivedAt === null) throw dateTaken();
+            if (existing) {
+                const changes = { name: input.name, archivedAt: null };
+                return updateHoliday(repos, workspaceId, actorId, existing, changes);
+            }
+            const holiday: CompanyHoliday = {
+                id: randomUUID(),
+                date: input.date,
+                name: input.name,
+                archivedAt: null,
+                createdAt: this.clock.now(),
+            };
+            await insertHoliday(repos, workspaceId, actorId, holiday);
+            return holiday;
+        });
     }
 }

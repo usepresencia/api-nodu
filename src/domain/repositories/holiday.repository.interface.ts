@@ -6,7 +6,7 @@
  * @author presencia.com.br
  */
 import type { LocalDate } from '@/domain/calendar/sao-paulo-time.js';
-import type { CompanyHoliday } from '@/domain/holidays/company-holiday.js';
+import type { CompanyHoliday, HolidayChanges } from '@/domain/holidays/company-holiday.js';
 
 /** Token de injeção do `IHolidayRepository`. */
 export const HOLIDAY_REPOSITORY = Symbol('IHolidayRepository');
@@ -20,14 +20,16 @@ export interface IHolidayRepository {
     ): Promise<CompanyHoliday[]>;
     /** Feriado da empresa pelo id, ou nulo (inclusive se o id é de outra empresa). */
     findById(workspaceId: string, id: string): Promise<CompanyHoliday | null>;
+    /** Como `findById`, travando a linha até o fim da transação. */
+    lock(workspaceId: string, id: string): Promise<CompanyHoliday | null>;
     /** Feriado da empresa na data, o ativo antes do arquivado, ou nulo. */
     findByDate(workspaceId: string, date: LocalDate): Promise<CompanyHoliday | null>;
     /** Grava um feriado novo; falha se a data já tem um feriado ativo na empresa. */
     insert(workspaceId: string, holiday: CompanyHoliday): Promise<void>;
     /**
-     * Grava nome e arquivamento de um feriado da empresa.
+     * Grava só os campos informados de um feriado da empresa.
      *
      * @throws Error se o feriado não é da empresa
      */
-    save(workspaceId: string, holiday: CompanyHoliday): Promise<void>;
+    update(workspaceId: string, id: string, changes: HolidayChanges): Promise<void>;
 }

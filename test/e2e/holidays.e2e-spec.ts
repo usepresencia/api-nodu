@@ -169,6 +169,44 @@ describe('Rotas /holidays', () => {
         expect(await prisma.holiday.count()).toBe(1);
     });
 
+    it('incluir ao mesmo tempo numa data arquivada: um desarquiva, os outros recebem 409', async () => {
+        const id = (
+            (await create({ date: '2026-12-24', name: 'Véspera' }).expect(201)).body as HolidayBody
+        ).id as string;
+        await action(id, 'archive').expect(200);
+        const results = await Promise.all(
+            Array.from({ length: 5 }, (_, i) =>
+                create({ date: '2026-12-24', name: `Véspera ${i}` }),
+            ),
+        );
+        const statuses = results.map(r => r.status).sort();
+        expect(statuses.filter(s => s === 201)).toHaveLength(1);
+        expect(statuses.filter(s => s === 409)).toHaveLength(4);
+        expect(await prisma.holiday.count()).toBe(1);
+    });
+
+    it('renomear e arquivar ao mesmo tempo mantém as duas mudanças', async () => {
+        for (let round = 0; round < 5; round += 1) {
+            await resetDatabase(prisma);
+            const id = (
+                (await create({ date: '2026-12-24', name: 'Véspera' }).expect(201))
+                    .body as HolidayBody
+            ).id as string;
+            await Promise.all([
+                http()
+                    .patch(`/api/v1/holidays/${id}`)
+                    .set('Authorization', owner)
+                    .send({ name: 'Véspera de Natal' })
+                    .expect(200),
+                action(id, 'archive').expect(200),
+            ]);
+            expect(await prisma.holiday.findUniqueOrThrow({ where: { id } })).toMatchObject({
+                name: 'Véspera de Natal',
+                archivedAt: expect.any(Date) as Date,
+            });
+        }
+    });
+
     it.each([['A'], ['x'.repeat(61)], [''], [42]])(
         'nome inválido (%s) responde 400',
         async name => {

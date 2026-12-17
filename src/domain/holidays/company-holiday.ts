@@ -14,3 +14,6 @@ export type CompanyHoliday = {
     archivedAt: Date | null;
     createdAt: Date;
 };
+
+/** Campos de um feriado que mudam depois de incluído. */
+export type HolidayChanges = Partial<Pick<CompanyHoliday, 'name' | 'archivedAt'>>;

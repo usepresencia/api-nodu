@@ -4,10 +4,9 @@
  * @module archive-holiday.service
  * @author presencia.com.br
  */
-import { commitHolidayChange } from '@/application/holidays/commit-holiday-change.js';
+import { changeHoliday } from '@/application/holidays/commit-holiday-change.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import type { CompanyHoliday } from '@/domain/holidays/company-holiday.js';
-import { holidayNotFound } from '@/domain/holidays/holiday.errors.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -24,14 +23,10 @@ export class ArchiveHolidayService {
      *
      * @throws DomainError `NOT_FOUND` se a empresa não tem o feriado
      */
-    async execute(workspaceId: string, actorId: string, id: string): Promise<CompanyHoliday> {
-        const before = await this.unitOfWork.run(({ holidays }) =>
-            holidays.findById(workspaceId, id),
+    execute(workspaceId: string, actorId: string, id: string): Promise<CompanyHoliday> {
+        const now = this.clock.now();
+        return changeHoliday(this.unitOfWork, workspaceId, actorId, id, before =>
+            Promise.resolve(before.archivedAt ? null : { archivedAt: now }),
         );
-        if (!before) throw holidayNotFound();
-        if (before.archivedAt) return before;
-        const after = { ...before, archivedAt: this.clock.now() };
-        await commitHolidayChange(this.unitOfWork, workspaceId, actorId, before, after);
-        return after;
     }
 }

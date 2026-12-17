@@ -5,7 +5,7 @@
  * @author presencia.com.br
  */
 import type { LocalDate } from '@/domain/calendar/sao-paulo-time.js';
-import type { CompanyHoliday } from '@/domain/holidays/company-holiday.js';
+import type { CompanyHoliday, HolidayChanges } from '@/domain/holidays/company-holiday.js';
 import { dateTaken } from '@/domain/holidays/holiday.errors.js';
 import type { IHolidayRepository } from '@/domain/repositories/holiday.repository.interface.js';
 import { toDateColumn, toDomain } from '@/infrastructure/persistence/holiday.prisma.mapper.js';
@@ -50,6 +50,12 @@ export class HolidayPrismaRepository implements IHolidayRepository {
         return row ? toDomain(row) : null;
     }
 
+    async lock(workspaceId: string, id: string): Promise<CompanyHoliday | null> {
+        await this.db
+            .$queryRaw`SELECT id FROM holidays WHERE id = ${id}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
+        return this.findById(workspaceId, id);
+    }
+
     async findByDate(workspaceId: string, date: LocalDate): Promise<CompanyHoliday | null> {
         const row = await this.db.holiday.findFirst({
             where: { workspaceId, date: toDateColumn(date) },
@@ -75,12 +81,12 @@ export class HolidayPrismaRepository implements IHolidayRepository {
         }
     }
 
-    async save(workspaceId: string, holiday: CompanyHoliday): Promise<void> {
+    async update(workspaceId: string, id: string, changes: HolidayChanges): Promise<void> {
         let count: number;
         try {
             ({ count } = await this.db.holiday.updateMany({
-                where: { id: holiday.id, workspaceId },
-                data: { name: holiday.name, archivedAt: holiday.archivedAt },
+                where: { id, workspaceId },
+                data: changes,
             }));
         } catch (error) {
             throw concurrentDate(error);
