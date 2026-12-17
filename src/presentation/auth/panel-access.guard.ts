@@ -6,7 +6,7 @@
  */
 import { canSeeFinancial, meetsLevel, panelLevel } from '@/domain/access/access.policy.js';
 import type { Role } from '@/domain/access/role.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
+import { DomainError, FORBIDDEN_MESSAGE } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import type { AuthenticatedRequest } from '@/presentation/auth/auth-request.types.js';
@@ -18,8 +18,6 @@ import {
 import { REQUIRED_ROLES_KEY } from '@/presentation/auth/require-roles.decorator.js';
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-
-const DENIED = 'Você não tem acesso a esta funcionalidade.';
 
 /** Nega com 403 quem não tem o nível no painel, o acesso ao financeiro ou o papel exigidos. */
 @Injectable()
@@ -44,13 +42,13 @@ export class PanelAccessGuard implements CanActivate {
 
         const profile = context.switchToHttp().getRequest<AuthenticatedRequest>().profile;
         if (panel && !this.hasPanel(profile, panel)) {
-            throw new DomainError(ErrorCode.PANEL_FORBIDDEN, DENIED);
+            throw new DomainError(ErrorCode.PANEL_FORBIDDEN, FORBIDDEN_MESSAGE);
         }
         if (financial && !(profile && canSeeFinancial(profile.roles, profile.hiddenScreens))) {
-            throw new DomainError(ErrorCode.FINANCIAL_FORBIDDEN, DENIED);
+            throw new DomainError(ErrorCode.FINANCIAL_FORBIDDEN, FORBIDDEN_MESSAGE);
         }
         if (roles && !(profile && roles.some(role => profile.roles.includes(role)))) {
-            throw new DomainError(ErrorCode.FORBIDDEN, DENIED);
+            throw new DomainError(ErrorCode.FORBIDDEN, FORBIDDEN_MESSAGE);
         }
         return true;
     }

@@ -6,6 +6,7 @@
  */
 import type { Env } from '@/config/env.schema.js';
 import type { IAccessTokenVerifier, VerifiedPerson } from '@/domain/auth/access-token.gateway.js';
+import { FORBIDDEN_MESSAGE } from '@/domain/errors/domain-error.js';
 import { parseWorkspaceId } from '@/domain/workspace/workspace-id.js';
 import { membershipsFrom } from '@/infrastructure/auth/memberships-claim.js';
 import {
@@ -78,7 +79,7 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
             );
         }
         if (error.code === 'INSUFFICIENT_SCOPE') {
-            return new ForbiddenException('Você não tem acesso a esta funcionalidade.');
+            return new ForbiddenException(FORBIDDEN_MESSAGE);
         }
         return new UnauthorizedException('Entre novamente para continuar.');
     }

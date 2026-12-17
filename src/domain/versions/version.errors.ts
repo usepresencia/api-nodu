@@ -4,7 +4,7 @@
  * @module version.errors
  * @author presencia.com.br
  */
-import { DomainError } from '@/domain/errors/domain-error.js';
+import { DomainError, FORBIDDEN_MESSAGE } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
 /** A versão lida não é mais a atual: outra gravação veio antes. */
@@ -21,5 +21,4 @@ export const versionNotFound = () => new DomainError(ErrorCode.NOT_FOUND, 'Vers�
 export const subjectNotFound = () => new DomainError(ErrorCode.NOT_FOUND, 'Item não encontrado.');
 
 /** A pessoa não tem papel para gravar o assunto. */
-export const subjectWriteForbidden = () =>
-    new DomainError(ErrorCode.FORBIDDEN, 'Você não tem acesso a esta funcionalidade.');
+export const subjectWriteForbidden = () => new DomainError(ErrorCode.FORBIDDEN, FORBIDDEN_MESSAGE);
