@@ -7,6 +7,7 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { CORRELATION_HEADER } from '@/presentation/common/correlation-id.js';
+import { errorLogEntry } from '@/presentation/common/request-log.js';
 import { classifyException } from '@/presentation/errors/exception-classifier.js';
 import { RateLimitExceededException } from '@/presentation/errors/rate-limit-exceeded.exception.js';
 import {
@@ -53,10 +54,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         const request = http.getRequest<Request>();
         const correlationId = String(response.getHeader(CORRELATION_HEADER) ?? '');
         const { status, code } = classifyException(exception);
-        const line = `[${request.method}] ${request.url} → ${status} (${correlationId})`;
+        const entry = errorLogEntry({
+            correlationId,
+            method: request.method,
+            route: request.originalUrl || request.url,
+            status,
+            code,
+            error: exception,
+        });
 
         if (status >= 500) {
-            this.logger.error(line, exception instanceof Error ? exception.stack : exception);
+            this.logger.error('Falha ao processar a requisição', entry);
             const message =
                 code === ErrorCode.SERVICE_UNAVAILABLE
                     ? clientDetails(exception).message
@@ -64,7 +72,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
             response.status(status).json({ statusCode: status, code, message, correlationId });
             return;
         }
-        this.logger.warn(`${line} ${code}`);
+        this.logger.warn('Requisição recusada', entry);
         if (exception instanceof RateLimitExceededException) {
             response.setHeader('Retry-After', String(exception.retryAfterSeconds));
         }

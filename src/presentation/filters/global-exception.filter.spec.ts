@@ -11,8 +11,10 @@ import { GlobalExceptionFilter } from '@/presentation/filters/global-exception.f
 import {
     type ArgumentsHost,
     BadRequestException,
+    Logger,
     ServiceUnavailableException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 function fakeHost() {
     const json = vi.fn();
@@ -28,7 +30,8 @@ function fakeHost() {
 
 describe('GlobalExceptionFilter', () => {
     beforeEach(() => {
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     });
 
     it('RNF-007: em erro 500 não expõe a mensagem interna', () => {
@@ -110,5 +113,47 @@ describe('GlobalExceptionFilter', () => {
             message: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
             correlationId: 'corr-1234',
         });
+    });
+
+    it('erro do Prisma responde a mensagem genérica, sem SQL, tabela nem pilha', () => {
+        const { host, status, json } = fakeHost();
+        const error = new Prisma.PrismaClientKnownRequestError(
+            'Invalid `prisma.profile.create()` invocation: INSERT INTO "profiles" failed',
+            { code: 'P2002', clientVersion: 'test' },
+        );
+        new GlobalExceptionFilter().catch(error, host);
+
+        expect(status).toHaveBeenCalledWith(500);
+        const body = JSON.stringify(json.mock.calls[0]?.[0]);
+        expect(body).toContain('Não foi possível concluir esta operação.');
+        for (const leak of ['INSERT', 'profiles', 'prisma', 'P2002', 'at ']) {
+            expect(body).not.toContain(leak);
+        }
+    });
+
+    it('registra errorLogEntry: 5xx em error com name e stack, 4xx em warn sem pilha, rota sem query', () => {
+        const error = vi.spyOn(Logger.prototype, 'error');
+        const warn = vi.spyOn(Logger.prototype, 'warn');
+        error.mockClear();
+        warn.mockClear();
+        const first = fakeHost();
+        new GlobalExceptionFilter().catch(new TypeError('x'), first.host);
+        const second = fakeHost();
+        new GlobalExceptionFilter().catch(new BadRequestException('ruim'), second.host);
+
+        expect(error).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({
+                correlationId: 'corr-1234',
+                method: 'GET',
+                route: '/api/v1/x',
+                status: 500,
+                name: 'TypeError',
+                stack: expect.stringContaining('TypeError: x') as unknown,
+            }),
+        );
+        const warned = warn.mock.calls[0]?.[1] as Record<string, unknown>;
+        expect(warned).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+        expect(warned).not.toHaveProperty('stack');
     });
 });
