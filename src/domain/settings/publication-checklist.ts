@@ -9,7 +9,8 @@ import { settingInvalid } from '@/domain/settings/settings.errors.js';
 /** Item do checklist; o código nunca muda depois de criado. */
 export type ChecklistItem = { id: string; name: string };
 
-const MAX_CODE_LENGTH = 40;
+/** Tamanho máximo do código de um item. */
+export const MAX_CODE_LENGTH = 40;
 
 const toCode = (text: string): string =>
     text

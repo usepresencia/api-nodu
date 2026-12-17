@@ -52,17 +52,27 @@ describe('SETTINGS.business_hours', () => {
 
 describe('SETTINGS.publication_checklist', () => {
     it('traz os 7 itens padrão do legado, na ordem', () => {
-        const items = SETTINGS.publication_checklist.defaultValue({ workspaceName: 'X' });
-        expect(items.map(item => item.id)).toEqual([
-            'dominio',
-            'ssl',
-            'whatsapp',
-            'servicos',
-            'formulario',
-            'pixel',
-            'velocidade',
+        expect(SETTINGS.publication_checklist.defaultValue({ workspaceName: 'X' })).toEqual([
+            { id: 'dominio', name: 'Domínio apontado e site no ar' },
+            { id: 'ssl', name: 'SSL ativo (cadeado)' },
+            { id: 'whatsapp', name: 'WhatsApp visível no topo' },
+            { id: 'servicos', name: 'Serviços e endereço visíveis' },
+            { id: 'formulario', name: 'Formulário testado e chegando' },
+            { id: 'pixel', name: 'Pixel e analytics instalados (Performance confere)' },
+            { id: 'velocidade', name: 'Abre rápido no celular' },
         ]);
-        expect(items[1].name).toBe('SSL ativo (cadeado)');
+    });
+
+    it('recusa código repetido e código com mais de 40 caracteres', () => {
+        const { schema } = SETTINGS.publication_checklist;
+        expect(
+            schema.safeParse([
+                { id: 'ssl', name: 'SSL ativo' },
+                { id: 'ssl', name: 'Cadeado' },
+            ]).success,
+        ).toBe(false);
+        expect(schema.safeParse([{ id: 'a'.repeat(41), name: 'Nome' }]).success).toBe(false);
+        expect(schema.safeParse([{ id: 'a'.repeat(40), name: 'Nome' }]).success).toBe(true);
     });
 });
 

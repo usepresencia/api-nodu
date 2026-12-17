@@ -7,7 +7,7 @@
 import type { Role } from '@/domain/access/role.js';
 import type { BusinessHours } from '@/domain/calendar/business-calendar.js';
 import { defaultBrand, type Brand } from '@/domain/settings/brand.js';
-import type { ChecklistItem } from '@/domain/settings/publication-checklist.js';
+import { MAX_CODE_LENGTH, type ChecklistItem } from '@/domain/settings/publication-checklist.js';
 import { z } from 'zod';
 
 /** Chaves de configuração registradas. */
@@ -36,8 +36,11 @@ const brandSchema = z.object({
 });
 
 const checklistSchema = z
-    .array(z.object({ id: z.string().min(1), name: z.string().min(1) }))
-    .min(1);
+    .array(z.object({ id: z.string().min(1).max(MAX_CODE_LENGTH), name: z.string().min(1) }))
+    .min(1)
+    .refine(items => new Set(items.map(item => item.id)).size === items.length, {
+        message: 'Cada item do checklist precisa de um código próprio.',
+    });
 
 const hoursSchema = z.object({ start: TIME, end: TIME }).refine(hours => hours.start < hours.end, {
     message: 'O início do expediente deve ser anterior ao fim.',
