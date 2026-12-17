@@ -311,6 +311,26 @@ describe('repositórios de configurações', () => {
             ).toEqual([]);
         });
 
+        it('lock trava o feriado até o fim da transação: outra gravação espera', async () => {
+            const h = holiday('2026-01-20', 'São Sebastião');
+            await holidays.insert(WS, h);
+            const order: string[] = [];
+            let locked!: () => void;
+            const isLocked = new Promise<void>(resolve => (locked = resolve));
+            const holder = unitOfWork.run(async repos => {
+                expect(await repos.holidays.lock(WS, h.id)).toEqual(h);
+                locked();
+                await new Promise(resolve => setTimeout(resolve, 200));
+                order.push('lock');
+            });
+            await isLocked;
+            await prisma.holiday.update({ where: { id: h.id }, data: { name: 'Outro' } });
+            order.push('update');
+            await holder;
+            expect(order).toEqual(['lock', 'update']);
+            expect(await holidays.lock(OTHER_WS, h.id)).toBeNull();
+        });
+
         it('não grava feriado de outra empresa', async () => {
             const h = holiday('2026-01-20', 'São Sebastião');
             await holidays.insert(WS, h);
@@ -387,6 +407,26 @@ describe('repositórios de configurações', () => {
             );
             await rules.setArchivedAt(WS, r.id, null);
             expect(await rules.findById(WS, r.id)).toEqual(r);
+        });
+
+        it('lock trava a regra até o fim da transação: outra gravação espera', async () => {
+            const r = rule('Lembrete');
+            await rules.insert(WS, r);
+            const order: string[] = [];
+            let locked!: () => void;
+            const isLocked = new Promise<void>(resolve => (locked = resolve));
+            const holder = unitOfWork.run(async repos => {
+                expect(await repos.deadlineRules.lock(WS, r.id)).toEqual(r);
+                locked();
+                await new Promise(resolve => setTimeout(resolve, 200));
+                order.push('lock');
+            });
+            await isLocked;
+            await prisma.deadlineRule.update({ where: { id: r.id }, data: { name: 'Outro' } });
+            order.push('update');
+            await holder;
+            expect(order).toEqual(['lock', 'update']);
+            expect(await rules.lock(OTHER_WS, r.id)).toBeNull();
         });
 
         it('recusa deslocamento zero gravado direto no banco', async () => {

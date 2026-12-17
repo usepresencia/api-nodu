@@ -16,6 +16,8 @@ export interface IDeadlineRuleRepository {
     list(workspaceId: string, filter: { archived: boolean }): Promise<DeadlineRule[]>;
     /** Regra da empresa pelo id, ou nulo (inclusive se o id é de outra empresa). */
     findById(workspaceId: string, id: string): Promise<DeadlineRule | null>;
+    /** Como `findById`, travando a linha até o fim da transação. */
+    lock(workspaceId: string, id: string): Promise<DeadlineRule | null>;
     /** Grava uma regra nova na empresa. */
     insert(workspaceId: string, rule: DeadlineRule): Promise<void>;
     /**

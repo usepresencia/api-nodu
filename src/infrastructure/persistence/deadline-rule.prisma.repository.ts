@@ -27,6 +27,12 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
         return row ? toDomain(row) : null;
     }
 
+    async lock(workspaceId: string, id: string): Promise<DeadlineRule | null> {
+        await this.db
+            .$queryRaw`SELECT id FROM deadline_rules WHERE id = ${id}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
+        return this.findById(workspaceId, id);
+    }
+
     async insert(workspaceId: string, rule: DeadlineRule): Promise<void> {
         await this.db.deadlineRule.create({
             data: {

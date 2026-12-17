@@ -44,7 +44,7 @@ export async function insertDeadlineRule(
 }
 
 /**
- * Numa só transação, lê a regra, grava só o arquivamento (nulo desarquiva) e audita; se ela já está
+ * Numa só transação, trava e lê a regra, grava só o arquivamento (nulo desarquiva) e audita; se ela já está
  * no estado pedido, devolve sem gravar. Valor e versão nunca são regravados aqui.
  *
  * @throws DomainError `NOT_FOUND` se a empresa não tem a regra
@@ -57,7 +57,7 @@ export function setDeadlineRuleArchivedAt(
     archivedAt: Date | null,
 ): Promise<DeadlineRule> {
     return unitOfWork.run(async ({ deadlineRules, audit }) => {
-        const before = await deadlineRules.findById(workspaceId, id);
+        const before = await deadlineRules.lock(workspaceId, id);
         if (!before) throw deadlineRuleNotFound();
         if ((before.archivedAt === null) === (archivedAt === null)) return before;
         const after = { ...before, archivedAt };

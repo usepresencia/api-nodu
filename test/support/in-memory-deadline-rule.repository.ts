@@ -27,6 +27,10 @@ export class InMemoryDeadlineRuleRepository implements IDeadlineRuleRepository {
         return Promise.resolve(row ? { ...row.rule } : null);
     }
 
+    lock(workspaceId: string, id: string): Promise<DeadlineRule | null> {
+        return this.findById(workspaceId, id);
+    }
+
     insert(workspaceId: string, rule: DeadlineRule): Promise<void> {
         this.rows.push({ workspaceId, rule: { ...rule } });
         return Promise.resolve();
