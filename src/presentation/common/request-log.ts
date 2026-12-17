@@ -26,10 +26,11 @@ function framesOnly(error: Error): string {
     const candidates = error.message
         ? [`${error.name}: ${error.message}`]
         : [`${error.name}: `, error.name];
-    const header = candidates.find(h => stack.startsWith(h));
-    if (header !== undefined) {
+    for (const header of candidates) {
+        if (!stack.startsWith(header)) continue;
         const rest = stack.slice(header.length);
-        return rest.startsWith('\n') ? rest.slice(1) : rest;
+        if (rest === '') return '';
+        if (rest.startsWith('\n')) return rest.slice(1);
     }
     const lines = stack.split('\n');
     const first = lines.findIndex(line => /^\s+at\s/.test(line));

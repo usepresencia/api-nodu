@@ -93,4 +93,12 @@ describe('errorLogEntry', () => {
         const entry = errorLogEntry({ ...base, status: 500, error });
         expect(entry.stack).toBe('    at a (b.js:1:1)');
     });
+
+    it('mensagem alterada depois da criação não vaza o trecho que sobra da pilha', () => {
+        const error = new Error('abc');
+        error.stack = 'Error: abc segredo\n    at a (b.js:1:1)';
+        const entry = errorLogEntry({ ...base, status: 500, error });
+        expect(String(entry.stack)).not.toContain('segredo');
+        expect(String(entry.stack)).toMatch(/^\s+at /);
+    });
 });
