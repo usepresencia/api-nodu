@@ -16,7 +16,14 @@ export interface ErrorLogInput {
     error?: unknown;
 }
 
-/** Monta a entrada de log; `name` e `stack` do erro entram só em 5xx. */
+/** Só os frames da pilha: descarta o cabeçalho `Nome: mensagem`, que pode ter segredo. */
+function framesOnly(stack: string | undefined): string {
+    const lines = (stack ?? '').split('\n');
+    const first = lines.findIndex(line => /^\s+at\s/.test(line));
+    return first === -1 ? '' : lines.slice(first).join('\n');
+}
+
+/** Monta a entrada de log; `name` e os frames da pilha (sem a mensagem) entram só em 5xx. */
 export function errorLogEntry(input: ErrorLogInput): Record<string, unknown> {
     const entry: Record<string, unknown> = {
         correlationId: input.correlationId,
@@ -27,7 +34,7 @@ export function errorLogEntry(input: ErrorLogInput): Record<string, unknown> {
     };
     if (input.status >= 500 && input.error instanceof Error) {
         entry.name = input.error.name;
-        entry.stack = input.error.stack;
+        entry.stack = framesOnly(input.error.stack);
     }
     return entry;
 }

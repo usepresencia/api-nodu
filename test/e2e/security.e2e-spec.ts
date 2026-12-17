@@ -64,7 +64,7 @@ class FailingController {
     @Public()
     @Post('boom')
     boom(): never {
-        throw new Error('falha com token abc.def.ghi');
+        throw new Error('falha com segredo exceptionsecret');
     }
 }
 
@@ -207,9 +207,15 @@ describe('Segurança da api', () => {
             status: 500,
             name: 'Error',
         });
-        const withoutStack = JSON.stringify({ ...parsed, stack: undefined });
-        for (const secret of ['abc.def.ghi', 'cookiesecret', 'bodysecret', 'querysecret']) {
-            expect(withoutStack).not.toContain(secret);
+        expect(parsed.message).toBe('Falha ao processar a requisição');
+        for (const secret of [
+            'abc.def.ghi',
+            'cookiesecret',
+            'bodysecret',
+            'querysecret',
+            'exceptionsecret',
+        ]) {
+            expect(line).not.toContain(secret);
         }
     });
 });

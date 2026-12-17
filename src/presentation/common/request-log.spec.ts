@@ -40,7 +40,18 @@ describe('errorLogEntry', () => {
     it('em 5xx acrescenta name e stack do erro; em 4xx não', () => {
         const error = new TypeError('falha interna');
         const entry5xx = errorLogEntry({ ...base, status: 500, code: 'INTERNAL_ERROR', error });
-        expect(entry5xx).toMatchObject({ name: 'TypeError', stack: error.stack });
+        expect(entry5xx).toMatchObject({ name: 'TypeError' });
+        expect(entry5xx.stack).toEqual(expect.stringContaining('at '));
         expect(errorLogEntry({ ...base, error })).not.toHaveProperty('stack');
+    });
+
+    it('em 5xx a pilha não repete a mensagem do erro, nem de várias linhas', () => {
+        const error = new Error('senha=hunter2\ntoken=abc.def');
+        const entry = errorLogEntry({ ...base, status: 500, code: 'INTERNAL_ERROR', error });
+        const line = JSON.stringify(entry);
+        expect(line).not.toContain('hunter2');
+        expect(line).not.toContain('abc.def');
+        expect(entry.name).toBe('Error');
+        expect(String(entry.stack)).toMatch(/^\s*at /);
     });
 });

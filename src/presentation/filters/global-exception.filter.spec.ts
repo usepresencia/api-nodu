@@ -149,7 +149,7 @@ describe('GlobalExceptionFilter', () => {
                 route: '/api/v1/x',
                 status: 500,
                 name: 'TypeError',
-                stack: expect.stringContaining('TypeError: x') as unknown,
+                stack: expect.stringContaining('    at ') as unknown,
             }),
         );
         const warned = warn.mock.calls[0]?.[1] as Record<string, unknown>;
