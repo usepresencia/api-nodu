@@ -21,7 +21,10 @@ import { Inject, Injectable } from '@nestjs/common';
 
 const NO_WORKSPACE_NAME = { workspaceName: '' };
 
-/** Monta o `BusinessCalendar` da empresa para o ano anterior, o atual e o seguinte. */
+/** Anos à frente cobertos: o maior prazo (999 dias úteis) passa de 4 anos com muitos feriados. */
+const YEARS_AHEAD = 5;
+
+/** Monta o `BusinessCalendar` da empresa do ano anterior até cinco anos à frente. */
 @Injectable()
 export class WorkspaceCalendarService {
     constructor(
@@ -36,12 +39,13 @@ export class WorkspaceCalendarService {
         const [own, row] = await Promise.all([
             this.holidays.list(workspaceId, {
                 from: `${year - 1}-01-01`,
-                to: `${year + 1}-12-31`,
+                to: `${year + YEARS_AHEAD}-12-31`,
                 archived: false,
             }),
             this.settings.find(workspaceId, 'business_hours'),
         ]);
-        const national = [year - 1, year, year + 1].flatMap(nationalHolidays);
+        const years = Array.from({ length: YEARS_AHEAD + 2 }, (_, i) => year - 1 + i);
+        const national = years.flatMap(nationalHolidays);
         return new BusinessCalendar(
             [...national, ...own].map(holiday => holiday.date),
             settingValue(row, 'business_hours', NO_WORKSPACE_NAME),

@@ -43,14 +43,38 @@ describe('WorkspaceCalendarService', () => {
         expect(calendar.addBusinessHours(at('2026-12-23', 16), 2)).toEqual(at('2026-12-28', 10));
     });
 
-    it('sem expediente gravado usa o padrão 08:00 a 18:00 e inclui os nacionais do ano anterior ao seguinte', async () => {
+    it('sem expediente gravado usa o padrão 08:00 a 18:00 e inclui os nacionais do ano anterior a cinco anos à frente', async () => {
         const { service } = setup();
         const calendar = await service.forWorkspace(WS);
         expect(calendar.addBusinessHours(at('2026-12-23', 16), 3)).toEqual(at('2026-12-24', 9));
         expect(calendar.isBusinessDay('2025-12-25')).toBe(false);
         expect(calendar.isBusinessDay('2027-11-15')).toBe(false);
+        expect(calendar.isBusinessDay('2031-11-20')).toBe(false);
         expect(calendar.isBusinessDay('2024-12-25')).toBe(true);
-        expect(calendar.isBusinessDay('2028-04-21')).toBe(true);
+        expect(calendar.isBusinessDay('2032-04-21')).toBe(true);
+    });
+
+    it('o maior prazo em dias úteis criado em dezembro ainda pula os feriados do ano em que vence', async () => {
+        const { holidays, service } = setup();
+        await holidays.insert(WS, holiday('h1', '2030-11-25'));
+        const calendar = await service.forWorkspace(WS);
+        const due = calendar.addBusinessDays(at('2026-12-17', 9), 999);
+        expect(due.getTime()).toBeGreaterThan(at('2030-11-25', 9).getTime());
+        expect(calendar.isBusinessDay('2030-11-25')).toBe(false);
+    });
+
+    it('na virada do ano em São Paulo usa o ano local, não o de UTC', async () => {
+        const holidays = new InMemoryHolidayRepository();
+        const newYearUtc = { now: () => new Date('2027-01-01T02:30:00.000Z') };
+        const service = new WorkspaceCalendarService(
+            holidays,
+            new InMemorySettingRepository(),
+            newYearUtc,
+        );
+        await holidays.insert(WS, holiday('h1', '2025-12-26'));
+        const calendar = await service.forWorkspace(WS);
+        expect(calendar.isBusinessDay('2025-12-25')).toBe(false);
+        expect(calendar.isBusinessDay('2025-12-26')).toBe(false);
     });
 
     it('ignora feriados arquivados e os de outra empresa', async () => {
