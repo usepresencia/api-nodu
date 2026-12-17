@@ -141,6 +141,17 @@ describe('commitVersionedChange', () => {
         expect(audit.entries).toHaveLength(1);
     });
 
+    it('confere a versão lida pelo recurso, sem reler o histórico', async () => {
+        const { versions, resource, commit } = setup();
+        resource.seed(WS, subject, 'v4', 4);
+        const latest = vi.spyOn(versions, 'latest');
+        await expect(commit({ expectedVersion: 0, value: { a: 1 } })).rejects.toMatchObject({
+            code: 'CONFLICT',
+        });
+        expect(await commit({ expectedVersion: 4, value: { a: 1 } })).toBe(5);
+        expect(latest).not.toHaveBeenCalled();
+    });
+
     it('falha da auditoria desfaz o valor e a versão: tudo na mesma transação', async () => {
         const { versions, resource, audit, commit } = setup();
         vi.spyOn(audit, 'append').mockRejectedValueOnce(new Error('banco caiu'));

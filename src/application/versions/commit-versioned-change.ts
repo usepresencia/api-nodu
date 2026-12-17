@@ -42,10 +42,10 @@ export async function commitVersionedChange(
     const { workspaceId, actorId, subject, value, restoredFrom, resource } = input;
     const key = subjectKey(subject);
     return deps.unitOfWork.run(async repos => {
-        if (!(await resource.current(repos, workspaceId, subject))) throw subjectNotFound();
-        const current = await repos.versions.latest(workspaceId, key);
-        if (current !== input.expectedVersion) throw versionConflict();
-        const version = current + 1;
+        const current = await resource.current(repos, workspaceId, subject);
+        if (!current) throw subjectNotFound();
+        if (current.version !== input.expectedVersion) throw versionConflict();
+        const version = current.version + 1;
         const now = deps.clock.now();
         const entry = await resource.write(
             repos,
