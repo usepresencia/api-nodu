@@ -15,6 +15,7 @@ import type { Product } from '@/domain/products/product.js';
 
 const snapshot = (product: Product) => ({
     code: product.code,
+    name: product.name,
     priceCents: product.priceCents,
     active: product.active,
 });
@@ -46,7 +47,7 @@ export const PRODUCT_RESOURCE: VersionedResource<{ kind: 'product'; code: string
             entity: 'product',
             entityId: product.id,
             before: snapshot(product),
-            after: { code: product.code, ...next },
+            after: { code: product.code, name: product.name, ...next },
         });
     },
 };

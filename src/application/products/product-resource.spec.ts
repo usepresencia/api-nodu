@@ -70,8 +70,8 @@ describe('PRODUCT_RESOURCE', () => {
             entity: 'product',
             entityId: before?.id,
             action: 'update',
-            before: { code: 'visao', priceCents: null, active: true },
-            after: { code: 'visao', priceCents: 99700, active: false },
+            before: { code: 'visao', name: before?.name, priceCents: null, active: true },
+            after: { code: 'visao', name: before?.name, priceCents: 99700, active: false },
         });
     });
 
