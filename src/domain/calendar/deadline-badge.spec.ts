@@ -34,6 +34,17 @@ describe('deadlineBadge', () => {
         });
     });
 
+    it('vencida e bloqueada é Atrasado', () => {
+        expect(deadlineBadge({ status: 'bloqueado', dueOn: '2026-11-13' }, today).id).toBe(
+            'atrasado',
+        );
+    });
+
+    it('devolve um selo que não pode ser alterado', () => {
+        const badge = deadlineBadge({ status: 'feito', dueOn: null }, today);
+        expect(Object.isFrozen(badge)).toBe(true);
+    });
+
     it('vencendo hoje é Vence hoje', () => {
         expect(deadlineBadge({ status: 'em_andamento', dueOn: today }, today)).toEqual({
             id: 'hoje',

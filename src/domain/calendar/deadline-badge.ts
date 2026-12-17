@@ -15,22 +15,23 @@ export type DeadlineBadge = {
     label: string;
 };
 
-const BADGES = {
-    concluido: { id: 'concluido', label: 'Concluído' },
-    atrasado: { id: 'atrasado', label: 'Atrasado' },
-    hoje: { id: 'hoje', label: 'Vence hoje' },
-    no_prazo: { id: 'no_prazo', label: 'No prazo' },
-    pausado: { id: 'pausado', label: 'Aguardando o cliente (prazo pausado)' },
-    sem_prazo: { id: 'sem_prazo', label: 'Sem prazo' },
-} as const satisfies Record<DeadlineBadge['id'], DeadlineBadge>;
+const badge = (id: DeadlineBadge['id'], label: string): Readonly<DeadlineBadge> =>
+    Object.freeze({ id, label });
 
-/**
- * Calcula o selo do prazo de uma etapa; o atraso do cliente pausa o prazo em vez de contar como atraso da equipe.
- */
+const BADGES = {
+    concluido: badge('concluido', 'Concluído'),
+    atrasado: badge('atrasado', 'Atrasado'),
+    hoje: badge('hoje', 'Vence hoje'),
+    no_prazo: badge('no_prazo', 'No prazo'),
+    pausado: badge('pausado', 'Aguardando o cliente (prazo pausado)'),
+    sem_prazo: badge('sem_prazo', 'Sem prazo'),
+} as const satisfies Record<DeadlineBadge['id'], Readonly<DeadlineBadge>>;
+
+/** Selo do prazo de uma etapa; vencida aguardando o cliente fica pausada, não atrasada. */
 export const deadlineBadge = (
     step: { dueOn: LocalDate | null; status: StepStatus },
     today: LocalDate,
-): DeadlineBadge => {
+): Readonly<DeadlineBadge> => {
     if (step.status === 'feito') return BADGES.concluido;
     if (step.dueOn === null) return BADGES.sem_prazo;
     if (step.dueOn < today)
