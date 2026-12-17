@@ -55,4 +55,15 @@ export class VersionPrismaRepository implements IVersionRepository {
         });
         return rows.map(toDomain);
     }
+
+    async find(
+        workspaceId: string,
+        subject: string,
+        version: number,
+    ): Promise<VersionRecord | null> {
+        const row = await this.db.settingVersion.findFirst({
+            where: { workspaceId, subject, version },
+        });
+        return row ? toDomain(row) : null;
+    }
 }

@@ -35,6 +35,11 @@ export class InMemoryVersionRepository implements IVersionRepository {
         );
     }
 
+    find(workspaceId: string, subject: string, version: number): Promise<VersionRecord | null> {
+        const record = this.records(workspaceId, subject).find(r => r.version === version);
+        return Promise.resolve(record ? { ...record } : null);
+    }
+
     /** Guarda o estado atual e devolve a função que o repõe. */
     snapshot(): () => void {
         const saved = new Map(this.rows);

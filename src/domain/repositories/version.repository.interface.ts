@@ -18,4 +18,6 @@ export interface IVersionRepository {
     append(workspaceId: string, subject: string, record: VersionRecord): Promise<void>;
     /** Versões gravadas do assunto, da mais nova para a mais antiga. */
     list(workspaceId: string, subject: string): Promise<VersionRecord[]>;
+    /** A versão `version` do assunto; nulo se não foi gravada. */
+    find(workspaceId: string, subject: string, version: number): Promise<VersionRecord | null>;
 }

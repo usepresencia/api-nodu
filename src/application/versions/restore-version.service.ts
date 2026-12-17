@@ -53,8 +53,7 @@ export class RestoreVersionService {
         const value = await this.unitOfWork.run(async repos => {
             if (!(await resource.current(repos, workspaceId, subject))) throw subjectNotFound();
             if (version === 0) return null;
-            const records = await repos.versions.list(workspaceId, subjectKey(subject));
-            const record = records.find(r => r.version === version);
+            const record = await repos.versions.find(workspaceId, subjectKey(subject), version);
             if (!record) throw versionNotFound();
             return record.value;
         });

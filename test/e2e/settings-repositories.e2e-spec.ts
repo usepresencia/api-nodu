@@ -172,6 +172,15 @@ describe('repositórios de configurações', () => {
             });
             expect(await versions.latest(OTHER_WS, 'config:brand')).toBe(0);
             expect(await versions.list(OTHER_WS, 'config:brand')).toEqual([]);
+            expect(await versions.find(WS, 'config:brand', 1)).toEqual({
+                version: 1,
+                value: { agency: 'A', contact: '' },
+                restoredFrom: null,
+                createdBy: ACTOR,
+                createdAt: now,
+            });
+            expect(await versions.find(WS, 'config:brand', 3)).toBeNull();
+            expect(await versions.find(OTHER_WS, 'config:brand', 1)).toBeNull();
         });
 
         it('a mesma versão do mesmo assunto gravada de novo responde CONFLICT, não erro cru', async () => {
