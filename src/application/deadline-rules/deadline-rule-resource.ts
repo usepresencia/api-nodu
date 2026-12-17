@@ -37,7 +37,7 @@ export const DEADLINE_RULE_RESOURCE: VersionedResource<{ kind: 'deadline_rule'; 
         const next = validateDeadlineRuleValue(rule.event, value ?? rule.defaultValue);
         const after = { ...rule, ...next, version };
         await repos.deadlineRules.save(workspaceId, after);
-        return auditOf({
+        const audit = auditOf({
             actorId,
             origin: 'user',
             entity: 'deadline_rule',
@@ -45,5 +45,6 @@ export const DEADLINE_RULE_RESOURCE: VersionedResource<{ kind: 'deadline_rule'; 
             before: deadlineRuleSnapshot(rule),
             after: deadlineRuleSnapshot(after),
         });
+        return { audit, value: value === null ? null : next };
     },
 };

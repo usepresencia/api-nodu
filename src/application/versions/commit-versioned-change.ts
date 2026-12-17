@@ -61,7 +61,7 @@ export async function commitVersionedChange<T>(
         if (current.version !== input.expectedVersion) throw versionConflict();
         const version = current.version + 1;
         const now = deps.clock.now();
-        const entry = await resource.write(
+        const written = await resource.write(
             repos,
             workspaceId,
             subject,
@@ -70,10 +70,10 @@ export async function commitVersionedChange<T>(
             version,
             now,
         );
-        await repos.audit.append(workspaceId, entry);
+        await repos.audit.append(workspaceId, written.audit);
         await repos.versions.append(workspaceId, key, {
             version,
-            value,
+            value: written.value,
             restoredFrom,
             createdBy: actorId,
             createdAt: now,

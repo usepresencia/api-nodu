@@ -56,7 +56,15 @@ describe('SETTING_RESOURCE', () => {
     it('a primeira gravação cria a linha e audita como inserção, com o id da linha', async () => {
         const { repos, settings } = setup();
         const value = { agency: 'Aurora', contact: 'Ana' };
-        const entry = await SETTING_RESOURCE.write(repos, WS, brand, value, 'owner-1', 1, now);
+        const { audit: entry } = await SETTING_RESOURCE.write(
+            repos,
+            WS,
+            brand,
+            value,
+            'owner-1',
+            1,
+            now,
+        );
         expect(await settings.find(WS, 'brand')).toEqual({
             key: 'brand',
             value,
@@ -77,7 +85,7 @@ describe('SETTING_RESOURCE', () => {
 
     it('grava na linha e na auditoria o valor lido pelo esquema', async () => {
         const { repos, settings } = setup();
-        const entry = await SETTING_RESOURCE.write(
+        const { audit: entry } = await SETTING_RESOURCE.write(
             repos,
             WS,
             brand,
@@ -94,8 +102,24 @@ describe('SETTING_RESOURCE', () => {
     it('gravar nulo mantém a linha com valor nulo e audita a mudança com o mesmo id', async () => {
         const { repos, settings } = setup();
         const value = { agency: 'Aurora', contact: '' };
-        const first = await SETTING_RESOURCE.write(repos, WS, brand, value, 'owner-1', 1, now);
-        const second = await SETTING_RESOURCE.write(repos, WS, brand, null, 'owner-1', 2, now);
+        const { audit: first } = await SETTING_RESOURCE.write(
+            repos,
+            WS,
+            brand,
+            value,
+            'owner-1',
+            1,
+            now,
+        );
+        const { audit: second } = await SETTING_RESOURCE.write(
+            repos,
+            WS,
+            brand,
+            null,
+            'owner-1',
+            2,
+            now,
+        );
         expect(await settings.find(WS, 'brand')).toMatchObject({ value: null, version: 2 });
         expect(second).toMatchObject({
             entityId: first.entityId,

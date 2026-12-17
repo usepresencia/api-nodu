@@ -52,6 +52,9 @@ export function subjectKey(subject: Subject): string {
     }
 }
 
+/** Resultado da gravação: a auditoria e o valor como foi gravado (nulo continua nulo). */
+export type WrittenValue = { audit: AuditEntry; value: unknown };
+
 /** Valor atual de um assunto e a versão em que está. */
 export type CurrentValue = { version: number; value: unknown };
 
@@ -76,7 +79,7 @@ export interface VersionedResource<S extends Subject = Subject> {
         subject: S,
         ctx: SettingContext,
     ): Promise<unknown>;
-    /** Grava o valor (ou nulo) como a versão informada, no instante `now`, e devolve a auditoria. */
+    /** Grava o valor (ou nulo) como a versão informada, no instante `now`; devolve a auditoria e o valor gravado. */
     write(
         repos: TransactionalRepositories,
         workspaceId: string,
@@ -85,7 +88,7 @@ export interface VersionedResource<S extends Subject = Subject> {
         actorId: string,
         version: number,
         now: Date,
-    ): Promise<AuditEntry>;
+    ): Promise<WrittenValue>;
 }
 
 /** Recursos registrados por tipo de assunto; tipo sem recurso não é versionado. */

@@ -93,7 +93,7 @@ export const SETTING_RESOURCE: VersionedResource<{ kind: 'config'; key: SettingK
             updatedAt: now,
             updatedBy: actorId,
         });
-        return auditOf({
+        const audit = auditOf({
             actorId,
             origin: 'user',
             entity: 'config',
@@ -101,5 +101,6 @@ export const SETTING_RESOURCE: VersionedResource<{ kind: 'config'; key: SettingK
             before: before && { key: subject.key, value: before.value },
             after: { key: subject.key, value: parsed },
         });
+        return { audit, value: parsed };
     },
 };

@@ -50,7 +50,7 @@ describe('PRODUCT_RESOURCE', () => {
     it('grava preço, uso e versão na linha e audita como atualização com o id do produto', async () => {
         const { repos, products } = await setup();
         const before = await products.findByCode(WS, 'visao');
-        const entry = await PRODUCT_RESOURCE.write(
+        const { audit: entry } = await PRODUCT_RESOURCE.write(
             repos,
             WS,
             visao,

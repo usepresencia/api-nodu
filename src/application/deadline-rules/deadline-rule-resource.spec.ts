@@ -80,7 +80,15 @@ describe('DEADLINE_RULE_RESOURCE', () => {
     it('grava o valor e a versão, sem trocar o evento, e audita como atualização', async () => {
         const { repos, subject, stalled, deadlineRules } = await setup();
         const next = { ...initial, name: 'Sem giro', offset: 3, unit: 'business_days' };
-        const entry = await DEADLINE_RULE_RESOURCE.write(repos, WS, subject, next, 'o', 1, now);
+        const { audit: entry } = await DEADLINE_RULE_RESOURCE.write(
+            repos,
+            WS,
+            subject,
+            next,
+            'o',
+            1,
+            now,
+        );
         expect(await deadlineRules.findById(WS, stalled.id)).toMatchObject({
             ...next,
             event: 'campaign_stalled',

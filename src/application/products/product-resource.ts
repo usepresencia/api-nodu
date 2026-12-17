@@ -41,7 +41,7 @@ export const PRODUCT_RESOURCE: VersionedResource<{ kind: 'product'; code: string
         if (!product) throw new Error('O produto não existe na empresa.');
         const next = value === null ? DEFAULT_PRODUCT_VALUE : parseProductValue(value);
         await repos.products.save(workspaceId, { ...product, ...next, version });
-        return auditOf({
+        const audit = auditOf({
             actorId,
             origin: 'user',
             entity: 'product',
@@ -49,5 +49,6 @@ export const PRODUCT_RESOURCE: VersionedResource<{ kind: 'product'; code: string
             before: snapshot(product),
             after: { code: product.code, name: product.name, ...next },
         });
+        return { audit, value: value === null ? null : next };
     },
 };

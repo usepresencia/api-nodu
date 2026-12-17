@@ -73,6 +73,26 @@ describe('restaurar o checklist', () => {
     });
 });
 
+describe('restaurar a marca', () => {
+    it('versão antiga com espaços: a linha e a versão nova guardam o mesmo valor aparado', async () => {
+        const { settings, versions, owner, restore } = await setup();
+        await versions.append(WS, 'config:brand', {
+            version: 1,
+            value: { agency: '  Aurora  ', contact: ' Ana ' },
+            restoredFrom: null,
+            createdBy: 'owner-1',
+            createdAt: now,
+        });
+        expect(await restore.execute(WS, owner, { kind: 'config', key: 'brand' }, 1, 1)).toBe(2);
+        const trimmed = { agency: 'Aurora', contact: 'Ana' };
+        expect((await settings.find(WS, 'brand'))?.value).toEqual(trimmed);
+        expect(await versions.find(WS, 'config:brand', 2)).toMatchObject({
+            value: trimmed,
+            restoredFrom: 1,
+        });
+    });
+});
+
 describe('SETTING_RESOURCE.write', () => {
     it('valor não nulo fora do formato da chave responde SETTING_INVALID e nada é gravado', async () => {
         const settings = new InMemorySettingRepository();

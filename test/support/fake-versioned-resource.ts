@@ -52,16 +52,15 @@ export class FakeVersionedResource implements VersionedResource {
         const before = this.values.get(this.id(workspaceId, subject)) ?? null;
         this.values.set(this.id(workspaceId, subject), { version, value });
         this.writes.push({ workspaceId, subject, value, now });
-        return Promise.resolve(
-            auditOf({
-                actorId,
-                origin: 'user',
-                entity: 'fake',
-                entityId: JSON.stringify(subject),
-                before: before && { value: before.value },
-                after: { value },
-            }),
-        );
+        const audit = auditOf({
+            actorId,
+            origin: 'user',
+            entity: 'fake',
+            entityId: JSON.stringify(subject),
+            before: before && { value: before.value },
+            after: { value },
+        });
+        return Promise.resolve({ audit, value });
     }
 
     /** Guarda o estado atual e devolve a função que o repõe. */
