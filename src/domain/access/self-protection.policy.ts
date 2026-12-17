@@ -4,9 +4,8 @@
  * @module self-protection.policy
  * @author presencia.com.br
  */
+import { selfLockout } from '@/domain/access/access.errors.js';
 import type { Role } from '@/domain/access/role.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 
 /**
@@ -21,8 +20,5 @@ export function assertNotSelfLockout(
 ): void {
     if (actorId !== target.id) return;
     if (next.roles.includes('owner') && next.active && !next.archived) return;
-    throw new DomainError(
-        ErrorCode.CONFLICT,
-        'Você não pode tirar o seu próprio acesso de proprietário.',
-    );
+    throw selfLockout();
 }

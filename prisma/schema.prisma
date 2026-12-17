@@ -26,7 +26,6 @@ model Profile {
   id               String    @id @db.Uuid
   workspaceId      String    @map("workspace_id") @db.Uuid
   authSub          String?   @map("auth_sub")
-  firebaseUid      String?   @map("firebase_uid")
   email            String
   name             String
   roles            Role[]
@@ -41,7 +40,6 @@ model Profile {
   accessLogs AccessLog[]
 
   @@unique([workspaceId, authSub])
-  @@unique([workspaceId, firebaseUid])
   @@unique([workspaceId, email])
   // Alvo da chave estrangeira composta de access_log: o acesso só aponta para perfil da mesma empresa.
   @@unique([workspaceId, id])

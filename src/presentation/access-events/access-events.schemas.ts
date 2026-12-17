@@ -20,14 +20,12 @@ const optional = (max: number) =>
 export const accessEventSchema = z
     .object({
         id: z.uuid(),
-        // Tipo novo do auth não é erro: a NODU o ignora com 204, senão o auth tentaria de novo por horas.
         type: text(64),
         occurredAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)),
         productId: text(64),
         // Empresa do evento; só os eventos da NODU precisam de UUID v4 (conferido abaixo).
         workspaceId: z.string().max(128),
         identityId: optional(128),
-        firebaseUid: optional(128),
         email: optional(320),
         name: optional(200),
         role: optional(64),

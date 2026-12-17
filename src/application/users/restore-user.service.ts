@@ -4,7 +4,7 @@
  * @module restore-user.service
  * @author presencia.com.br
  */
-import { commitProfileChange } from '@/application/users/commit-profile-change.js';
+import { commitProfileChange } from '@/application/profiles/commit-profile-change.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import { profileNotFound } from '@/domain/profiles/profile.errors.js';

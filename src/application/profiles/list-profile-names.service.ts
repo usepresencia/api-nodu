@@ -4,8 +4,7 @@
  * @module list-profile-names.service
  * @author presencia.com.br
  */
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { tooManyProfileIds } from '@/domain/profiles/profile.errors.js';
 import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
@@ -30,7 +29,7 @@ export class ListProfileNamesService {
     ): Promise<{ id: string; name: string }[]> {
         const unique = [...new Set(ids)];
         if (unique.length > MAX_IDS) {
-            throw new DomainError(ErrorCode.VALIDATION_ERROR, 'Peça no máximo 200 perfis por vez.');
+            throw tooManyProfileIds();
         }
         return this.profiles.findNames(workspaceId, unique);
     }

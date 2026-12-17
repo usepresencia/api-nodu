@@ -4,8 +4,8 @@
  * @module bearer-token.spec
  * @author presencia.com.br
  */
+import { DomainError } from '@/domain/errors/domain-error.js';
 import { extractBearerToken } from '@/presentation/auth/bearer-token.js';
-import { UnauthorizedException } from '@nestjs/common';
 
 describe('extractBearerToken', () => {
     it('devolve o token sem o prefixo', () => {
@@ -15,7 +15,7 @@ describe('extractBearerToken', () => {
     it.each([[undefined], [''], ['Basic xyz'], ['Bearer '], ['Bearer    ']])(
         'recusa cabeçalho %j',
         header => {
-            expect(() => extractBearerToken(header)).toThrow(UnauthorizedException);
+            expect(() => extractBearerToken(header)).toThrow(DomainError);
         },
     );
 });

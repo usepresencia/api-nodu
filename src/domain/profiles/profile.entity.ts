@@ -4,6 +4,7 @@
  * @module profile.entity
  * @author presencia.com.br
  */
+import { withPrimaryRole } from '@/domain/access/product-role.policy.js';
 import type { Role } from '@/domain/access/role.js';
 import type { Screen } from '@/domain/access/screen.js';
 import { parseProfileName } from '@/domain/profiles/profile-name.js';
@@ -14,7 +15,6 @@ export type ProfileProps = {
     /** Empresa (workspace) dona do perfil. */
     workspaceId: string;
     authSub: string | null;
-    firebaseUid: string | null;
     email: string;
     name: string;
     roles: Role[];
@@ -63,7 +63,6 @@ export class Profile {
         id: string;
         workspaceId: string;
         authSub: string;
-        firebaseUid: string | null;
         email: string;
         name: string;
         roles: Role[];
@@ -73,32 +72,6 @@ export class Profile {
         return new Profile(
             {
                 ...identity,
-                active: true,
-                archivedAt: null,
-                hiddenScreens: [],
-                allowedClientIds: null,
-                createdAt: now,
-                updatedAt: now,
-            },
-            false,
-        );
-    }
-
-    /** Cria o pré-cadastro de quem ainda não entrou: ativo, sem `authSub` (ligado no primeiro login). */
-    static preRegister(input: {
-        id: string;
-        workspaceId: string;
-        email: string;
-        name: string;
-        roles: Role[];
-        firebaseUid: string;
-        now: Date;
-    }): Profile {
-        const { now, ...identity } = input;
-        return new Profile(
-            {
-                ...identity,
-                authSub: null,
                 active: true,
                 archivedAt: null,
                 hiddenScreens: [],
@@ -123,9 +96,6 @@ export class Profile {
     }
     get authSub() {
         return this.props.authSub;
-    }
-    get firebaseUid() {
-        return this.props.firebaseUid;
     }
     get email() {
         return this.props.email;
@@ -166,15 +136,8 @@ export class Profile {
     }
 
     /** Liga o perfil a outra conta do login central (mesmo e-mail verificado). */
-    relink(authSub: string, firebaseUid: string | null, now: Date): void {
+    relink(authSub: string, now: Date): void {
         this.props.authSub = authSub;
-        this.props.firebaseUid = firebaseUid;
-        this.props.updatedAt = now;
-    }
-
-    /** Guarda o uid do Firebase da conta, quando o perfil ainda não o tem. */
-    attachFirebaseUid(firebaseUid: string, now: Date): void {
-        this.props.firebaseUid = firebaseUid;
         this.props.updatedAt = now;
     }
 
@@ -184,8 +147,36 @@ export class Profile {
         this.props.updatedAt = now;
     }
 
+    /** Indica um perfil ainda não persistido. */
+    isNew(): boolean {
+        return this.persisted === null;
+    }
+
+    /** Concede o papel principal e reativa o perfil. */
+    grantPrimaryRole(role: Role, now: Date): boolean {
+        const roles = withPrimaryRole(this.roles, role);
+        if (
+            this.active &&
+            roles.length === this.roles.length &&
+            roles.every((r, i) => r === this.roles[i])
+        )
+            return false;
+        this.props.roles = roles;
+        this.props.active = true;
+        this.props.updatedAt = now;
+        return true;
+    }
+
+    /** Desativa um perfil ativo. */
+    deactivate(now: Date): boolean {
+        if (!this.active) return false;
+        this.props.active = false;
+        this.props.updatedAt = now;
+        return true;
+    }
+
     /** Troca papéis, situação ativa e telas ocultas. */
-    updateAccess(
+    changeAccess(
         input: { roles: Role[]; active: boolean; hiddenScreens: Screen[] },
         now: Date,
     ): void {

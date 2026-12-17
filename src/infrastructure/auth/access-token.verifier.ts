@@ -6,16 +6,10 @@
  */
 import type { Env } from '@/config/env.schema.js';
 import type { IAccessTokenVerifier, VerifiedPerson } from '@/domain/auth/access-token.gateway.js';
-import { FORBIDDEN_MESSAGE } from '@/domain/errors/domain-error.js';
+import { authUnavailable, insufficientScope, sessionExpired } from '@/domain/auth/auth.errors.js';
 import { parseWorkspaceId } from '@/domain/workspace/workspace-id.js';
 import { membershipsFrom } from '@/infrastructure/auth/memberships-claim.js';
-import {
-    ForbiddenException,
-    Injectable,
-    Logger,
-    ServiceUnavailableException,
-    UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTokenVerifier, TokenError, type AuthenticatedPerson } from '@usepresencia/auth/api';
 
@@ -50,8 +44,7 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
     /**
      * Valida o token e devolve a pessoa autenticada.
      *
-     * @throws UnauthorizedException token recusado; ForbiddenException sem o escopo;
-     *   ServiceUnavailableException chaves do login central indisponíveis
+     * @throws DomainError token recusado, escopo insuficiente ou chaves indisponíveis
      */
     async verify(token: string): Promise<VerifiedPerson> {
         const person = await this.check(token).catch((error: unknown) => {
@@ -59,7 +52,6 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
         });
         return {
             sub: person.sub,
-            firebaseUid: person.firebaseUid,
             email: person.email,
             emailVerified: person.emailVerified,
             name: person.name,
@@ -74,13 +66,11 @@ export class AccessTokenVerifier implements IAccessTokenVerifier {
         if (!(error instanceof TokenError)) return error;
         this.logger.warn(`Token recusado: ${error.code}`);
         if (error.code === 'KEYS_UNAVAILABLE') {
-            return new ServiceUnavailableException(
-                'Não foi possível verificar o acesso. Tente novamente.',
-            );
+            return authUnavailable();
         }
         if (error.code === 'INSUFFICIENT_SCOPE') {
-            return new ForbiddenException(FORBIDDEN_MESSAGE);
+            return insufficientScope();
         }
-        return new UnauthorizedException('Entre novamente para continuar.');
+        return sessionExpired();
     }
 }

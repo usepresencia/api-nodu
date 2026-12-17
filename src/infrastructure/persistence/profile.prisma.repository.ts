@@ -7,11 +7,14 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-import { emailInUse, firebaseUidInUse } from '@/domain/profiles/profile.errors.js';
+import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/profile.prisma.mapper.js';
-import { violatedUniqueFields } from '@/infrastructure/persistence/unique-violation.js';
+import {
+    isUniqueViolation,
+    violatedUniqueFields,
+} from '@/infrastructure/persistence/unique-violation.js';
 import { Prisma } from '@prisma/client';
 
 const concurrentChange = () =>
@@ -29,9 +32,8 @@ function assertSameWorkspace(workspaceId: string, profile: Profile): void {
 
 /** E-mail ou conta já usados por outro perfil viram `CONFLICT`; o resto sobe como veio. */
 function uniqueViolation(error: unknown): unknown {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const fields = violatedUniqueFields(error.meta);
-        if (fields.some(field => field.includes('firebase_uid'))) return firebaseUidInUse();
+    if (isUniqueViolation(error)) {
+        const fields = violatedUniqueFields((error as Prisma.PrismaClientKnownRequestError).meta);
         if (fields.some(field => field.includes('email'))) return emailInUse();
         // Índice que não conhecemos (ou formato novo do adaptador): erro inesperado, vira 500.
     }

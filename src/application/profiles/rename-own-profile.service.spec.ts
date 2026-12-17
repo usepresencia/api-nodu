@@ -5,9 +5,9 @@
  * @author presencia.com.br
  */
 import { RenameOwnProfileService } from '@/application/profiles/rename-own-profile.service.js';
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+import { aProfile } from '@test/support/profile-builder.js';
 import { WS } from '@test/support/workspaces.js';
 
 const created = new Date('2026-12-14T12:00:00.000Z');
@@ -17,11 +17,10 @@ async function setup() {
     const repo = new InMemoryProfileRepository();
     await repo.save(
         WS,
-        Profile.create({
+        aProfile({
             id: 'p1',
             workspaceId: WS,
             authSub: 's',
-            firebaseUid: null,
             email: 'a@x.com',
             name: 'Ana',
             roles: [],

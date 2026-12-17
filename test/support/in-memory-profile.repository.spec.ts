@@ -2,19 +2,18 @@
  * Contrato do repositório de perfis em memória: gravar um perfil de outra empresa é erro de
  * programação, como no repositório Prisma (coberto no teste e2e dele).
  *
- * @module profile.repository.workspace.spec
+ * @module in-memory-profile.repository.spec
  * @author presencia.com.br
  */
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { aProfile } from '@test/support/profile-builder.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
 
 const profileOf = (workspaceId: string) =>
-    Profile.create({
+    aProfile({
         id: '11111111-1111-4111-8111-111111111111',
         workspaceId,
         authSub: 'sub-1',
-        firebaseUid: null,
         email: 'ana@x.com',
         name: 'Ana',
         roles: [],

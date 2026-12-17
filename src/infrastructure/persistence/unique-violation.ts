@@ -15,8 +15,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  *
  * Esta é a única dependência do formato interno do erro do adaptador pg do Prisma 7, que não envia
  * `meta.target`: o índice vem em `meta.driverAdapterError.cause.constraint.index` (ex.:
- * `profiles_firebase_uid_key`). Formato observado no e2e `profile-repository` ("conta do login
- * central já ligada a outro perfil"), que serve de canário se o adaptador mudar. Formato
+ * `profiles_workspace_id_email_key`). Formato observado no e2e `profile-repository` ("e-mail duplicado"), que serve de canário se o adaptador mudar. Formato
  * desconhecido devolve lista vazia, e quem chama trata como erro inesperado.
  */
 export function violatedUniqueFields(meta: unknown): string[] {

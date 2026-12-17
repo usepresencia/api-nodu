@@ -5,8 +5,8 @@
  * @author presencia.com.br
  */
 import { ListProfileNamesService } from '@/application/profiles/list-profile-names.service.js';
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { aProfile } from '@test/support/profile-builder.js';
 import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
@@ -16,11 +16,10 @@ describe('ListProfileNamesService', () => {
         const repo = new InMemoryProfileRepository();
         await repo.save(
             WS,
-            Profile.create({
+            aProfile({
                 id: 'p1',
                 workspaceId: WS,
                 authSub: 's',
-                firebaseUid: null,
                 email: 'a@x.com',
                 name: 'Ana',
                 roles: [],

@@ -4,11 +4,10 @@
  * @module rename-own-profile.service
  * @author presencia.com.br
  */
-import { profileAudit } from '@/application/profiles/profile-audit.js';
+import { commitProfileChange } from '@/application/profiles/commit-profile-change.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
+import { profileNotFound } from '@/domain/profiles/profile.errors.js';
 import {
     type IProfileRepository,
     PROFILE_REPOSITORY,
@@ -32,13 +31,14 @@ export class RenameOwnProfileService {
      */
     async execute(workspaceId: string, profileId: string, name: string): Promise<Profile> {
         const profile = await this.profiles.findById(workspaceId, profileId);
-        if (!profile) throw new DomainError(ErrorCode.NOT_FOUND, 'Nenhuma informação encontrada.');
+        if (!profile) throw profileNotFound();
         profile.rename(name, this.clock.now());
-        const entry = profileAudit(profile, profile.id);
-        await this.unitOfWork.run(async ({ profiles, audit }) => {
-            await profiles.save(workspaceId, profile);
-            await audit.append(workspaceId, entry);
-        });
+        await commitProfileChange(
+            { unitOfWork: this.unitOfWork },
+            workspaceId,
+            profile,
+            profile.id,
+        );
         return profile;
     }
 }

@@ -17,6 +17,7 @@ import { AuditLogPrismaRepository } from '@/infrastructure/persistence/audit-log
 import { PrismaUnitOfWork } from '@/infrastructure/persistence/prisma-unit-of-work.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { aProfile } from '@test/support/profile-builder.js';
 import { WS } from '@test/support/workspaces.js';
 import { randomUUID } from 'node:crypto';
 import { resetDatabase } from './support/database.js';
@@ -53,11 +54,10 @@ describe('versões das chaves de configuração no Postgres', () => {
         await resetDatabase(prisma);
         return moduleRef.get<IProfileRepository>(PROFILE_REPOSITORY).createIfAbsent(
             WS,
-            Profile.create({
+            aProfile({
                 id: randomUUID(),
                 workspaceId: WS,
                 authSub: 'sub-owner',
-                firebaseUid: null,
                 email: 'owner@presencia.com.br',
                 name: 'Dona',
                 roles: ['owner'],

@@ -5,17 +5,17 @@
  * @author presencia.com.br
  */
 import { assertNotSelfLockout } from '@/domain/access/self-protection.policy.js';
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import { WS } from '@test/support/workspaces.js';
+import { aProfile } from '../../../test/support/profile-builder.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
-const target = Profile.preRegister({
+const target = aProfile({
+    authSub: null,
     id: 'a1',
     workspaceId: WS,
     email: 'a@x.com',
     name: 'Ana',
     roles: ['owner'],
-    firebaseUid: 'fb-1',
     now,
 });
 const ok = { roles: ['owner' as const], active: true, archived: false };

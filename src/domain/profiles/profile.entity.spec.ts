@@ -7,6 +7,7 @@
 import type { Role } from '@/domain/access/role.js';
 import { Profile, type ProfileProps } from '@/domain/profiles/profile.entity.js';
 import { WS } from '@test/support/workspaces.js';
+import { aProfile } from '../../../test/support/profile-builder.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 
@@ -14,7 +15,6 @@ const props = (overrides: Partial<ProfileProps> = {}): ProfileProps => ({
     id: 'id-1',
     workspaceId: WS,
     authSub: 'sub-1',
-    firebaseUid: 'fb-1',
     email: 'ana@presencia.com.br',
     name: 'Ana',
     roles: ['strategy'],
@@ -28,12 +28,28 @@ const props = (overrides: Partial<ProfileProps> = {}): ProfileProps => ({
 });
 
 describe('Profile', () => {
+    it('concede papel principal sem alterar telas ou arquivamento e detecta repetição', () => {
+        const profile = aProfile({
+            roles: ['owner', 'sales', 'performance'],
+            active: false,
+            hiddenScreens: ['traffic'],
+            archivedAt: now,
+        });
+        expect(profile.grantPrimaryRole('strategy', now)).toBe(true);
+        expect(profile.roles).toEqual(['strategy', 'sales', 'performance']);
+        expect(profile.active).toBe(true);
+        expect(profile.hiddenScreens).toEqual(['traffic']);
+        expect(profile.archivedAt).toEqual(now);
+        expect(profile.grantPrimaryRole('strategy', now)).toBe(false);
+        expect(profile.deactivate(now)).toBe(true);
+        expect(profile.deactivate(now)).toBe(false);
+    });
+
     it('RN-008: perfil novo nasce ativo, sem telas ocultas e vendo todos os clientes', () => {
         const profile = Profile.create({
             id: 'id',
             workspaceId: WS,
             authSub: 'sub',
-            firebaseUid: 'fb',
             email: 'a@b.c',
             name: 'Ana',
             roles: [],
@@ -43,7 +59,6 @@ describe('Profile', () => {
             id: 'id',
             workspaceId: WS,
             authSub: 'sub',
-            firebaseUid: 'fb',
             email: 'a@b.c',
             name: 'Ana',
             roles: [],
@@ -68,7 +83,6 @@ describe('Profile', () => {
             id: 'id',
             workspaceId: WS,
             authSub: 'sub',
-            firebaseUid: null,
             email: 'a@b.c',
             name: 'Ana',
             roles: [],
@@ -91,10 +105,10 @@ describe('Profile', () => {
         expect(profile.name).toBe('Ana');
     });
 
-    it('troca a conta vinculada junto com o uid do Firebase', () => {
+    it('troca a conta vinculada', () => {
         const profile = Profile.rehydrate(props());
-        profile.relink('sub-2', 'fb-2', now);
-        expect(profile.toProps()).toMatchObject({ authSub: 'sub-2', firebaseUid: 'fb-2' });
+        profile.relink('sub-2', now);
+        expect(profile.authSub).toBe('sub-2');
     });
 
     it('RF-006: fica bloqueado quando inativo ou arquivado', () => {
@@ -104,18 +118,17 @@ describe('Profile', () => {
     });
 
     it('RF-008: pré-cadastro nasce ativo, com os papéis e sem sub do login', () => {
-        const p = Profile.preRegister({
+        const p = aProfile({
+            authSub: null,
             id: 'p1',
             workspaceId: WS,
             email: 'ana@x.com',
             name: 'Ana',
             roles: ['sales'],
-            firebaseUid: 'fb-1',
             now,
         });
         expect(p.toProps()).toMatchObject({
             authSub: null,
-            firebaseUid: 'fb-1',
             roles: ['sales'],
             active: true,
             archivedAt: null,
@@ -125,7 +138,7 @@ describe('Profile', () => {
     it('RF-009: troca papéis, ativo e telas ocultas', () => {
         const later = new Date('2026-12-15T12:00:00.000Z');
         const p = Profile.rehydrate(props());
-        p.updateAccess(
+        p.changeAccess(
             { roles: ['owner', 'sales'], active: false, hiddenScreens: ['traffic'] },
             later,
         );

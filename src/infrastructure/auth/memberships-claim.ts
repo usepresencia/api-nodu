@@ -4,6 +4,7 @@
  * @module memberships-claim
  * @author presencia.com.br
  */
+import type { ProductMembership } from '@/domain/auth/access-token.gateway.js';
 import { parseWorkspaceId } from '@/domain/workspace/workspace-id.js';
 import { z } from 'zod';
 
@@ -15,17 +16,15 @@ const membershipSchema = z.object({
     name: z.string().min(1),
 });
 
-type Membership = { companyId: string; role: string; name: string };
-
 /**
  * Vínculos `{ companyId, role, name }` da claim `noduMemberships`, com o `companyId` em minúsculas.
  * Itens mal formados ou com `companyId` fora do UUID v4 ficam de fora; de vínculos repetidos da
  * mesma empresa, vale o primeiro.
  */
-export function membershipsFrom(claims: Readonly<Record<string, unknown>>): Membership[] {
+export function membershipsFrom(claims: Readonly<Record<string, unknown>>): ProductMembership[] {
     const value = claims[CLAIM];
     if (!Array.isArray(value)) return [];
-    const byCompany = new Map<string, Membership>();
+    const byCompany = new Map<string, ProductMembership>();
     for (const item of value) {
         const parsed = membershipSchema.safeParse(item);
         const companyId = parsed.success ? parseWorkspaceId(parsed.data.companyId) : null;

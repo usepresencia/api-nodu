@@ -14,6 +14,7 @@ import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
 import { randomUUID } from 'node:crypto';
+import { aProfile } from '../support/profile-builder.js';
 import { resetDatabase } from './support/database.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
@@ -22,7 +23,6 @@ const newProfile = (authSub: string, name = 'Ana', id = randomUUID()) =>
         id,
         workspaceId: WS,
         authSub,
-        firebaseUid: null,
         email: `${authSub}@presencia.com.br`,
         name,
         roles: [],
@@ -92,15 +92,7 @@ describe('ProfilePrismaRepository', () => {
 
     it('RF-008: insere o pré-cadastro e o mesmo e-mail responde CONFLICT, mesmo arquivado', async () => {
         const pre = (id: string, email: string, name: string) =>
-            Profile.preRegister({
-                id,
-                workspaceId: WS,
-                email,
-                name,
-                roles: ['sales'],
-                firebaseUid: `fb-${id}`,
-                now,
-            });
+            aProfile({ authSub: null, id, workspaceId: WS, email, name, roles: ['sales'], now });
         const ana = pre(randomUUID(), 'ana@x.com', 'Ana');
         await repo.insert(WS, ana);
         expect((await repo.findByEmail(WS, 'ana@x.com'))?.authSub).toBeNull();
@@ -117,13 +109,13 @@ describe('ProfilePrismaRepository', () => {
 
     it('RF-010: lista por nome conforme o arquivamento e conta os ativos', async () => {
         const pre = (email: string, name: string) =>
-            Profile.preRegister({
+            aProfile({
+                authSub: null,
                 id: randomUUID(),
                 workspaceId: WS,
                 email,
                 name,
                 roles: [],
-                firebaseUid: `fb-${email}`,
                 now,
             });
         const zeca = pre('z@x.com', 'Zeca');
@@ -142,35 +134,16 @@ describe('ProfilePrismaRepository', () => {
     });
 
     it('createIfAbsent recusa perfil sem authSub', async () => {
-        const pre = Profile.preRegister({
+        const pre = aProfile({
+            authSub: null,
             id: randomUUID(),
             workspaceId: WS,
             email: 'pre@x.com',
             name: 'Pré',
             roles: [],
-            firebaseUid: 'fb-pre',
             now,
         });
         await expect(repo.createIfAbsent(WS, pre)).rejects.toThrow('createIfAbsent exige');
-    });
-
-    it('conta do login central já ligada a outro perfil responde CONFLICT sem falar de e-mail', async () => {
-        const pre = (email: string) =>
-            Profile.preRegister({
-                id: randomUUID(),
-                workspaceId: WS,
-                email,
-                name: 'Pessoa',
-                roles: [],
-                firebaseUid: 'fb-repetido',
-                now,
-            });
-        await repo.insert(WS, pre('um@x.com'));
-        await expect(repo.insert(WS, pre('dois@x.com'))).rejects.toMatchObject({
-            code: 'CONFLICT',
-            message:
-                'Esta conta do login central já está ligada a outra pessoa. Fale com o responsável pelo acesso.',
-        });
     });
 
     it('grava de novo o mesmo perfil lido, sem CONFLICT, depois de renovar o estado gravado', async () => {

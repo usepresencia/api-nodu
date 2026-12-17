@@ -6,11 +6,11 @@
  */
 import { ApplyAccessEventService } from '@/application/access/apply-access-event.service.js';
 import type { AccessEvent } from '@/domain/access/access-event.js';
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProductRepository } from '@test/support/in-memory-product.repository.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
+import { aProfile } from '../../../test/support/profile-builder.js';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
 let sequence = 0;
@@ -22,7 +22,6 @@ const event = (overrides: Partial<AccessEvent> = {}): AccessEvent => ({
     productId: 'nodu',
     workspaceId: WS,
     identityId: 'identity-1',
-    firebaseUid: 'fb-1',
     email: 'Nova@Nodu.test',
     name: 'Nova Pessoa',
     role: 'sales',
@@ -38,7 +37,7 @@ function setup() {
         products,
         deadlineRules,
     } as never);
-    const service = new ApplyAccessEventService(repo, unitOfWork, { now: () => now });
+    const service = new ApplyAccessEventService(unitOfWork, { now: () => now });
     const profile = async () => repo.findByAuthSub(WS, 'identity-1');
     return { repo, service, products, deadlineRules, unitOfWork, audit: unitOfWork.audit, profile };
 }
@@ -58,7 +57,6 @@ describe('ApplyAccessEventService', () => {
         expect(await service.apply(event())).toBe('applied');
         expect((await profile())?.toProps()).toMatchObject({
             authSub: 'identity-1',
-            firebaseUid: 'fb-1',
             email: 'nova@nodu.test',
             name: 'Nova Pessoa',
             roles: ['sales'],
@@ -95,13 +93,13 @@ describe('ApplyAccessEventService', () => {
         const { repo, service } = setup();
         await repo.insert(
             WS,
-            Profile.preRegister({
+            aProfile({
+                authSub: null,
                 id: 'pre-1',
                 workspaceId: WS,
                 email: 'nova@nodu.test',
                 name: 'Pré Cadastro',
                 roles: ['strategy'],
-                firebaseUid: 'fb-antigo',
                 now,
             }),
         );
@@ -120,7 +118,7 @@ describe('ApplyAccessEventService', () => {
         const { service, repo, profile } = setup();
         await service.apply(event({ role: 'sales' }));
         const current = (await profile())!;
-        current.updateAccess(
+        current.changeAccess(
             { roles: ['sales', 'performance'], active: true, hiddenScreens: [] },
             now,
         );
@@ -133,7 +131,7 @@ describe('ApplyAccessEventService', () => {
         const { service, repo, profile } = setup();
         await service.apply(event({ role: 'strategy' }));
         const current = (await profile())!;
-        current.updateAccess(
+        current.changeAccess(
             { roles: ['strategy', 'sales', 'performance'], active: true, hiddenScreens: [] },
             now,
         );
@@ -146,7 +144,7 @@ describe('ApplyAccessEventService', () => {
         const { service, repo, profile } = setup();
         await service.apply(event({ role: 'strategy' }));
         const current = (await profile())!;
-        current.updateAccess(
+        current.changeAccess(
             { roles: ['strategy', 'sales'], active: true, hiddenScreens: [] },
             now,
         );
@@ -159,7 +157,7 @@ describe('ApplyAccessEventService', () => {
         const { service, repo, profile } = setup();
         await service.apply(event({ role: 'strategy' }));
         const current = (await profile())!;
-        current.updateAccess(
+        current.changeAccess(
             { roles: ['strategy', 'sales'], active: true, hiddenScreens: ['financial'] },
             now,
         );

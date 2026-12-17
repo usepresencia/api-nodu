@@ -11,14 +11,14 @@ describe('violatedUniqueFields', () => {
         expect(
             violatedUniqueFields({
                 driverAdapterError: {
-                    cause: { constraint: { index: 'profiles_firebase_uid_key' } },
+                    cause: { constraint: { index: 'profiles_workspace_id_email_key' } },
                 },
             }),
-        ).toEqual(['profiles_firebase_uid_key']);
+        ).toEqual(['profiles_workspace_id_email_key']);
     });
 
     it('lê `target` (lista de campos ou nome do índice) quando existe', () => {
-        expect(violatedUniqueFields({ target: ['firebase_uid'] })).toEqual(['firebase_uid']);
+        expect(violatedUniqueFields({ target: ['email'] })).toEqual(['email']);
         expect(violatedUniqueFields({ target: 'profiles_email_key' })).toEqual([
             'profiles_email_key',
         ]);

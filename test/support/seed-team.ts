@@ -4,8 +4,8 @@
  * @module seed-team
  * @author presencia.com.br
  */
-import { Profile } from '@/domain/profiles/profile.entity.js';
 import type { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { aProfile } from './profile-builder.js';
 
 /** Grava na empresa `owner-1` (proprietário) e `p1` (sales), ambos pré-cadastrados com `fb-<id>` como uid. */
 export async function seedTeam(
@@ -19,13 +19,13 @@ export async function seedTeam(
     ] as const) {
         await repo.insert(
             workspaceId,
-            Profile.preRegister({
+            aProfile({
+                authSub: null,
                 id,
                 workspaceId,
                 email: `${id}@x.com`,
                 name: id,
                 roles: [...roles],
-                firebaseUid: `fb-${id}`,
                 now,
             }),
         );

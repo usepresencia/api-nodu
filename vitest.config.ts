@@ -12,7 +12,7 @@ export default defineConfig({
         globals: true,
         root: './',
         env: { TZ: 'UTC' },
-        include: ['src/**/*.spec.ts', 'scripts/**/*.spec.ts'],
+        include: ['src/**/*.spec.ts', 'scripts/**/*.spec.ts', 'test/support/**/*.spec.ts'],
         setupFiles: ['./test/support/setup-zod.ts'],
         coverage: {
             provider: 'v8',

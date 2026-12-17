@@ -4,17 +4,19 @@
  * @module authentication.guard.spec
  * @author presencia.com.br
  */
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { AuthenticationGuard } from '@/presentation/auth/authentication.guard.js';
 import { IS_PUBLIC_KEY } from '@/presentation/auth/public.decorator.js';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { aProfile } from '@test/support/profile-builder.js';
 import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const person = {
     sub: 's1',
-    firebaseUid: 'fb-1',
     email: 'ana@x.com',
     emailVerified: true,
     name: 'Ana',
@@ -46,11 +48,10 @@ function guard(profile: Profile) {
     };
 }
 
-const active = Profile.create({
+const active = aProfile({
     id: 'p1',
     workspaceId: WS,
     authSub: 's1',
-    firebaseUid: null,
     email: 'ana@x.com',
     name: 'Ana',
     roles: [],
@@ -79,7 +80,13 @@ describe('AuthenticationGuard', () => {
 
     it('RF-006: perfil bloqueado recebe 403 ACCESS_NOT_GRANTED', async () => {
         const blocked = Profile.rehydrate({ ...active.toProps(), active: false });
-        const { guard: g } = guard(blocked);
+        const { guard: g, execute } = guard(blocked);
+        execute.mockRejectedValue(
+            new DomainError(
+                ErrorCode.ACCESS_NOT_GRANTED,
+                'Seu acesso ainda não foi liberado. Fale com o responsável pelo acesso.',
+            ),
+        );
         await expect(
             g.canActivate(context({ authorization: 'Bearer tok' }).ctx),
         ).rejects.toMatchObject({
@@ -93,12 +100,14 @@ describe('AuthenticationGuard', () => {
         verify.mockResolvedValue({ ...person, tenant: null });
         await expect(
             g.canActivate(context({ authorization: 'Bearer tok' }).ctx),
-        ).rejects.toMatchObject({ status: 401 });
+        ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
         expect(execute).not.toHaveBeenCalled();
     });
 
     it('sem token responde 401', async () => {
         const { guard: g } = guard(active);
-        await expect(g.canActivate(context({}).ctx)).rejects.toMatchObject({ status: 401 });
+        await expect(g.canActivate(context({}).ctx)).rejects.toMatchObject({
+            code: 'UNAUTHORIZED',
+        });
     });
 });

@@ -13,7 +13,6 @@ const props = (allowedClientIds: string[] | null): ProfileProps => ({
     id: 'id-1',
     workspaceId: WS,
     authSub: 'sub-1',
-    firebaseUid: null,
     email: 'ana@presencia.com.br',
     name: 'Ana',
     roles: ['strategy'],
@@ -46,7 +45,7 @@ describe('profile.prisma.mapper', () => {
     });
 
     it('RF-008: pré-cadastro sem authSub faz a ida e volta com authSub nulo', () => {
-        const pre = Profile.rehydrate({ ...props(null), authSub: null, firebaseUid: 'fb-1' });
+        const pre = Profile.rehydrate({ ...props(null), authSub: null });
         const row = { ...toPersistence(pre), createdAt: now, updatedAt: now };
         expect(row.authSub).toBeNull();
         expect(toDomain(row as Parameters<typeof toDomain>[0]).toProps().authSub).toBeNull();

@@ -4,7 +4,7 @@
  * @module update-user-access.service
  * @author presencia.com.br
  */
-import { commitProfileChange } from '@/application/users/commit-profile-change.js';
+import { commitProfileChange } from '@/application/profiles/commit-profile-change.js';
 import type { Role } from '@/domain/access/role.js';
 import type { Screen } from '@/domain/access/screen.js';
 import { assertNotSelfLockout } from '@/domain/access/self-protection.policy.js';
@@ -50,7 +50,7 @@ export class UpdateUserAccessService {
             archived: profile.archivedAt !== null,
         });
 
-        profile.updateAccess(
+        profile.changeAccess(
             { roles, active: profile.active, hiddenScreens: [...new Set(input.hiddenScreens)] },
             this.clock.now(),
         );

@@ -6,14 +6,14 @@
  */
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { toMeResponse } from '@/presentation/me/me.mapper.js';
+import { aProfile } from '@test/support/profile-builder.js';
 import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
-const base = Profile.create({
+const base = aProfile({
     id: 'p1',
     workspaceId: WS,
     authSub: 's',
-    firebaseUid: null,
     email: 'ana@x.com',
     name: 'Ana',
     roles: [],

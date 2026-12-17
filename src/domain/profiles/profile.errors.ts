@@ -14,12 +14,9 @@ export const emailInUse = () =>
         'Já existe um perfil com este e-mail. Fale com o responsável pelo acesso.',
     );
 
-/** Outro perfil já está ligado a esta conta do login central. */
-export const firebaseUidInUse = () =>
-    new DomainError(
-        ErrorCode.CONFLICT,
-        'Esta conta do login central já está ligada a outra pessoa. Fale com o responsável pelo acesso.',
-    );
-
 /** Não existe perfil com o id informado. */
 export const profileNotFound = () => new DomainError(ErrorCode.NOT_FOUND, 'Pessoa não encontrada.');
+
+/** Recusa lote excessivo de perfis. */
+export const tooManyProfileIds = () =>
+    new DomainError(ErrorCode.VALIDATION_ERROR, 'Peça no máximo 200 perfis por vez.');

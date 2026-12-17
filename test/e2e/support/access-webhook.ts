@@ -16,7 +16,6 @@ export function accessEvent(overrides: Record<string, unknown> = {}): Record<str
         productId: 'nodu',
         workspaceId: TEST_WORKSPACE_ID,
         identityId: 'identity-nova',
-        firebaseUid: 'fb-nova',
         email: 'nova@presencia.com.br',
         name: 'Nova Pessoa',
         role: 'sales',

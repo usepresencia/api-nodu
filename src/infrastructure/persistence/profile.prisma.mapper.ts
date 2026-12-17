@@ -23,7 +23,6 @@ export function toPersistence(profile: Profile): Prisma.ProfileUncheckedCreateIn
         id: props.id,
         workspaceId: props.workspaceId,
         authSub: props.authSub,
-        firebaseUid: props.firebaseUid,
         email: props.email,
         name: props.name,
         roles: props.roles,

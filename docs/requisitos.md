@@ -735,3 +735,7 @@ Total: 268 RF, 285 RN e 74 RNF (627 requisitos), levantados em 13/12/2026.
 | RNF-072 | Bucket privado; download só por URL assinada; rotas exigem login e segunda etapa (`faltaSegundaEtapa`). | RF-REL-04; rotas `/api/*` | Exceção: `pdf_url` de 180 dias. | [api#61](https://github.com/usepresencia/api-nodu/issues/61) |
 | RNF-073 | Auditoria de `relatorios`, `relatorio_publicacoes`, `boletins`. | 0024, 0027, 0058 |  | [api#47](https://github.com/usepresencia/api-nodu/issues/47) |
 | RNF-074 | Testes unitários das funções puras (boletim, painel, relatório semanal, construtores, publicar, ata, importação de roteiros). | `*.test.js` (Vitest) | Reaproveitar como casos de teste na reescrita. | [api#60](https://github.com/usepresencia/api-nodu/issues/60) |
+
+## Contexto de acesso da M01.8
+
+Conforme ADR 0015, as políticas e decorators de painéis e financeiro têm primeiro uso na M02. As restrições allowedClientIds e restrictClients têm primeiro uso na M03. A identidade local usa authSub, sem firebaseUid; eventos legados descartam esse campo.

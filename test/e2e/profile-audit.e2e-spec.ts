@@ -33,7 +33,6 @@ async function seedProfile(repo: IProfileRepository) {
             id: randomUUID(),
             workspaceId: WS,
             authSub: 'sub-audit',
-            firebaseUid: null,
             email: 'ana@presencia.com.br',
             name: 'Ana',
             roles: [],

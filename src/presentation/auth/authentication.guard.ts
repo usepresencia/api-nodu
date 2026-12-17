@@ -9,19 +9,13 @@ import {
     ACCESS_TOKEN_VERIFIER,
     type IAccessTokenVerifier,
 } from '@/domain/auth/access-token.gateway.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { sessionExpired } from '@/domain/auth/auth.errors.js';
 import type { AuthenticatedRequest } from '@/presentation/auth/auth-request.types.js';
 import { extractBearerToken } from '@/presentation/auth/bearer-token.js';
 import { isPublicRoute } from '@/presentation/auth/is-public-route.js';
-import {
-    type CanActivate,
-    type ExecutionContext,
-    Inject,
-    Injectable,
-    UnauthorizedException,
-} from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { currentWorkspace, workspacesOf } from './request-workspaces.js';
 
 /**
  * Autentica toda rota que não seja `@Public()`, exige a empresa (`tenant`) no token e barra perfil
@@ -41,34 +35,11 @@ export class AuthenticationGuard implements CanActivate {
         const person = await this.verifier.verify(
             extractBearerToken(request.headers.authorization),
         );
-        // Token sem empresa (emitido antes da mudança ou de client sem `tenantLogin`) não vale.
-        if (!person.tenant) throw new UnauthorizedException('Entre novamente para continuar.');
-        const profile = await this.provisioner.execute(
-            {
-                sub: person.sub,
-                firebaseUid: person.firebaseUid,
-                email: person.email,
-                emailVerified: person.emailVerified,
-                name: person.name,
-                memberships: person.memberships,
-                issuedAt: person.issuedAt,
-            },
-            person.tenant.id,
-        );
-        if (profile.isBlocked()) {
-            throw new DomainError(
-                ErrorCode.ACCESS_NOT_GRANTED,
-                'Seu acesso ainda não foi liberado. Fale com o responsável pelo acesso.',
-            );
-        }
-        const tenant = person.tenant;
-        const membership = person.memberships.find(item => item.companyId === tenant.id);
+        if (!person.tenant) throw sessionExpired();
+        const profile = await this.provisioner.execute(person, person.tenant.id);
         request.profile = profile;
-        request.workspace = { id: tenant.id, name: tenant.name || membership?.name || '' };
-        request.workspaces = person.memberships.map(item => ({
-            id: item.companyId,
-            name: item.name,
-        }));
+        request.workspace = currentWorkspace(person);
+        request.workspaces = workspacesOf(person);
         return true;
     }
 }

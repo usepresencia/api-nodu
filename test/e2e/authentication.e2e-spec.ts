@@ -138,7 +138,6 @@ describe('Autenticação', () => {
             accessEvent({
                 identityId: base.sub,
                 email: base.email,
-                firebaseUid: base.firebase_uid,
             }),
         );
         await request(app.getHttpServer())

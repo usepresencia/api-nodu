@@ -4,15 +4,15 @@
  * @module provision-profile.service.spec
  * @author presencia.com.br
  */
-import {
-    type AuthenticatedIdentity,
-    ProvisionProfileService,
-} from '@/application/profiles/provision-profile.service.js';
+import { ProvisionProfileService } from '@/application/profiles/provision-profile.service.js';
+import type { VerifiedPerson } from '@/domain/auth/access-token.gateway.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProductRepository } from '@test/support/in-memory-product.repository.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+import { aProfile } from '@test/support/profile-builder.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
+type AuthenticatedIdentity = Omit<VerifiedPerson, 'tenant'>;
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const clock = { now: () => now };
@@ -42,7 +42,6 @@ function setup(clk: { now: () => Date } = clock) {
 /** Pessoa com vínculo Comercial na empresa, como o token do login central traz. */
 const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedIdentity => ({
     sub: 's1',
-    firebaseUid: 'fb-s1',
     email: 'ana@x.com',
     emailVerified: true,
     name: 'Ana',
@@ -52,11 +51,10 @@ const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedId
 });
 
 const stored = (overrides: Partial<Parameters<typeof Profile.create>[0]> = {}) =>
-    Profile.create({
+    aProfile({
         id: 'p1',
         workspaceId: WS,
         authSub: 's1',
-        firebaseUid: null,
         email: 'a@x.com',
         name: 'Ana',
         roles: [],
@@ -65,6 +63,31 @@ const stored = (overrides: Partial<Parameters<typeof Profile.create>[0]> = {}) =
     });
 
 describe('ProvisionProfileService', () => {
+    it('normaliza espaços e caixa no e-mail do primeiro login', async () => {
+        const { service } = setup();
+        expect((await service.execute(person({ email: '  ANA@X.COM  ' }))).email).toBe('ana@x.com');
+    });
+    it.each([{ active: false }, { archivedAt: now }])(
+        'recusa perfil bloqueado em todos os retornos (%j)',
+        async overrides => {
+            const { repo, service } = setup();
+            await repo.save(
+                WS,
+                aProfile({ ...stored({ email: 'ana@x.com' }).toProps(), ...overrides }),
+            );
+            await expect(service.execute(person())).rejects.toMatchObject({
+                code: 'ACCESS_NOT_GRANTED',
+            });
+        },
+    );
+    it('recusa vencedor bloqueado na corrida de criação', async () => {
+        const { repo, service } = setup();
+        vi.spyOn(repo, 'createIfAbsent').mockResolvedValue(aProfile({ active: false }));
+        await expect(service.execute(person())).rejects.toMatchObject({
+            code: 'ACCESS_NOT_GRANTED',
+        });
+    });
+
     it('primeiro login com vínculo nas claims cria o perfil com o papel das claims', async () => {
         const { repo, service } = setup();
         const profile = await service.execute(
@@ -72,7 +95,6 @@ describe('ProvisionProfileService', () => {
         );
         expect(profile.toProps()).toMatchObject({
             authSub: 's1',
-            firebaseUid: 'fb-s1',
             email: 'ana@x.com',
             name: 'Ana',
             roles: ['strategy'],
@@ -90,7 +112,7 @@ describe('ProvisionProfileService', () => {
 
     it('login de perfil que já existe não semeia de novo', async () => {
         const { repo, service, deadlineRules } = setup();
-        await repo.createIfAbsent(WS, stored({ authSub: 's1', firebaseUid: 'fb-s1' }));
+        await repo.createIfAbsent(WS, stored());
         await service.execute(person());
         expect(deadlineRules.seedDefaults).not.toHaveBeenCalled();
     });
@@ -166,10 +188,7 @@ describe('ProvisionProfileService', () => {
 
     it('perfil existente não tem os cargos trocados pelas claims', async () => {
         const { repo, service } = setup();
-        await repo.save(
-            WS,
-            stored({ email: 'ana@x.com', firebaseUid: 'fb-s1', roles: ['strategy', 'sales'] }),
-        );
+        await repo.save(WS, stored({ email: 'ana@x.com', roles: ['strategy', 'sales'] }));
         const profile = await service.execute(person());
         expect(profile.roles).toEqual(['strategy', 'sales']);
     });
@@ -178,13 +197,13 @@ describe('ProvisionProfileService', () => {
         const { repo, service } = setup();
         await repo.insert(
             WS,
-            Profile.preRegister({
+            aProfile({
+                authSub: null,
                 id: 'pre-1',
                 workspaceId: WS,
                 email: 'ana@x.com',
                 name: 'Pré',
                 roles: ['performance'],
-                firebaseUid: 'fb-antigo',
                 now,
             }),
         );
@@ -193,7 +212,6 @@ describe('ProvisionProfileService', () => {
         expect(profile.toProps()).toMatchObject({
             id: 'pre-1',
             authSub: 's1',
-            firebaseUid: 'fb-s1',
             roles: ['performance'],
         });
     });
@@ -212,13 +230,13 @@ describe('ProvisionProfileService', () => {
         const { repo, service } = setup();
         await repo.insert(
             WS,
-            Profile.preRegister({
+            aProfile({
+                authSub: null,
                 id: 'pre-1',
                 workspaceId: WS,
                 email: 'ana@x.com',
                 name: 'Pré',
                 roles: ['owner'],
-                firebaseUid: 'fb-antigo',
                 now,
             }),
         );
@@ -252,17 +270,13 @@ describe('ProvisionProfileService', () => {
         expect(audit.entries).toHaveLength(1);
     });
 
-    it('RF-022: atribuir o uid do Firebase a um perfil que não o tinha grava update', async () => {
+    it('perfil antigo sem Firebase não gera escrita nem auditoria ao entrar', async () => {
         const { repo, service, audit } = setup();
-        await repo.save(WS, stored());
-        await service.execute(person({ email: 'a@x.com' }));
-        expect(audit.entries).toHaveLength(1);
-        expect(audit.entries[0]).toMatchObject({
-            actorId: 'p1',
-            action: 'update',
-            before: { firebaseUid: null },
-            after: { firebaseUid: 'fb-s1' },
-        });
+        await repo.save(WS, stored({ email: 'ana@x.com' }));
+        const save = vi.spyOn(repo, 'save');
+        await service.execute(person());
+        expect(save).not.toHaveBeenCalled();
+        expect(audit.entries).toHaveLength(0);
     });
 
     it('RF-007: devolve o perfil existente sem criar outro', async () => {
@@ -289,7 +303,7 @@ describe('ProvisionProfileService', () => {
     it('não troca para e-mail não verificado nem para e-mail de outra pessoa', async () => {
         const { service } = setup();
         await service.execute(person());
-        await service.execute(person({ sub: 's2', firebaseUid: 'fb-s2', email: 'bia@x.com' }));
+        await service.execute(person({ sub: 's2', email: 'bia@x.com' }));
         const unverified = await service.execute(
             person({ email: 'ana@y.com', emailVerified: false }),
         );
@@ -304,12 +318,12 @@ describe('ProvisionProfileService', () => {
         const save = repo.save.bind(repo);
         vi.spyOn(repo, 'save').mockImplementationOnce(async (_ws, profile) => {
             const concurrent = await repo.findByAuthSub(WS, 's1');
-            concurrent!.attachFirebaseUid('fb-s1', new Date(now.getTime() + 1000));
+            concurrent!.rename('Nome concorrente', new Date(now.getTime() + 1000));
             await save(WS, concurrent!);
             return save(WS, profile);
         });
-        const profile = await service.execute(person({ email: 'a@x.com' }));
-        expect(profile.firebaseUid).toBe('fb-s1');
+        const profile = await service.execute(person({ email: 'novo@x.com' }));
+        expect(profile.name).toBe('Nome concorrente');
     });
 
     it('recusa identidade sem e-mail', async () => {
@@ -320,7 +334,7 @@ describe('ProvisionProfileService', () => {
         });
     });
 
-    it('troca de e-mail e uid do Firebase no mesmo acesso gravam os dois, cada um com o antes certo', async () => {
+    it('troca de e-mail gera uma única auditoria com o estado anterior', async () => {
         let tick = 0;
         const { repo, service, audit } = setup({
             now: () => new Date(now.getTime() + tick++ * 1000),
@@ -329,18 +343,12 @@ describe('ProvisionProfileService', () => {
 
         const profile = await service.execute(person({ email: 'b@x.com' }));
         expect(profile.email).toBe('b@x.com');
-        expect(profile.firebaseUid).toBe('fb-s1');
         const saved = (await repo.findByAuthSub(WS, 's1'))!;
         expect(saved.email).toBe('b@x.com');
-        expect(saved.firebaseUid).toBe('fb-s1');
-        expect(audit.entries).toHaveLength(2);
+        expect(audit.entries).toHaveLength(1);
         expect(audit.entries[0]).toMatchObject({
             before: { email: 'a@x.com' },
             after: { email: 'b@x.com' },
-        });
-        expect(audit.entries[1]).toMatchObject({
-            before: { email: 'b@x.com', firebaseUid: null },
-            after: { email: 'b@x.com', firebaseUid: 'fb-s1' },
         });
     });
 });

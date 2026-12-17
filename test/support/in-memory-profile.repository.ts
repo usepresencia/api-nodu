@@ -7,7 +7,7 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
-import { emailInUse, firebaseUidInUse } from '@/domain/profiles/profile.errors.js';
+import { emailInUse } from '@/domain/profiles/profile.errors.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 
 const inWorkspace = (workspaceId: string) => (profile: Profile) =>
@@ -60,9 +60,6 @@ export class InMemoryProfileRepository implements IProfileRepository {
         const mine = this.ofWorkspace(workspaceId);
         if (mine.some(p => p.email === profile.email)) {
             return Promise.reject(emailInUse());
-        }
-        if (profile.firebaseUid && mine.some(p => p.firebaseUid === profile.firebaseUid)) {
-            return Promise.reject(firebaseUidInUse());
         }
         this.rows.set(profile.id, Profile.rehydrate(profile.toProps()));
         profile.markPersisted();

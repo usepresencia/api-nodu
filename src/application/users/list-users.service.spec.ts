@@ -8,18 +8,11 @@ import { ListUsersService } from '@/application/users/list-users.service.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { WS } from '@test/support/workspaces.js';
+import { aProfile } from '../../../test/support/profile-builder.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
 const make = (id: string, name: string) =>
-    Profile.preRegister({
-        id,
-        workspaceId: WS,
-        email: `${id}@x.com`,
-        name,
-        roles: [],
-        firebaseUid: `fb-${id}`,
-        now,
-    });
+    aProfile({ authSub: null, id, workspaceId: WS, email: `${id}@x.com`, name, roles: [], now });
 
 describe('ListUsersService', () => {
     it('RF-010: lista os não arquivados por nome e conta os ativos', async () => {

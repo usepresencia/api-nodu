@@ -32,7 +32,6 @@ export type AccessEvent = {
     productId: string;
     workspaceId: string;
     identityId: string | null;
-    firebaseUid: string | null;
     email: string | null;
     name: string | null;
     role: string | null;
