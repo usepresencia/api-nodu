@@ -109,7 +109,9 @@ Leitura: qualquer pessoa com acesso à empresa lê todas as chaves, já com o pa
 
 Tabela `products` por empresa, com chave (`workspace_id`, `id`):
 - `id` é o código fixo do legado: visao, tracao, escala, landing, site, prova_diagnostico, prova_sprint, prova_gestao, prova_criacao;
-- `name`, `method` (pulso, prova, avulso), `kind` (único, mensal), `price numeric(12,2)` (vazio permitido, nunca negativo), `active`, `sort_order`, `version`.
+- `name`, `method` (pulso, prova, avulso), `kind` (único, mensal), `price_cents` em centavos inteiros (vazio permitido, nunca negativo), `active`, `sort_order`, `version`.
+
+Dinheiro é sempre tratado em centavos inteiros, sem pontuação, no banco, na API e nas ações da tela (decisão do dono). A conversão fica só na borda da tela, em duas funções do web-nodu: `toCents`, que lê o texto digitado em reais, e `toReal`, que mostra os centavos em reais.
 
 O catálogo de códigos, nomes, métodos, tipos e ordem vem do legado (0012). Os métodos amarram os fluxos do sistema, então nesta fase a empresa não cria produtos: só edita o preço e o "em uso" (RF-016). O produto nunca é apagado.
 

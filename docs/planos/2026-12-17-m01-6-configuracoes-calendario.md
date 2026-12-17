@@ -18,7 +18,8 @@
 - Versão 0 = padrão, nunca gravada. Restaurar N grava a versão seguinte com `restored_from = N`; restaurar 0 numa chave de `config` apaga a linha (volta a seguir o padrão calculado) e ainda assim grava a versão com `value` nulo e `restored_from = 0`.
 - Fuso de toda regra de data: `America/Sao_Paulo`, independente do `TZ` do processo.
 - Chaves de config: `brand` `{ agency: 2..60, contact: 0..60 }` (padrão `agency` = `tenantName` do token, `contact` = `''`); `publication_checklist` `{ id, name }[]` com 1+ itens (padrão: 7 itens do legado 0022); `business_hours` `{ start: 'HH:MM', end: 'HH:MM' }`, início < fim (padrão 08:00 a 18:00).
-- Produtos: códigos, nomes, métodos, tipos e ordem do legado 0012; semente com `price` nulo e `active` true; preço `string` decimal `^\d{1,10}(\.\d{1,2})?$` ou nulo, nunca negativo; nunca apagado.
+- Produtos: códigos, nomes, métodos, tipos e ordem do legado 0012; semente com `priceCents` nulo e `active` true; nunca apagado.
+- Dinheiro sempre em centavos inteiros, sem pontuação, no banco (`price_cents integer`), na API (`priceCents: number | null`, inteiro de 0 a 99.999.999.999) e nas Server Actions. A conversão só acontece na borda da tela, por duas funções do web-nodu em `src/lib/_utils/money.ts`: `toCents` (texto digitado → centavos) e `toReal` (centavos → texto em reais).
 - Feriados nacionais calculados (9 fixos + Sexta-feira Santa = Páscoa − 2 + Corpus Christi = Páscoa + 60); sem Carnaval.
 - Catálogo de eventos de prazo: `handoff_new` "Passagem nova sem atendimento" (regra inicial 2 horas úteis, `strategy`), `campaign_stalled` "Campanha parada" (1 hora útil, `performance`).
 - Fonte do legado (só leitura): `gh api repos/luizantoniotrx/erp-presencia/contents/<caminho> -H "Accept: application/vnd.github.raw"`.
@@ -32,7 +33,7 @@
 1. Restaurar ou ler o histórico de um assunto de outra empresa (id de regra de prazo de B usado na sessão de A): `NOT_FOUND`, nada gravado (Tasks 6 e 10).
 2. Checklist com linhas em branco, espaços, acentos e dois nomes que viram o mesmo código ("Domínio" e "dominio"): linhas vazias ignoradas, colisão recusada como "Item repetido" (Task 4).
 3. "Hoje" entre 00:00 e 03:00 UTC: ainda é o dia anterior em São Paulo, com o processo em `TZ=UTC` (Task 1).
-4. Preço digitado no formato brasileiro ("1.234,56", "R$ 997", "") na tela: vira "1234.56", "997", nulo; "-5" mostra erro no campo (Task 15).
+4. Preço digitado no formato brasileiro ("1.234,56", "R$ 997", "0,5", "") na tela: vira 123456, 99700, 50 centavos e nulo; "-5" e "1,234" mostram erro no campo (Task 15).
 5. Duas abas editando a mesma chave, ou editar depois de restaurar em outra aba: a segunda gravação recebe o aviso de conflito, sem sobrescrever (Tasks 6 e 14).
 
 ---
@@ -135,7 +136,7 @@
 - Produces (tabelas, todas com `id uuid` PK porque `audit_log.entity_id` é uuid, e `workspace_id uuid`):
   - `config` (`key`, `value jsonb`, `version int`, `updated_at`, `updated_by uuid`; único `workspace_id, key`).
   - `config_versions` (`subject text`, `version int`, `value jsonb null`, `restored_from int null`, `created_by uuid`, `created_at`; único `workspace_id, subject, version`; índice `workspace_id, subject, version desc`).
-  - `products` (`code`, `name`, `method` enum `pulso|prova|avulso`, `kind` enum `one_time|monthly`, `price numeric(12,2) null` com `CHECK (price >= 0)`, `active`, `sort_order`, `version`; único `workspace_id, code`).
+  - `products` (`code`, `name`, `method` enum `pulso|prova|avulso`, `kind` enum `one_time|monthly`, `price_cents integer null` (no Prisma `BigInt` se passar de 2³¹; usar `bigint` no banco) com `CHECK (price_cents >= 0)`, `active`, `sort_order`, `version`; único `workspace_id, code`).
   - `holidays` (`date date`, `name`, `archived_at null`, `created_at`; índice único parcial `workspace_id, date WHERE archived_at IS NULL`).
   - `deadline_rules` (`name`, `event`, `offset int CHECK (offset > 0)`, `unit` enum `business_hours|business_days|calendar_days`, `role Role`, `active`, `version`, `archived_at null`, `created_at`).
   - A migração semeia, para cada `workspace_id` distinto de `profiles`, os 9 produtos e as 2 regras iniciais.
@@ -146,7 +147,7 @@
   - `seedDefaults` de produtos duas vezes → 9 linhas, preço nulo, ativas.
   - `seedDefaults` de regras numa empresa que arquivou as suas → não recria.
   - dois feriados ativos na mesma data e empresa → violação; um arquivado e um ativo na mesma data → aceito.
-  - preço −1 gravado direto → violação do `CHECK`.
+  - `price_cents` −1 gravado direto → violação do `CHECK`.
   - leituras de cada repositório com o `workspaceId` de outra empresa → vazio ou `null`.
   - `versions.latest` sem linhas → `0`.
 - [ ] **Step 2:** `npm run test:e2e -- settings-repositories` → FAIL.
@@ -218,10 +219,10 @@
 
 **Interfaces:**
 - Consumes: Tasks 5 e 6.
-- Produces: `GET /products` → `{ products: { code; name; method; kind; price: string | null; active; sortOrder; version }[] }` em `sortOrder`; `PATCH /products/:code` (owner) com corpo `{ price: string | null; active: boolean; version: int }`; `PRODUCT_RESOURCE: VersionedResource` (o valor versionado é `{ price, active }`; padrão `{ price: null, active: true }`).
+- Produces: `GET /products` → `{ products: { code; name; method; kind; priceCents: number | null; active; sortOrder; version }[] }` em `sortOrder`; `PATCH /products/:code` (owner) com corpo `{ priceCents: number | null; active: boolean; version: int }` (`priceCents` inteiro, 0 a 99.999.999.999); `PRODUCT_RESOURCE: VersionedResource` (o valor versionado é `{ priceCents, active }`; padrão `{ priceCents: null, active: true }`).
 - [ ] **Step 1: Testes que falham:**
   - o primeiro login numa empresa nova já devolve os 9 produtos.
-  - `price: "-1"` → 400 de validação; `price: null` → 200; `price: "997.5"` → devolve `"997.50"`.
+  - `priceCents: -1` → 400; `priceCents: 99.5` → 400 (não inteiro); `priceCents: "99700"` → 400 (texto); `priceCents: null` → 200; `priceCents: 99700` → devolve `99700`.
   - código inexistente → 404; produto de outra empresa → 404.
   - restaurar a versão 0 → preço nulo e ativo.
 - [ ] **Step 2:** `npm run test:e2e -- products` → FAIL.
@@ -300,7 +301,7 @@
 - Modify: `src/lib/api/client.ts` (`RequestInitApi.method` aceita `'PUT'`), `src/lib/api/schemas/me.ts` (`brand`)
 
 **Interfaces:**
-- Produces: schemas zod que espelham as respostas das Tasks 6 a 10, com os tipos exportados (`Settings`, `Product`, `Holiday`, `DeadlineRule`, `DeadlineEvent`, `VersionItem`).
+- Produces: schemas zod (`priceCents: z.number().int().nonnegative().nullable()`) que espelham as respostas das Tasks 6 a 10, com os tipos exportados (`Settings`, `Product`, `Holiday`, `DeadlineRule`, `DeadlineEvent`, `VersionItem`).
 - [ ] **Step 1:** Testes que falham: cada schema aceita um exemplo real da resposta e recusa um campo obrigatório ausente; `apiSend` com `PUT`.
 - [ ] **Step 2:** `npm test -- schemas` → FAIL.
 - [ ] **Step 3:** Implementar.
@@ -366,12 +367,15 @@
 ### Task 15: Produtos
 
 **Files:**
-- Create: `src/actions/products.ts`, `src/app/(app)/config/produtos/page.tsx`, `src/app/(app)/config/produtos/_components/product-row.tsx`, `src/app/(app)/config/produtos/_utils/parse-price.ts`
+- Create: `src/actions/products.ts`, `src/app/(app)/config/produtos/page.tsx`, `src/app/(app)/config/produtos/_components/product-row.tsx`, `src/lib/_utils/money.ts` (usado pela página e pela Server Action, que ficam em pastas diferentes)
 - Test: correspondentes
 
 **Interfaces:**
-- Produces: `parsePrice(input: string): { ok: true; value: string | null } | { ok: false; message: string }`. Exemplos: `"1.234,56"` → `"1234.56"`, `"R$ 997"` → `"997"`, `""` → `null`, `"-5"` → "O preço não pode ser negativo.", `"abc"` → "Preço inválido.". As subpartes PULSO, PROVA e Avulsos filtram por método; Versões escolhe o produto (`?item=product:<code>`).
-- [ ] **Step 1:** Testes que falham: os exemplos de `parsePrice`; a linha mostra o preço em BRL e o "Em uso"; salvar e conflito.
+- Produces:
+  - `toCents(input: string): { ok: true; cents: number | null } | { ok: false; message: string }`. Exemplos: `"1.234,56"` → `123456`; `"R$ 997"` → `99700`; `"0,5"` → `50`; `"  "` → `null`; `"-5"` → "O preço não pode ser negativo."; `"abc"` e `"1,234"` → "Preço inválido.". Só aceita vírgula como separador decimal, com até 2 casas, e ponto só como separador de milhar.
+  - `toReal(cents: number): string`, que formata em BRL com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`. Exemplos: `123456` → `"R$ 1.234,56"` e `0` → `"R$ 0,00"`. O campo de edição mostra o valor sem o símbolo (`"1.234,56"`), por uma opção ou função irmã no mesmo arquivo.
+  - Nenhum cálculo usa ponto flutuante: a conversão trabalha com as partes inteiras do texto. As subpartes PULSO, PROVA e Avulsos filtram por método; Versões escolhe o produto (`?item=product:<code>`).
+- [ ] **Step 1:** Testes que falham: os exemplos de `toCents` e `toReal`; ida e volta `toCents(campo(toReal(n)))` = `n` para 0, 50, 99700 e 123456; a linha mostra o preço em BRL e o "Em uso"; salvar manda `priceCents` inteiro; conflito.
 - [ ] **Step 2:** `npm test -- produtos` → FAIL.
 - [ ] **Step 3:** Implementar.
 - [ ] **Step 4:** verificação completa → PASS.
