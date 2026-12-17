@@ -43,12 +43,13 @@ export function toSaoPaulo(instant: Date): LocalDateTime {
     };
 }
 
+const offsetAt = (instant: Date): number => localAsUtcMs(toSaoPaulo(instant)) - instant.getTime();
+
 /** Instante correspondente à data e hora locais de São Paulo, usando o deslocamento do fuso naquele momento. */
 export function fromSaoPaulo(local: LocalDateTime): Date {
     const wanted = localAsUtcMs(local);
-    const guess = new Date(wanted);
-    const offset = localAsUtcMs(toSaoPaulo(guess)) - guess.getTime();
-    return new Date(wanted - offset);
+    const first = new Date(wanted - offsetAt(new Date(wanted)));
+    return new Date(wanted - offsetAt(first));
 }
 
 /** Soma (ou subtrai) dias corridos a uma data local. */

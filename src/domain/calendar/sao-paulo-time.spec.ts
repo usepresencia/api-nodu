@@ -13,6 +13,17 @@ describe('toSaoPaulo', () => {
             minutes: 23 * 60 + 30,
         });
     });
+
+    it('vira o dia às 03:00Z: 02:59Z ainda é o dia anterior', () => {
+        expect(toSaoPaulo(new Date('2026-03-10T03:00:00Z'))).toEqual({
+            date: '2026-03-10',
+            minutes: 0,
+        });
+        expect(toSaoPaulo(new Date('2026-03-10T02:59:00Z'))).toEqual({
+            date: '2026-03-09',
+            minutes: 23 * 60 + 59,
+        });
+    });
 });
 
 describe('fromSaoPaulo', () => {
@@ -26,6 +37,18 @@ describe('fromSaoPaulo', () => {
         const summer = { date: '2018-01-15', minutes: 600 };
         expect(toSaoPaulo(fromSaoPaulo(summer))).toEqual(summer);
         expect(fromSaoPaulo(summer)).toEqual(new Date('2018-01-15T12:00:00Z'));
+    });
+
+    it('acerta a hora logo depois do início do horário de verão', () => {
+        expect(fromSaoPaulo({ date: '2018-11-04', minutes: 90 })).toEqual(
+            new Date('2018-11-04T03:30:00Z'),
+        );
+    });
+
+    it('devolve meia-noite local às 03:00Z', () => {
+        expect(fromSaoPaulo({ date: '2026-03-10', minutes: 0 })).toEqual(
+            new Date('2026-03-10T03:00:00Z'),
+        );
     });
 });
 
