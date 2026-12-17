@@ -4,18 +4,10 @@
  * @module holidays.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import type { Role } from '@/domain/access/role.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { TEST_WORKSPACE_ID, TEST_WORKSPACE_NAME } from './support/memberships.js';
-import { testIssuer } from './support/test-issuer.js';
-
-const OTHER_WORKSPACE_ID = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+import { OTHER_WORKSPACE_ID } from './support/memberships.js';
+import { tokenFor } from './support/tokens.js';
 
 type HolidayBody = {
     id: string | null;
@@ -25,35 +17,14 @@ type HolidayBody = {
     archivedAt: string | null;
 };
 
-/** Token de quem tem o papel na empresa informada (a de teste, se omitida). */
-const tokenOf = (
-    role: Role,
-    workspace: { id: string; name: string } = { id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME },
-) =>
-    `Bearer ${testIssuer.sign({
-        sub: `sub-${role}-${workspace.id}`,
-        firebase_uid: `fb-${role}-${workspace.id}`,
-        firebase_project: 'demo-nodu',
-        email: `${role}@${workspace.id}.com`,
-        tenant: workspace.id,
-        tenantName: workspace.name,
-        noduMemberships: [{ companyId: workspace.id, role, name: workspace.name }],
-        email_verified: true,
-        name: `Pessoa ${role}`,
-    })}`;
-
 describe('Rotas /holidays', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const http = () => request(app.getHttpServer());
-    const owner = tokenOf('owner');
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const owner = tokenFor('owner');
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp());
     });
 
     beforeEach(async () => {
@@ -222,7 +193,7 @@ describe('Rotas /holidays', () => {
     );
 
     it('estratégia lê, mas recebe 403 nas quatro escritas', async () => {
-        const strategy = tokenOf('strategy');
+        const strategy = tokenFor('strategy');
         await list(2026, false, strategy);
         const id = (
             (await create({ date: '2026-12-24', name: 'Véspera' }).expect(201)).body as HolidayBody
@@ -241,7 +212,7 @@ describe('Rotas /holidays', () => {
         const id = (
             (await create({ date: '2026-12-24', name: 'Véspera' }).expect(201)).body as HolidayBody
         ).id as string;
-        const other = tokenOf('owner', { id: OTHER_WORKSPACE_ID, name: 'Outra' });
+        const other = tokenFor('owner', { id: OTHER_WORKSPACE_ID, name: 'Outra' });
         await http()
             .patch(`/api/v1/holidays/${id}`)
             .set('Authorization', other)

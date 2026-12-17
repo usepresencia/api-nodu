@@ -4,50 +4,21 @@
  * @module products.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import type { Role } from '@/domain/access/role.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { TEST_WORKSPACE_ID, TEST_WORKSPACE_NAME } from './support/memberships.js';
-import { testIssuer } from './support/test-issuer.js';
-
-const OTHER_WORKSPACE_ID = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+import { OTHER_WORKSPACE_ID, TEST_WORKSPACE_ID } from './support/memberships.js';
+import { tokenFor } from './support/tokens.js';
 
 type ProductBody = { code: string; priceCents: number | null; active: boolean; version: number };
 
-/** Token de quem tem o papel na empresa informada (a de teste, se omitida). */
-const tokenOf = (
-    role: Role,
-    workspace: { id: string; name: string } = { id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME },
-) =>
-    `Bearer ${testIssuer.sign({
-        sub: `sub-${role}-${workspace.id}`,
-        firebase_uid: `fb-${role}-${workspace.id}`,
-        firebase_project: 'demo-nodu',
-        email: `${role}@${workspace.id}.com`,
-        tenant: workspace.id,
-        tenantName: workspace.name,
-        noduMemberships: [{ companyId: workspace.id, role, name: workspace.name }],
-        email_verified: true,
-        name: `Pessoa ${role}`,
-    })}`;
-
 describe('Rotas /products', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const http = () => request(app.getHttpServer());
-    const owner = tokenOf('owner');
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const owner = tokenFor('owner');
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp());
     });
 
     beforeEach(async () => {
@@ -96,11 +67,11 @@ describe('Rotas /products', () => {
 
     it('vendas e estratégia leem a lista, mas recebem 403 no PATCH', async () => {
         for (const role of ['sales', 'strategy'] as const) {
-            await list(tokenOf(role));
+            await list(tokenFor(role));
             const res = await patch(
                 'visao',
                 { priceCents: 100, active: true, version: 0 },
-                tokenOf(role),
+                tokenFor(role),
             ).expect(403);
             expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
         }
@@ -159,7 +130,7 @@ describe('Rotas /products', () => {
     it('a empresa B tem os seus produtos e não mexe nos da A', async () => {
         await list();
         await patch('visao', { priceCents: 99700, active: true, version: 0 }).expect(200);
-        const ownerB = tokenOf('owner', { id: OTHER_WORKSPACE_ID, name: 'Empresa B' });
+        const ownerB = tokenFor('owner', { id: OTHER_WORKSPACE_ID, name: 'Empresa B' });
         const productsB = await list(ownerB);
         expect(productsB).toHaveLength(9);
         expect(productsB[0]).toMatchObject({ priceCents: null, version: 0 });

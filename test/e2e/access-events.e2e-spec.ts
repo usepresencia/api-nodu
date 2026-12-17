@@ -4,30 +4,19 @@
  * @module access-events.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { accessEvent, signAccessEvent } from './support/access-webhook.js';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { TEST_WORKSPACE_ID } from './support/memberships.js';
-
-/** Segunda empresa, para provar o isolamento (UUID v4). */
-const OTHER_WORKSPACE_ID = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+import { OTHER_WORKSPACE_ID, TEST_WORKSPACE_ID } from './support/memberships.js';
 
 describe('POST /access-events', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma } = await startApp());
     });
 
     beforeEach(async () => {

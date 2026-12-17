@@ -1,7 +1,7 @@
 /**
  * Testes da checagem de migração destrutiva (RNF-015).
  *
- * @module scripts/check-migrations.spec
+ * @module check-migrations.spec
  * @author presencia.com.br
  */
 import { spawnSync } from 'node:child_process';

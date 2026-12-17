@@ -4,49 +4,29 @@
  * @module audit.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
 import {
     ACCESS_LOG_REPOSITORY,
     type IAccessLogRepository,
 } from '@/domain/repositories/access-log.repository.interface.js';
 import { accessLockKey } from '@/infrastructure/persistence/access-log.prisma.repository.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Logger } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { noduMemberships, noduTenant, TEST_WORKSPACE_ID } from './support/memberships.js';
-import { testIssuer } from './support/test-issuer.js';
-
-const claims = (sub: string, email: string) => ({
-    sub,
-    firebase_uid: `fb-${sub}`,
-    firebase_project: 'demo-nodu',
-    email,
-    ...noduTenant(),
-    noduMemberships: noduMemberships(email),
-    email_verified: true,
-    name: 'Pessoa',
-});
+import { TEST_WORKSPACE_ID } from './support/memberships.js';
+import { bearerOf, claimsFor } from './support/tokens.js';
 
 describe('Rotas /accesses e /audit', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const owner = `Bearer ${testIssuer.sign(claims('sub-owner', 'owner@presencia.com.br'))}`;
-    const sales = `Bearer ${testIssuer.sign(claims('sub-sales', 'vendas@presencia.com.br'))}`;
-    const strategy = `Bearer ${testIssuer.sign(claims('sub-strat', 'estrategia@presencia.com.br'))}`;
-    const http = () => request(app.getHttpServer());
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const owner = bearerOf(claimsFor('sub-owner', 'owner@presencia.com.br'));
+    const sales = bearerOf(claimsFor('sub-sales', 'vendas@presencia.com.br'));
+    const strategy = bearerOf(claimsFor('sub-strat', 'estrategia@presencia.com.br'));
     const login = (token: string, body: object = {}) =>
         http().post('/api/v1/accesses').set('Authorization', token).send(body);
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp());
     });
 
     beforeEach(async () => {

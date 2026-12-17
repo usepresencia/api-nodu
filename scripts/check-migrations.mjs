@@ -4,7 +4,7 @@
  * comando logo abaixo da linha `-- nodu:destrutiva-aprovada <motivo>`. Pasta de migração sem
  * `migration.sql` também é erro.
  *
- * @module scripts/check-migrations
+ * @module check-migrations
  * @author presencia.com.br
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

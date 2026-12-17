@@ -4,21 +4,15 @@
  * @module health.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
 import { CORRELATION_HEADER } from '@/presentation/common/correlation-id.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 
 describe('GET /api/v1/health', () => {
-    let app: NestExpressApplication;
+    let app: StartedApp['app'];
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
+        ({ app } = await startApp());
     });
 
     afterAll(async () => {

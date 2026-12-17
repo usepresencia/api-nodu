@@ -4,19 +4,11 @@
  * @module deadline-rules.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import type { Role } from '@/domain/access/role.js';
-import { CLOCK } from '@/domain/clock.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { TEST_WORKSPACE_ID, TEST_WORKSPACE_NAME } from './support/memberships.js';
-import { testIssuer } from './support/test-issuer.js';
+import { OTHER_WORKSPACE_ID, TEST_WORKSPACE_ID } from './support/memberships.js';
+import { tokenFor } from './support/tokens.js';
 
-const OTHER_WORKSPACE_ID = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
 const FRIDAY_17_30 = new Date('2026-12-11T20:30:00.000Z');
 
 type RuleBody = {
@@ -33,39 +25,15 @@ type RuleBody = {
     exampleDueAt: string;
 };
 
-/** Token de quem tem o papel na empresa informada (a de teste, se omitida). */
-const tokenOf = (
-    role: Role,
-    workspace: { id: string; name: string } = { id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME },
-) =>
-    `Bearer ${testIssuer.sign({
-        sub: `sub-${role}-${workspace.id}`,
-        firebase_uid: `fb-${role}-${workspace.id}`,
-        firebase_project: 'demo-nodu',
-        email: `${role}@${workspace.id}.com`,
-        tenant: workspace.id,
-        tenantName: workspace.name,
-        noduMemberships: [{ companyId: workspace.id, role, name: workspace.name }],
-        email_verified: true,
-        name: `Pessoa ${role}`,
-    })}`;
-
 describe('Rotas /deadline-rules', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const http = () => request(app.getHttpServer());
-    const owner = tokenOf('owner');
-    const other = tokenOf('owner', { id: OTHER_WORKSPACE_ID, name: 'Outra' });
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const owner = tokenFor('owner');
+    const other = tokenFor('owner', { id: OTHER_WORKSPACE_ID, name: 'Outra' });
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-            .overrideProvider(CLOCK)
-            .useValue({ now: () => FRIDAY_17_30 })
-            .compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp({ clock: { now: () => FRIDAY_17_30 } }));
     });
 
     beforeEach(async () => {
@@ -138,7 +106,7 @@ describe('Rotas /deadline-rules', () => {
     it('GET /events traz o catálogo com rótulo e unidades', async () => {
         const res = await http()
             .get('/api/v1/deadline-rules/events')
-            .set('Authorization', tokenOf('sales'))
+            .set('Authorization', tokenFor('sales'))
             .expect(200);
         expect(res.body).toEqual({
             events: [
@@ -338,7 +306,7 @@ describe('Rotas /deadline-rules', () => {
     });
 
     it('estratégia lê, mas recebe 403 nas quatro escritas', async () => {
-        const strategy = tokenOf('strategy');
+        const strategy = tokenFor('strategy');
         const rule = (await list(strategy))[0];
         await create(lembrete, strategy).expect(403);
         await patch(

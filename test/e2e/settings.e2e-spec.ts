@@ -4,48 +4,23 @@
  * @module settings.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import type { Role } from '@/domain/access/role.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { TEST_WORKSPACE_ID, TEST_WORKSPACE_NAME } from './support/memberships.js';
-import { testIssuer } from './support/test-issuer.js';
-
-const OTHER_WORKSPACE_ID = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
-
-/** Token de quem tem o papel na empresa informada (a de teste, se omitida). */
-const tokenOf = (
-    role: Role,
-    workspace: { id: string; name: string } = { id: TEST_WORKSPACE_ID, name: TEST_WORKSPACE_NAME },
-) =>
-    `Bearer ${testIssuer.sign({
-        sub: `sub-${role}-${workspace.id}`,
-        firebase_uid: `fb-${role}-${workspace.id}`,
-        firebase_project: 'demo-nodu',
-        email: `${role}@${workspace.id}.com`,
-        tenant: workspace.id,
-        tenantName: workspace.name,
-        noduMemberships: [{ companyId: workspace.id, role, name: workspace.name }],
-        email_verified: true,
-        name: `Pessoa ${role}`,
-    })}`;
+import {
+    OTHER_WORKSPACE_ID,
+    TEST_WORKSPACE_ID,
+    TEST_WORKSPACE_NAME,
+} from './support/memberships.js';
+import { tokenFor } from './support/tokens.js';
 
 describe('Rotas /config', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const http = () => request(app.getHttpServer());
-    const owner = tokenOf('owner');
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const owner = tokenFor('owner');
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp());
     });
 
     beforeEach(async () => {
@@ -109,12 +84,12 @@ describe('Rotas /config', () => {
 
     it('vendas e estratégia recebem 403 no PUT; vendas lê', async () => {
         for (const role of ['sales', 'strategy'] as const) {
-            const res = await putBrand(tokenOf(role), { agency: 'Outra', contact: '' }, 0).expect(
+            const res = await putBrand(tokenFor(role), { agency: 'Outra', contact: '' }, 0).expect(
                 403,
             );
             expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
         }
-        await http().get('/api/v1/config').set('Authorization', tokenOf('sales')).expect(200);
+        await http().get('/api/v1/config').set('Authorization', tokenFor('sales')).expect(200);
         expect(await prisma.setting.count()).toBe(0);
     });
 
@@ -132,7 +107,7 @@ describe('Rotas /config', () => {
             for (const subject of subjects) {
                 const res = await http()
                     .post(`/api/v1/config-versions/${subject}/0/restore`)
-                    .set('Authorization', tokenOf(role))
+                    .set('Authorization', tokenFor(role))
                     .send({ version: 1 })
                     .expect(403);
                 expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
@@ -154,7 +129,7 @@ describe('Rotas /config', () => {
     });
 
     it('quem não é proprietário recebe 403 antes de 400 ou 404, sem saber se o assunto existe', async () => {
-        const sales = tokenOf('sales');
+        const sales = tokenFor('sales');
         const restore = (path: string, body: object) =>
             http().post(`/api/v1/config-versions/${path}`).set('Authorization', sales).send(body);
         await restore('config:brand/1e0/restore', { version: 0 }).expect(403);
@@ -274,7 +249,7 @@ describe('Rotas /config', () => {
             .send({ version: 1 })
             .expect(200);
 
-        const renamed = tokenOf('owner', { id: TEST_WORKSPACE_ID, name: 'Agência Renomeada' });
+        const renamed = tokenFor('owner', { id: TEST_WORKSPACE_ID, name: 'Agência Renomeada' });
         const res = await http().get('/api/v1/config').set('Authorization', renamed).expect(200);
         expect((res.body as { brand: unknown }).brand).toEqual({
             value: { agency: 'Agência Renomeada', contact: '' },
@@ -297,7 +272,7 @@ describe('Rotas /config', () => {
 
     it('a empresa B não enxerga a marca gravada na A', async () => {
         await putBrand(owner, { agency: 'Marca da A', contact: '' }, 0).expect(200);
-        const ownerB = tokenOf('owner', { id: OTHER_WORKSPACE_ID, name: 'Empresa B' });
+        const ownerB = tokenFor('owner', { id: OTHER_WORKSPACE_ID, name: 'Empresa B' });
         const res = await http().get('/api/v1/config').set('Authorization', ownerB).expect(200);
         expect((res.body as { brand: unknown }).brand).toEqual({
             value: { agency: 'Empresa B', contact: '' },

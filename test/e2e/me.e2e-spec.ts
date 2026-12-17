@@ -4,45 +4,23 @@
  * @module me.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import type { MeResponse } from '@/presentation/me/me.mapper.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import {
-    noduMemberships,
-    noduTenant,
-    TEST_WORKSPACE_ID,
-    TEST_WORKSPACE_NAME,
-} from './support/memberships.js';
+import { TEST_WORKSPACE_ID, TEST_WORKSPACE_NAME } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
+import { claimsFor } from './support/tokens.js';
 
-const claims = (sub: string, email: string) => ({
-    sub,
-    firebase_uid: `fb-${sub}`,
-    firebase_project: 'demo-nodu',
-    email,
-    ...noduTenant(),
-    noduMemberships: noduMemberships(email),
-    email_verified: true,
-    name: 'Ana',
-});
+const ana = claimsFor('sub-ana', 'ana@presencia.com.br', { name: 'Ana' });
 
 describe('Rotas /me e /profiles/names', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const token = testIssuer.sign(claims('sub-ana', 'ana@presencia.com.br'));
-    const http = () => request(app.getHttpServer());
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const token = testIssuer.sign(ana);
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp());
     });
 
     beforeEach(async () => {
@@ -73,7 +51,7 @@ describe('Rotas /me e /profiles/names', () => {
         const outra = '7c1d2e5f-8b64-4a1c-8e1f-4d3b8f9e2b02';
         const maisUma = '9e3f4a7b-0d86-4c3e-a031-6f5d0b1c4d03';
         const multi = testIssuer.sign({
-            ...claims('sub-ana', 'ana@presencia.com.br'),
+            ...ana,
             noduMemberships: [
                 { companyId: maisUma, role: 'sales', name: 'Zeta' },
                 { companyId: TEST_WORKSPACE_ID, role: 'sales', name: TEST_WORKSPACE_NAME },
@@ -95,7 +73,7 @@ describe('Rotas /me e /profiles/names', () => {
 
     it('vínculo com id fora do UUID v4 fica fora de /me.workspaces e não quebra o /me', async () => {
         const token = testIssuer.sign({
-            ...claims('sub-ana', 'ana@presencia.com.br'),
+            ...ana,
             noduMemberships: [
                 { companyId: TEST_WORKSPACE_ID, role: 'sales', name: TEST_WORKSPACE_NAME },
                 { companyId: 'agencia-antiga', role: 'sales', name: 'Antiga' },
@@ -112,7 +90,7 @@ describe('Rotas /me e /profiles/names', () => {
 
     it('companyId em maiúsculas igual ao tenant dá o papel certo, não 403', async () => {
         const token = testIssuer.sign({
-            ...claims('sub-ana', 'ana@presencia.com.br'),
+            ...ana,
             noduMemberships: [
                 {
                     companyId: TEST_WORKSPACE_ID.toUpperCase(),
@@ -132,7 +110,7 @@ describe('Rotas /me e /profiles/names', () => {
 
     it('vínculos repetidos aparecem uma vez em /me.workspaces', async () => {
         const token = testIssuer.sign({
-            ...claims('sub-ana', 'ana@presencia.com.br'),
+            ...ana,
             noduMemberships: [
                 { companyId: TEST_WORKSPACE_ID, role: 'sales', name: TEST_WORKSPACE_NAME },
                 { companyId: TEST_WORKSPACE_ID.toUpperCase(), role: 'owner', name: 'Repetida' },

@@ -4,49 +4,32 @@
  * @module tenant-isolation.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { testIssuer } from './support/test-issuer.js';
-
-const COMPANY_A = '5b0c1f4e-6a53-4f0b-9d0e-3c2a7e8d1a01';
-const COMPANY_B = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
-
-/** Token da pessoa na empresa informada, com papel de proprietário nela. */
-const tokenOf = (sub: string, email: string, company: string, name: string) =>
-    `Bearer ${testIssuer.sign({
-        sub,
-        firebase_uid: `fb-${sub}`,
-        firebase_project: 'demo-nodu',
-        email,
-        tenant: company,
-        tenantName: name,
-        noduMemberships: [{ companyId: company, role: 'owner', name }],
-        email_verified: true,
-        name: `Pessoa ${sub}`,
-    })}`;
+import { OTHER_WORKSPACE_ID, TEST_WORKSPACE_ID } from './support/memberships.js';
+import { tokenFor } from './support/tokens.js';
 
 describe('Isolamento entre empresas', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const http = () => request(app.getHttpServer());
-    const ownerA = tokenOf('sub-a', 'dono-a@x.com', COMPANY_A, 'Empresa A');
-    const ownerB = tokenOf('sub-b', 'dono-b@x.com', COMPANY_B, 'Empresa B');
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const ownerA = tokenFor(
+        'owner',
+        { id: TEST_WORKSPACE_ID, name: 'Empresa A' },
+        { sub: 'sub-a', email: 'dono-a@x.com' },
+    );
+    const ownerB = tokenFor(
+        'owner',
+        { id: OTHER_WORKSPACE_ID, name: 'Empresa B' },
+        { sub: 'sub-b', email: 'dono-b@x.com' },
+    );
     const meOf = async (token: string) =>
         (await http().get('/api/v1/me').set('Authorization', token).expect(200)).body as {
             id: string;
         };
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp());
     });
 
     beforeEach(async () => {
@@ -76,13 +59,15 @@ describe('Isolamento entre empresas', () => {
             .expect(204);
         const profiles = await prisma.profile.findMany();
         expect(profiles.map(p => [p.email, p.workspaceId]).sort()).toEqual([
-            ['dono-a@x.com', COMPANY_A],
-            ['dono-b@x.com', COMPANY_B],
+            ['dono-a@x.com', TEST_WORKSPACE_ID],
+            ['dono-b@x.com', OTHER_WORKSPACE_ID],
         ]);
-        expect((await prisma.accessLog.findMany()).map(r => r.workspaceId)).toEqual([COMPANY_A]);
+        expect((await prisma.accessLog.findMany()).map(r => r.workspaceId)).toEqual([
+            TEST_WORKSPACE_ID,
+        ]);
         expect((await prisma.auditLog.findMany()).map(r => r.workspaceId).sort()).toEqual([
-            COMPANY_A,
-            COMPANY_B,
+            TEST_WORKSPACE_ID,
+            OTHER_WORKSPACE_ID,
         ]);
     });
 
@@ -146,8 +131,16 @@ describe('Isolamento entre empresas', () => {
     });
 
     it('o mesmo e-mail em duas empresas cria dois perfis independentes', async () => {
-        const inA = tokenOf('sub-x', 'mesmo@x.com', COMPANY_A, 'Empresa A');
-        const inB = tokenOf('sub-x', 'mesmo@x.com', COMPANY_B, 'Empresa B');
+        const inA = tokenFor(
+            'owner',
+            { id: TEST_WORKSPACE_ID, name: 'Empresa A' },
+            { sub: 'sub-x', email: 'mesmo@x.com' },
+        );
+        const inB = tokenFor(
+            'owner',
+            { id: OTHER_WORKSPACE_ID, name: 'Empresa B' },
+            { sub: 'sub-x', email: 'mesmo@x.com' },
+        );
         const a = await meOf(inA);
         const b = await meOf(inB);
         expect(a.id).not.toBe(b.id);
@@ -156,7 +149,13 @@ describe('Isolamento entre empresas', () => {
 
     it('o total de ativos conta só a empresa atual (a regra do último Proprietário mora no auth)', async () => {
         await meOf(ownerA);
-        await meOf(tokenOf('sub-b2', 'dono-b2@x.com', COMPANY_B, 'Empresa B'));
+        await meOf(
+            tokenFor(
+                'owner',
+                { id: OTHER_WORKSPACE_ID, name: 'Empresa B' },
+                { sub: 'sub-b2', email: 'dono-b2@x.com' },
+            ),
+        );
         await meOf(ownerB);
         const res = await http().get('/api/v1/users').set('Authorization', ownerB).expect(200);
         expect((res.body as { activeCount: number }).activeCount).toBe(2);
@@ -171,7 +170,7 @@ describe('Isolamento entre empresas', () => {
             prisma.accessLog.create({
                 data: { workspaceId, kind: 'login', who: 'team', profileId: b.id, device: 'x' },
             });
-        await expect(access(COMPANY_A)).rejects.toThrow();
-        await expect(access(COMPANY_B)).resolves.toMatchObject({ profileId: b.id });
+        await expect(access(TEST_WORKSPACE_ID)).rejects.toThrow();
+        await expect(access(OTHER_WORKSPACE_ID)).resolves.toMatchObject({ profileId: b.id });
     });
 });

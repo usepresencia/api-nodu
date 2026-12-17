@@ -4,9 +4,13 @@
  * @module memberships
  * @author presencia.com.br
  */
+import { OTHER_WS, WS } from '../../support/workspaces.js';
 
-/** Empresa (workspace) de teste, UUID v4. */
-export const TEST_WORKSPACE_ID = '5b0c1f4e-6a53-4f0b-9d0e-3c2a7e8d1a01';
+/** Empresa (workspace) de teste, a mesma dos testes unitários. */
+export const TEST_WORKSPACE_ID = WS;
+
+/** Outra empresa, para provar o isolamento. */
+export const OTHER_WORKSPACE_ID = OTHER_WS;
 
 /** Nome da empresa de teste. */
 export const TEST_WORKSPACE_NAME = 'Agência Teste';

@@ -4,17 +4,14 @@
  * @module authentication.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Controller, Get } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { accessEvent, signAccessEvent } from './support/access-webhook.js';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
 import { noduMemberships, noduTenant, TEST_WORKSPACE_ID } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
+import { claimsFor } from './support/tokens.js';
 
 @Controller('rota-teste')
 class ProbeController {
@@ -24,32 +21,16 @@ class ProbeController {
     }
 }
 
-const base = {
-    sub: 'sub-1',
-    firebase_uid: 'fb-1',
-    firebase_project: 'demo-nodu',
-    email: 'ana@presencia.com.br',
-    email_verified: true,
-    name: 'Ana',
-    ...noduTenant(),
-    noduMemberships: noduMemberships('ana@presencia.com.br'),
-};
+const base = claimsFor('sub-1', 'ana@presencia.com.br', { name: 'Ana' });
 
 const OUTRA_EMPRESA = '7c1d2e5f-8b64-4a1c-8e1f-4d3b8f9e2b02';
 
 describe('Autenticação', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({
-            imports: [AppModule],
-            controllers: [ProbeController],
-        }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma } = await startApp({ controllers: [ProbeController] }));
     });
 
     beforeEach(async () => {
@@ -107,7 +88,7 @@ describe('Autenticação', () => {
         await get(
             testIssuer.sign({
                 ...base,
-                noduMemberships: noduMemberships(base.email, 'strategy'),
+                noduMemberships: noduMemberships('ana@presencia.com.br', 'strategy'),
             }),
         ).expect(200);
         expect(await prisma.profile.findFirstOrThrow()).toMatchObject({ roles: ['strategy'] });

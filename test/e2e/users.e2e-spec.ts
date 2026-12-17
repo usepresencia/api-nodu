@@ -4,41 +4,21 @@
  * @module users.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import type { UserResponse } from '@/presentation/users/users.mapper.js';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
-import { noduMemberships, noduTenant } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
-
-const claims = (sub: string, email: string) => ({
-    sub,
-    firebase_uid: `fb-${sub}`,
-    firebase_project: 'demo-nodu',
-    email,
-    ...noduTenant(),
-    noduMemberships: noduMemberships(email),
-    email_verified: true,
-    name: 'Pessoa',
-});
+import { bearerOf, claimsFor } from './support/tokens.js';
 
 describe('Rotas /users', () => {
-    let app: NestExpressApplication;
-    let prisma: PrismaService;
-    const owner = `Bearer ${testIssuer.sign(claims('sub-owner', 'owner@presencia.com.br'))}`;
-    const salesToken = `Bearer ${testIssuer.sign(claims('sub-sales', 'vendas@presencia.com.br'))}`;
-    const http = () => request(app.getHttpServer());
+    let app: StartedApp['app'];
+    let prisma: StartedApp['prisma'];
+    let http: StartedApp['http'];
+    const owner = bearerOf(claimsFor('sub-owner', 'owner@presencia.com.br'));
+    const salesToken = bearerOf(claimsFor('sub-sales', 'vendas@presencia.com.br'));
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>();
-        configureApp(app);
-        await app.init();
-        prisma = app.get(PrismaService);
+        ({ app, prisma, http } = await startApp());
     });
 
     beforeEach(async () => {
@@ -52,7 +32,7 @@ describe('Rotas /users', () => {
 
     /** A pessoa entra uma vez (o perfil nasce do vínculo no token) e devolve o id na NODU. */
     const enter = async (email: string): Promise<string> => {
-        const token = testIssuer.sign(claims(`sub-${email}`, email));
+        const token = testIssuer.sign(claimsFor(`sub-${email}`, email));
         const me = await http()
             .get('/api/v1/me')
             .set('Authorization', `Bearer ${token}`)

@@ -4,34 +4,17 @@
  * @module security.e2e-spec
  * @author presencia.com.br
  */
-import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
 import { Public } from '@/presentation/auth/public.decorator.js';
-import { RATE_LIMIT } from '@/presentation/common/rate-limit.guard.js';
 import { ConsoleLogger, Controller, Get, Post } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import request from 'supertest';
-import { TEST_WORKSPACE_ID, TEST_WORKSPACE_NAME } from './support/memberships.js';
-import { testIssuer } from './support/test-issuer.js';
+import { startApp, type StartedApp } from './support/app.js';
+import { tokenFor } from './support/tokens.js';
 
-const tokenOf = (sub: string, email: string) =>
-    `Bearer ${testIssuer.sign({
-        sub,
-        firebase_uid: `fb-${sub}`,
-        firebase_project: 'demo-nodu',
-        email,
-        tenant: TEST_WORKSPACE_ID,
-        tenantName: TEST_WORKSPACE_NAME,
-        noduMemberships: [
-            { companyId: TEST_WORKSPACE_ID, role: 'owner', name: TEST_WORKSPACE_NAME },
-        ],
-        email_verified: true,
-        name: 'Pessoa owner',
-    })}`;
-
-const token = tokenOf('sub-owner-security', 'owner@security.com');
+const token = tokenFor('owner', undefined, {
+    sub: 'sub-owner-security',
+    email: 'owner@security.com',
+});
 
 /** Rotas que só existem neste e2e, para forçar erros internos. */
 @Controller('test-errors')
@@ -61,20 +44,14 @@ class FailingController {
 const LEAKS = ['stack', 'at ', 'SELECT', 'profiles', 'prisma', 'P2010', '10.0.0.5', 'hunter2'];
 
 describe('Segurança da api', () => {
-    let app: NestExpressApplication;
+    let app: StartedApp['app'];
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({
-            imports: [AppModule],
+        ({ app } = await startApp({
             controllers: [FailingController],
-        })
-            .overrideProvider(RATE_LIMIT)
-            .useValue({ limit: 3, windowMs: 60_000 })
-            .compile();
-        app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
-        configureApp(app);
-        app.useLogger(false);
-        await app.init();
+            rateLimit: { limit: 3, windowMs: 60_000 },
+            silent: true,
+        }));
     });
 
     afterAll(async () => {
@@ -129,7 +106,10 @@ describe('Segurança da api', () => {
     });
 
     it('a 4ª chamada da mesma identidade recebe 429 com Retry-After; outra identidade e o health seguem', async () => {
-        const limited = tokenOf('sub-limit-a', 'a@security.com');
+        const limited = tokenFor('owner', undefined, {
+            sub: 'sub-limit-a',
+            email: 'a@security.com',
+        });
         const api = () => request(app.getHttpServer());
         for (let i = 0; i < 3; i += 1) {
             await api().get('/api/v1/me').set('Authorization', limited).expect(200);
@@ -144,7 +124,10 @@ describe('Segurança da api', () => {
         });
         await api()
             .get('/api/v1/me')
-            .set('Authorization', tokenOf('sub-limit-b', 'b@security.com'))
+            .set(
+                'Authorization',
+                tokenFor('owner', undefined, { sub: 'sub-limit-b', email: 'b@security.com' }),
+            )
             .expect(200);
         for (let i = 0; i < 6; i += 1) await api().get('/api/v1/health').expect(200);
     });
