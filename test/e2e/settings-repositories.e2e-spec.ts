@@ -266,7 +266,9 @@ describe('repositórios de configurações', () => {
         it('recusa dois feriados ativos na mesma data e aceita um arquivado e um ativo', async () => {
             const archived = holiday('2026-12-24', 'Véspera');
             await holidays.insert(WS, archived);
-            await expect(holidays.insert(WS, holiday('2026-12-24', 'Outro'))).rejects.toThrow();
+            await expect(holidays.insert(WS, holiday('2026-12-24', 'Outro'))).rejects.toThrow(
+                'Já existe um feriado nesta data.',
+            );
 
             await holidays.save(WS, { ...archived, archivedAt: now });
             const active = holiday('2026-12-24', 'Véspera de Natal');
@@ -303,7 +305,9 @@ describe('repositórios de configurações', () => {
         it('não grava feriado de outra empresa', async () => {
             const h = holiday('2026-01-20', 'São Sebastião');
             await holidays.insert(WS, h);
-            await expect(holidays.save(OTHER_WS, { ...h, name: 'Outro' })).rejects.toThrow();
+            await expect(holidays.save(OTHER_WS, { ...h, name: 'Outro' })).rejects.toThrow(
+                'O feriado não pertence à empresa informada.',
+            );
             expect((await holidays.findById(WS, h.id))?.name).toBe('São Sebastião');
         });
     });
@@ -356,7 +360,9 @@ describe('repositórios de configurações', () => {
             expect(await rules.findById(WS, r.id)).toEqual({ ...r, offset: 5, version: 1 });
             expect(await rules.findById(OTHER_WS, r.id)).toBeNull();
             expect(await rules.list(OTHER_WS, { archived: false })).toEqual([]);
-            await expect(rules.save(OTHER_WS, { ...r, offset: 9 })).rejects.toThrow();
+            await expect(rules.save(OTHER_WS, { ...r, offset: 9 })).rejects.toThrow(
+                'A regra de prazo não pertence à empresa informada.',
+            );
         });
 
         it('save não grava o arquivamento; setArchivedAt grava só ele, só na empresa', async () => {
@@ -367,7 +373,9 @@ describe('repositórios de configurações', () => {
 
             await rules.setArchivedAt(WS, r.id, now);
             expect(await rules.findById(WS, r.id)).toEqual({ ...r, archivedAt: now });
-            await expect(rules.setArchivedAt(OTHER_WS, r.id, null)).rejects.toThrow();
+            await expect(rules.setArchivedAt(OTHER_WS, r.id, null)).rejects.toThrow(
+                'A regra de prazo não pertence à empresa informada.',
+            );
             await rules.setArchivedAt(WS, r.id, null);
             expect(await rules.findById(WS, r.id)).toEqual(r);
         });
