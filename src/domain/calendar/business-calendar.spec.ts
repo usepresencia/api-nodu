@@ -27,6 +27,11 @@ describe('constructor', () => {
         expect(() => calendar([], { start: '18:00', end: '08:00' })).toThrow(RangeError);
         expect(() => calendar([], { start: '08:00', end: '08:00' })).toThrow(RangeError);
     });
+
+    it('recusa horário fora do formato HH:MM', () => {
+        expect(() => calendar([], { start: '8h', end: '18:00' })).toThrow(RangeError);
+        expect(() => calendar([], { start: '08:00', end: '24:00' })).toThrow(RangeError);
+    });
 });
 
 describe('today', () => {
@@ -52,6 +57,12 @@ describe('nextBusinessDay', () => {
     it('pula o fim de semana mantendo o horário', () => {
         expect(show(calendar().nextBusinessDay(br('2026-12-19T11:00:00')))).toBe(
             '2026-12-21 11:00',
+        );
+    });
+
+    it('pula o feriado mantendo o horário', () => {
+        expect(show(calendar(['2026-12-17']).nextBusinessDay(br('2026-12-17T11:00:00')))).toBe(
+            '2026-12-18 11:00',
         );
     });
 });
@@ -98,6 +109,12 @@ describe('addBusinessHours', () => {
     it('2 h úteis dentro do expediente não pula o dia', () => {
         expect(show(calendar().addBusinessHours(br('2026-12-17T10:00:00'), 2))).toBe(
             '2026-12-17 12:00',
+        );
+    });
+
+    it('terminar exatamente no fechamento fica no mesmo dia', () => {
+        expect(show(calendar().addBusinessHours(br('2026-12-17T16:00:00'), 2))).toBe(
+            '2026-12-17 18:00',
         );
     });
 
