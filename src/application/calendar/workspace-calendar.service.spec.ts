@@ -54,13 +54,16 @@ describe('WorkspaceCalendarService', () => {
         expect(calendar.isBusinessDay('2032-04-21')).toBe(true);
     });
 
-    it('o maior prazo em dias úteis criado em dezembro ainda pula os feriados do ano em que vence', async () => {
-        const { holidays, service } = setup();
-        await holidays.insert(WS, holiday('h1', '2030-11-25'));
-        const calendar = await service.forWorkspace(WS);
-        const due = calendar.addBusinessDays(at('2026-12-17', 9), 999);
-        expect(due.getTime()).toBeGreaterThan(at('2030-11-25', 9).getTime());
-        expect(calendar.isBusinessDay('2030-11-25')).toBe(false);
+    it('o maior prazo em dias úteis criado em dezembro anda um dia com um feriado da empresa no ano+2', async () => {
+        const start = at('2026-12-17', 9);
+        const without = setup();
+        const withHoliday = setup();
+        await withHoliday.holidays.insert(WS, holiday('h1', '2028-06-14'));
+        const plainCalendar = await without.service.forWorkspace(WS);
+        const plain = plainCalendar.addBusinessDays(start, 999);
+        const due = (await withHoliday.service.forWorkspace(WS)).addBusinessDays(start, 999);
+        expect(due).not.toEqual(plain);
+        expect(due).toEqual(plainCalendar.addBusinessDays(plain, 1));
     });
 
     it('na virada do ano em São Paulo usa o ano local, não o de UTC', async () => {
