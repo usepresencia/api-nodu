@@ -1,3 +1,9 @@
+/**
+ * Calendário de dias e horas úteis de São Paulo: expediente, feriados e próximo dia útil.
+ *
+ * @module business-calendar
+ * @author presencia.com.br
+ */
 import {
     addCalendarDays,
     fromSaoPaulo,
