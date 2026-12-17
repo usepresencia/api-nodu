@@ -58,18 +58,18 @@ export function parseChecklist(text: string): ChecklistItem[] {
 export const checklistAsText = (items: readonly ChecklistItem[]): string =>
     items.map(item => `${item.id} | ${item.name}`).join('\n');
 
-/** Garante que nenhum item existente trocou de código. */
+/** Garante que nenhum item existente trocou de código: código que saiu não volta com o mesmo nome e código novo. */
 export function assertStableCodes(
     previous: readonly ChecklistItem[],
     next: readonly ChecklistItem[],
 ): void {
-    const codesByName = new Map<string, Set<string>>();
-    for (const item of next) {
-        codesByName.set(item.name, (codesByName.get(item.name) ?? new Set()).add(item.id));
-    }
+    const previousCodes = new Set(previous.map(item => item.id));
+    const nextCodes = new Set(next.map(item => item.id));
+    const newNames = new Set(
+        next.filter(item => !previousCodes.has(item.id)).map(item => item.name),
+    );
     for (const item of previous) {
-        const codes = codesByName.get(item.name);
-        if (codes !== undefined && !codes.has(item.id)) {
+        if (!nextCodes.has(item.id) && newNames.has(item.name)) {
             throw settingInvalid(`O código de "${item.name}" não pode mudar.`);
         }
     }

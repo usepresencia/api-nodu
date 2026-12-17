@@ -86,6 +86,18 @@ describe('assertStableCodes', () => {
         ).not.toThrow();
     });
 
+    it('aceita apagar um de dois itens de mesmo nome e códigos diferentes', () => {
+        expect(() =>
+            assertStableCodes(
+                [
+                    { id: 'a', name: 'X' },
+                    { id: 'b', name: 'X' },
+                ],
+                [{ id: 'a', name: 'X' }],
+            ),
+        ).not.toThrow();
+    });
+
     it('aceita remover e acrescentar itens', () => {
         const previous = [
             { id: 'ssl', name: 'SSL ativo' },
