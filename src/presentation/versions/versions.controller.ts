@@ -14,6 +14,7 @@ import { CurrentProfile } from '@/presentation/auth/current-profile.decorator.js
 import { CurrentWorkspace } from '@/presentation/auth/current-workspace.decorator.js';
 import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
+import { RestoreAccessGuard } from '@/presentation/versions/restore-access.guard.js';
 import {
     toVersionResponse,
     type VersionResponse,
@@ -23,7 +24,7 @@ import {
     restoreVersionSchema,
     versionParamSchema,
 } from '@/presentation/versions/versions.schemas.js';
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
 
 /** Assunto da URL; texto que não é assunto responde `NOT_FOUND`. */
 function subjectOf(raw: string): Subject {
@@ -53,6 +54,7 @@ export class VersionsController {
     }
 
     @Post(':subject/:version/restore')
+    @UseGuards(RestoreAccessGuard)
     @HttpCode(200)
     async restore(
         @CurrentWorkspace() workspace: Workspace,

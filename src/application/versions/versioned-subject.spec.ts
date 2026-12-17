@@ -4,7 +4,8 @@
  * @module versioned-subject.spec
  * @author presencia.com.br
  */
-import { parseSubject, subjectKey } from '@/application/versions/versioned-subject.js';
+import { parseSubject, subjectKey, writersOf } from '@/application/versions/versioned-subject.js';
+import { FakeVersionedResource } from '@test/support/fake-versioned-resource.js';
 
 const RULE_ID = '0f8c2b6e-1d3a-4c5b-9e7f-2a1b3c4d5e6f';
 
@@ -44,4 +45,18 @@ describe('subjectKey', () => {
             expect(subjectKey(parseSubject(raw)!)).toBe(raw);
         },
     );
+});
+
+describe('writersOf', () => {
+    const resources = { config: new FakeVersionedResource(['owner', 'sales']) };
+
+    it('papéis do recurso do assunto lido do texto', () => {
+        expect(writersOf(resources, 'config:brand')).toEqual(['owner', 'sales']);
+    });
+
+    it('texto que não é assunto, ou tipo sem recurso, só aceita o proprietário', () => {
+        expect(writersOf(resources, 'config:meta_semana')).toEqual(['owner']);
+        expect(writersOf(resources, 'qualquer-coisa')).toEqual(['owner']);
+        expect(writersOf(resources, 'product:visao')).toEqual(['owner']);
+    });
 });

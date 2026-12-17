@@ -106,3 +106,10 @@ export function resourceFor(
 ): VersionedResource | null {
     return resources[subject.kind] ?? null;
 }
+
+/** Papéis que gravam o assunto do texto; texto que não é assunto com recurso só aceita o proprietário. */
+export function writersOf(resources: VersionedResources, raw: string): readonly Role[] {
+    const subject = parseSubject(raw);
+    const resource = subject && resourceFor(resources, subject);
+    return subject && resource ? resource.writers(subject) : ['owner'];
+}

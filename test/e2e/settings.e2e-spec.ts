@@ -118,15 +118,51 @@ describe('Rotas /config', () => {
         expect(await prisma.setting.count()).toBe(0);
     });
 
-    it('estratégia recebe 403 ao restaurar uma versão', async () => {
+    it('quem não é proprietário recebe 403 ao restaurar marca, produto e regra, e nada é gravado', async () => {
         await putBrand(owner, { agency: 'Aurora Digital', contact: '' }, 0).expect(200);
-        const res = await http()
-            .post('/api/v1/config-versions/config:brand/0/restore')
-            .set('Authorization', tokenOf('strategy'))
-            .send({ version: 1 })
-            .expect(403);
-        expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
+        const rules = await http().get('/api/v1/deadline-rules').set('Authorization', owner);
+        const ruleId = (rules.body as { rules: { id: string }[] }).rules[0]?.id;
+        const subjects = ['config:brand', 'product:visao', `deadline_rule:${ruleId}`];
+        const before = {
+            settings: await prisma.setting.findMany(),
+            products: await prisma.product.findMany({ orderBy: { code: 'asc' } }),
+            rules: await prisma.deadlineRule.findMany({ orderBy: { id: 'asc' } }),
+        };
+        for (const role of ['sales', 'strategy', 'performance'] as const) {
+            for (const subject of subjects) {
+                const res = await http()
+                    .post(`/api/v1/config-versions/${subject}/0/restore`)
+                    .set('Authorization', tokenOf(role))
+                    .send({ version: 1 })
+                    .expect(403);
+                expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
+            }
+        }
         expect(await prisma.settingVersion.count()).toBe(1);
+        expect(
+            await prisma.auditLog.count({
+                where: { entity: { in: ['config', 'product', 'deadline_rule'] } },
+            }),
+        ).toBe(1);
+        expect(await prisma.setting.findMany()).toEqual(before.settings);
+        expect(await prisma.product.findMany({ orderBy: { code: 'asc' } })).toEqual(
+            before.products,
+        );
+        expect(await prisma.deadlineRule.findMany({ orderBy: { id: 'asc' } })).toEqual(
+            before.rules,
+        );
+    });
+
+    it('quem não é proprietário recebe 403 antes de 400 ou 404, sem saber se o assunto existe', async () => {
+        const sales = tokenOf('sales');
+        const restore = (path: string, body: object) =>
+            http().post(`/api/v1/config-versions/${path}`).set('Authorization', sales).send(body);
+        await restore('config:brand/1e0/restore', { version: 0 }).expect(403);
+        await restore('config:brand/0/restore', { version: 'x' }).expect(403);
+        await restore('config:meta_semana/0/restore', { version: 0 }).expect(403);
+        await restore('product:nao_existe/0/restore', { version: 0 }).expect(403);
+        await restore('qualquer-coisa/0/restore', { version: 0 }).expect(403);
+        expect(await prisma.settingVersion.count()).toBe(0);
     });
 
     it('assunto desconhecido responde 404 no histórico e na restauração', async () => {
