@@ -118,6 +118,17 @@ describe('Rotas /config', () => {
         expect(await prisma.setting.count()).toBe(0);
     });
 
+    it('estratégia recebe 403 ao restaurar uma versão', async () => {
+        await putBrand(owner, { agency: 'Aurora Digital', contact: '' }, 0).expect(200);
+        const res = await http()
+            .post('/api/v1/config-versions/config:brand/0/restore')
+            .set('Authorization', tokenOf('strategy'))
+            .send({ version: 1 })
+            .expect(403);
+        expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
+        expect(await prisma.settingVersion.count()).toBe(1);
+    });
+
     it('chave fora do registro responde 404', async () => {
         const res = await http()
             .put('/api/v1/config/tema')

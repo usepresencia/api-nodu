@@ -94,14 +94,17 @@ describe('Rotas /products', () => {
         expect(products.every(p => p.priceCents === null && p.active)).toBe(true);
     });
 
-    it('vendas lê a lista, mas recebe 403 no PATCH', async () => {
-        await list(tokenOf('sales'));
-        const res = await patch(
-            'visao',
-            { priceCents: 100, active: true, version: 0 },
-            tokenOf('sales'),
-        ).expect(403);
-        expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
+    it('vendas e estratégia leem a lista, mas recebem 403 no PATCH', async () => {
+        for (const role of ['sales', 'strategy'] as const) {
+            await list(tokenOf(role));
+            const res = await patch(
+                'visao',
+                { priceCents: 100, active: true, version: 0 },
+                tokenOf(role),
+            ).expect(403);
+            expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
+        }
+        expect(await prisma.settingVersion.count()).toBe(0);
     });
 
     it('proprietário grava o preço: devolve o produto na versão 1 e audita', async () => {
