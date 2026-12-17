@@ -12,8 +12,13 @@ import type {
 } from '@/domain/repositories/unit-of-work.interface.js';
 import { AccessEventPrismaRepository } from '@/infrastructure/persistence/access-event.prisma.repository.js';
 import { AuditLogPrismaRepository } from '@/infrastructure/persistence/audit-log.prisma.repository.js';
+import { DeadlineRulePrismaRepository } from '@/infrastructure/persistence/deadline-rule.prisma.repository.js';
+import { HolidayPrismaRepository } from '@/infrastructure/persistence/holiday.prisma.repository.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
+import { ProductPrismaRepository } from '@/infrastructure/persistence/product.prisma.repository.js';
 import { ProfilePrismaRepository } from '@/infrastructure/persistence/profile.prisma.repository.js';
+import { SettingPrismaRepository } from '@/infrastructure/persistence/setting.prisma.repository.js';
+import { VersionPrismaRepository } from '@/infrastructure/persistence/version.prisma.repository.js';
 import type { Prisma } from '@prisma/client';
 
 /** Como montar o repositório de auditoria de uma transação (os testes trocam por um que falha). */
@@ -21,7 +26,7 @@ export type AuditRepositoryFactory = (tx: Prisma.TransactionClient) => IAuditLog
 
 const defaultAuditFactory: AuditRepositoryFactory = tx => new AuditLogPrismaRepository(tx);
 
-/** Roda o trabalho em `$transaction`: perfis, auditoria e eventos compartilham a mesma conexão. */
+/** Roda o trabalho em `$transaction`: todos os repositórios compartilham a mesma conexão. */
 export class PrismaUnitOfWork implements IUnitOfWork {
     constructor(
         private readonly prisma: PrismaService,
@@ -35,6 +40,11 @@ export class PrismaUnitOfWork implements IUnitOfWork {
                 profiles: new ProfilePrismaRepository(tx, written),
                 audit: this.auditFactory(tx),
                 accessEvents: new AccessEventPrismaRepository(tx),
+                settings: new SettingPrismaRepository(tx),
+                versions: new VersionPrismaRepository(tx),
+                products: new ProductPrismaRepository(tx),
+                holidays: new HolidayPrismaRepository(tx),
+                deadlineRules: new DeadlineRulePrismaRepository(tx),
             }),
         );
         // Só com o commit feito o estado gravado dos perfis é renovado.

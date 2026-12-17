@@ -1,0 +1,29 @@
+/**
+ * Contrato de persistência das regras de prazo. Todo método recebe a empresa (`workspaceId`) como
+ * primeiro argumento e só enxerga as regras dela.
+ *
+ * @module deadline-rule.repository.interface
+ * @author presencia.com.br
+ */
+import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
+
+/** Token de injeção do `IDeadlineRuleRepository`. */
+export const DEADLINE_RULE_REPOSITORY = Symbol('IDeadlineRuleRepository');
+
+/** Persistência das regras de prazo, separadas por empresa; uma regra nunca é apagada. */
+export interface IDeadlineRuleRepository {
+    /** Regras da empresa, arquivadas ou não, na ordem de criação. */
+    list(workspaceId: string, filter: { archived: boolean }): Promise<DeadlineRule[]>;
+    /** Regra da empresa pelo id, ou nulo (inclusive se o id é de outra empresa). */
+    findById(workspaceId: string, id: string): Promise<DeadlineRule | null>;
+    /** Grava uma regra nova na empresa. */
+    insert(workspaceId: string, rule: DeadlineRule): Promise<void>;
+    /**
+     * Grava as alterações de uma regra da empresa (o evento não muda).
+     *
+     * @throws Error se a regra não é da empresa
+     */
+    save(workspaceId: string, rule: DeadlineRule): Promise<void>;
+    /** Cria as regras iniciais do catálogo se a empresa não tem nenhuma, arquivada ou não. */
+    seedDefaults(workspaceId: string): Promise<void>;
+}

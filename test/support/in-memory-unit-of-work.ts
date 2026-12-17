@@ -94,16 +94,21 @@ export class InMemoryAccessEventRepository implements IAccessEventRepository {
     }
 }
 
-/** Passa os repositórios em memória adiante, sem transação real. */
+/** Repositórios de configurações que cada teste entrega quando usa. */
+type ConfigRepositories = Omit<TransactionalRepositories, 'profiles' | 'audit' | 'accessEvents'>;
+
+/** Passa os repositórios em memória adiante, sem transação real; só os de `config` informados existem. */
 export class InMemoryUnitOfWork implements IUnitOfWork {
     constructor(
         readonly profiles: IProfileRepository,
         readonly audit: InMemoryAuditLogRepository = new InMemoryAuditLogRepository(),
         readonly accessEvents: InMemoryAccessEventRepository = new InMemoryAccessEventRepository(),
+        readonly config: Partial<ConfigRepositories> = {},
     ) {}
 
     run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T> {
         return work({
+            ...(this.config as ConfigRepositories),
             profiles: this.profiles,
             audit: this.audit,
             accessEvents: this.accessEvents,
