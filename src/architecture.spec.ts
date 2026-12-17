@@ -24,13 +24,6 @@ function forbiddenImports(layer: string, forbidden: string[]): string[] {
     );
 }
 
-function forbiddenCalls(dir: string, forbidden: string[]): string[] {
-    return sourceFiles(join('src', dir)).flatMap(file => {
-        const text = readFileSync(file, 'utf8');
-        return forbidden.filter(call => text.includes(call)).map(call => `${file} → ${call}`);
-    });
-}
-
 describe('regra de dependência das camadas', () => {
     it('o domínio não conhece Nest, Prisma nem as outras camadas', () => {
         expect(
@@ -80,9 +73,16 @@ describe('regra de dependência das camadas', () => {
         expect(misplaced).toEqual([]);
     });
 
-    it('RN-038: nenhum repositório apaga registros', () => {
-        expect(
-            forbiddenCalls(join('infrastructure', 'persistence'), ['.delete(', '.deleteMany(']),
-        ).toEqual([]);
+    it('RN-038: nenhum repositório apaga registros de negócio', () => {
+        for (const file of sourceFiles(join('src', 'infrastructure', 'persistence'))) {
+            const source = readFileSync(file, 'utf8');
+            expect(source).not.toMatch(/DELETE\s+FROM/i);
+            expect(source).not.toContain('$executeRawUnsafe');
+            const technical = file.endsWith('access-event.prisma.repository.ts');
+            const checked = technical
+                ? source.replace(/this\.db\.accessEventApplied\.deleteMany\(/g, '')
+                : source;
+            expect(checked).not.toMatch(/\.delete(?:Many)?\s*\(/);
+        }
     });
 });

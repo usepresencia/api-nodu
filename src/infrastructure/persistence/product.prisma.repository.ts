@@ -4,6 +4,8 @@
  * @module product.prisma.repository
  * @author presencia.com.br
  */
+import { assertUpdatedInWorkspace } from './workspace-ownership.js';
+
 import { PRODUCT_CATALOG } from '@/domain/products/product-catalog.js';
 import type { Product } from '@/domain/products/product.js';
 import type { IProductRepository } from '@/domain/repositories/product.repository.interface.js';
@@ -38,7 +40,7 @@ export class ProductPrismaRepository implements IProductRepository {
                 version: product.version,
             },
         });
-        if (count === 0) throw new Error('O produto não pertence à empresa informada.');
+        assertUpdatedInWorkspace(count, 'O produto');
     }
 
     async seedDefaults(workspaceId: string): Promise<void> {

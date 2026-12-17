@@ -43,10 +43,9 @@ export class AccessEventPrismaRepository implements IAccessEventRepository {
         return row?.occurredAt ?? null;
     }
 
-    prune(before: Date): Promise<number> {
-        // Mantém o último de cada (workspace_id, identity_id), com desempate pelo event_id, para o `stale` continuar certo.
-        return this.db.$executeRaw`
-            DELETE FROM access_events_applied AS old
+    async prune(before: Date): Promise<number> {
+        const obsolete = await this.db.$queryRaw<{ event_id: string }[]>`
+            SELECT old.event_id FROM access_events_applied AS old
             WHERE old.occurred_at < ${before}
               AND EXISTS (
                   SELECT 1 FROM access_events_applied AS newer
@@ -54,6 +53,16 @@ export class AccessEventPrismaRepository implements IAccessEventRepository {
                     AND newer.identity_id = old.identity_id
                     AND (newer.occurred_at > old.occurred_at
                          OR (newer.occurred_at = old.occurred_at AND newer.event_id > old.event_id))
-              )`;
+              ) FOR UPDATE OF old`;
+        let removed = 0;
+        for (let offset = 0; offset < obsolete.length; offset += 1000) {
+            const { count } = await this.db.accessEventApplied.deleteMany({
+                where: {
+                    eventId: { in: obsolete.slice(offset, offset + 1000).map(row => row.event_id) },
+                },
+            });
+            removed += count;
+        }
+        return removed;
     }
 }

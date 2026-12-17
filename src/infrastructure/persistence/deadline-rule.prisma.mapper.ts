@@ -24,3 +24,21 @@ export function toDomain(row: DeadlineRuleRow): DeadlineRule {
         defaultValue: deadlineRuleValueSchema.parse(row.defaultValue),
     };
 }
+
+/** Converte o registro do domínio nos dados de inserção. */
+export function toPersistence(workspaceId: string, value: DeadlineRule) {
+    return {
+        workspaceId,
+        id: value.id,
+        event: value.event,
+        name: value.name,
+        offset: value.offset,
+        unit: value.unit,
+        role: value.role,
+        active: value.active,
+        version: value.version,
+        archivedAt: value.archivedAt,
+        createdAt: value.createdAt,
+        defaultValue: value.defaultValue,
+    };
+}

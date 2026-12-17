@@ -21,3 +21,15 @@ export function toDomain(row: HolidayRow): CompanyHoliday {
         createdAt: row.createdAt,
     };
 }
+
+/** Converte o registro do domínio nos dados de inserção. */
+export function toPersistence(workspaceId: string, value: CompanyHoliday) {
+    return {
+        workspaceId,
+        id: value.id,
+        name: value.name,
+        archivedAt: value.archivedAt,
+        createdAt: value.createdAt,
+        date: toDateColumn(value.date),
+    };
+}

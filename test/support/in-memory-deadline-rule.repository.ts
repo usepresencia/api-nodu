@@ -4,8 +4,8 @@
  * @module in-memory-deadline-rule.repository
  * @author presencia.com.br
  */
-import { DEADLINE_EVENTS } from '@/domain/deadline-rules/deadline-events.js';
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
+import { initialDeadlineRules } from '@/domain/deadline-rules/initial-deadline-rules.js';
 import type { IDeadlineRuleRepository } from '@/domain/repositories/deadline-rule.repository.interface.js';
 import { randomUUID } from 'node:crypto';
 
@@ -57,18 +57,15 @@ export class InMemoryDeadlineRuleRepository implements IDeadlineRuleRepository {
 
     seedDefaults(workspaceId: string): Promise<void> {
         if (this.rows.some(row => row.workspaceId === workspaceId)) return Promise.resolve();
-        for (const event of DEADLINE_EVENTS) {
-            const value = { ...event.initialRule, active: true };
+        for (const value of initialDeadlineRules()) {
             this.rows.push({
                 workspaceId,
                 rule: {
                     ...value,
                     id: randomUUID(),
-                    event: event.code,
                     version: 0,
                     archivedAt: null,
                     createdAt: new Date(0),
-                    defaultValue: value,
                 },
             });
         }

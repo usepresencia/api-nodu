@@ -7,9 +7,6 @@
  */
 import type { VersionRecord } from '@/domain/versions/version.js';
 
-/** Token de injeção do `IVersionRepository`. */
-export const VERSION_REPOSITORY = Symbol('IVersionRepository');
-
 /** Histórico somente inserção das versões, por assunto (`config:brand`, `product:visao`...). */
 export interface IVersionRepository {
     /** Número da última versão gravada do assunto; 0 (o padrão) se não há nenhuma. */

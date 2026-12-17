@@ -4,6 +4,9 @@
  * @module access-log.prisma.repository
  * @author presencia.com.br
  */
+import { toDomain, toPersistence } from './access-log.prisma.mapper.js';
+import { tryAdvisoryXactLock } from './advisory-lock.js';
+
 import type {
     AccessEntry,
     AccessRecord,
@@ -26,9 +29,7 @@ export class AccessLogPrismaRepository implements IAccessLogRepository {
      */
     recordUnlessRecent(workspaceId: string, entry: AccessEntry, since: Date): Promise<boolean> {
         return this.prisma.$transaction(async tx => {
-            const [{ locked }] = await tx.$queryRaw<
-                { locked: boolean }[]
-            >`SELECT pg_try_advisory_xact_lock(hashtextextended(${accessLockKey(workspaceId, entry)}, 0)) AS locked`;
+            const locked = await tryAdvisoryXactLock(tx, accessLockKey(workspaceId, entry));
             if (!locked) return false;
             const recent = await tx.accessLog.findFirst({
                 where: {
@@ -43,16 +44,17 @@ export class AccessLogPrismaRepository implements IAccessLogRepository {
                 select: { id: true },
             });
             if (recent) return false;
-            await tx.accessLog.create({ data: { ...entry, workspaceId } });
+            await tx.accessLog.create({ data: toPersistence(workspaceId, entry) });
             return true;
         });
     }
 
     async latest(workspaceId: string, limit: number): Promise<AccessRecord[]> {
-        return this.prisma.accessLog.findMany({
+        const rows = await this.prisma.accessLog.findMany({
             where: { workspaceId },
             orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
             take: limit,
         });
+        return rows.map(toDomain);
     }
 }

@@ -4,23 +4,26 @@
  * @module holiday.prisma.repository
  * @author presencia.com.br
  */
+import { lockRow } from './row-lock.js';
+import { assertUpdatedInWorkspace } from './workspace-ownership.js';
+
 import type { LocalDate } from '@/domain/calendar/sao-paulo-time.js';
 import type { CompanyHoliday, HolidayChanges } from '@/domain/holidays/company-holiday.js';
 import { dateTaken } from '@/domain/holidays/holiday.errors.js';
 import type { IHolidayRepository } from '@/domain/repositories/holiday.repository.interface.js';
-import { toDateColumn, toDomain } from '@/infrastructure/persistence/holiday.prisma.mapper.js';
-import { violatedUniqueFields } from '@/infrastructure/persistence/unique-violation.js';
-import { Prisma } from '@prisma/client';
+import {
+    toDateColumn,
+    toDomain,
+    toPersistence,
+} from '@/infrastructure/persistence/holiday.prisma.mapper.js';
+import { isUniqueViolation } from '@/infrastructure/persistence/unique-violation.js';
+import type { Prisma } from '@prisma/client';
 
 const ACTIVE_DATE_KEY = 'holidays_workspace_id_date_key';
 
 /** Gravação concorrente na mesma data (índice único dos ativos) vira `CONFLICT`. */
 function concurrentDate(error: unknown): unknown {
-    if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002' &&
-        violatedUniqueFields(error.meta).includes(ACTIVE_DATE_KEY)
-    ) {
+    if (isUniqueViolation(error, ACTIVE_DATE_KEY)) {
         return dateTaken();
     }
     return error;
@@ -51,8 +54,7 @@ export class HolidayPrismaRepository implements IHolidayRepository {
     }
 
     async lock(workspaceId: string, id: string): Promise<CompanyHoliday | null> {
-        await this.db
-            .$queryRaw`SELECT id FROM holidays WHERE id = ${id}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
+        await lockRow(this.db, 'holidays', workspaceId, id);
         return this.findById(workspaceId, id);
     }
 
@@ -67,14 +69,7 @@ export class HolidayPrismaRepository implements IHolidayRepository {
     async insert(workspaceId: string, holiday: CompanyHoliday): Promise<void> {
         try {
             await this.db.holiday.create({
-                data: {
-                    id: holiday.id,
-                    workspaceId,
-                    date: toDateColumn(holiday.date),
-                    name: holiday.name,
-                    archivedAt: holiday.archivedAt,
-                    createdAt: holiday.createdAt,
-                },
+                data: toPersistence(workspaceId, holiday),
             });
         } catch (error) {
             throw concurrentDate(error);
@@ -91,6 +86,6 @@ export class HolidayPrismaRepository implements IHolidayRepository {
         } catch (error) {
             throw concurrentDate(error);
         }
-        if (count === 0) throw new Error('O feriado não pertence à empresa informada.');
+        assertUpdatedInWorkspace(count, 'O feriado');
     }
 }

@@ -80,4 +80,36 @@ describe('AccessEventPrismaRepository.prune', () => {
         expect(await repo.prune(at('2026-11-01T00:00:00'))).toBe(0);
         expect(await remaining()).toEqual([id(9), id(10)]);
     });
+    it('desfaz a limpeza se a transação falha', async () => {
+        await seed([
+            [1, WS, 'p1', '2026-10-01T08:00:00'],
+            [2, WS, 'p1', '2026-10-02T08:00:00'],
+        ]);
+        await expect(
+            prisma.$transaction(async tx => {
+                expect(
+                    await new AccessEventPrismaRepository(tx).prune(at('2026-11-01T00:00:00')),
+                ).toBe(1);
+                throw new Error('rollback');
+            }),
+        ).rejects.toThrow('rollback');
+        expect(await remaining()).toEqual([id(1), id(2)]);
+    });
+
+    it('limpezas simultâneas preservam o último evento e a retenção', async () => {
+        await seed([
+            [1, WS, 'p1', '2026-10-01T08:00:00'],
+            [2, WS, 'p1', '2026-10-02T08:00:00'],
+            [3, OTHER_WS, 'p1', '2026-12-01T08:00:00'],
+        ]);
+        const counts = await Promise.all(
+            [1, 2].map(() =>
+                prisma.$transaction(tx =>
+                    new AccessEventPrismaRepository(tx).prune(at('2026-11-01T00:00:00')),
+                ),
+            ),
+        );
+        expect(counts.reduce((a, b) => a + b, 0)).toBe(1);
+        expect(await remaining()).toEqual([id(2), id(3)]);
+    });
 });

@@ -4,11 +4,18 @@
  * @module deadline-rule.prisma.repository
  * @author presencia.com.br
  */
-import { DEADLINE_EVENTS } from '@/domain/deadline-rules/deadline-events.js';
+import { lockRow } from './row-lock.js';
+import { assertUpdatedInWorkspace } from './workspace-ownership.js';
+
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
+import { initialDeadlineRules } from '@/domain/deadline-rules/initial-deadline-rules.js';
 import type { IDeadlineRuleRepository } from '@/domain/repositories/deadline-rule.repository.interface.js';
-import { toDomain } from '@/infrastructure/persistence/deadline-rule.prisma.mapper.js';
+import {
+    toDomain,
+    toPersistence,
+} from '@/infrastructure/persistence/deadline-rule.prisma.mapper.js';
 import type { Prisma } from '@prisma/client';
+import { advisoryXactLock } from './advisory-lock.js';
 
 /** Implementação Prisma do `IDeadlineRuleRepository`; recebe o cliente ou o de uma transação. */
 export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
@@ -28,27 +35,13 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
     }
 
     async lock(workspaceId: string, id: string): Promise<DeadlineRule | null> {
-        await this.db
-            .$queryRaw`SELECT id FROM deadline_rules WHERE id = ${id}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
+        await lockRow(this.db, 'deadline_rules', workspaceId, id);
         return this.findById(workspaceId, id);
     }
 
     async insert(workspaceId: string, rule: DeadlineRule): Promise<void> {
         await this.db.deadlineRule.create({
-            data: {
-                id: rule.id,
-                workspaceId,
-                event: rule.event,
-                name: rule.name,
-                offset: rule.offset,
-                unit: rule.unit,
-                role: rule.role,
-                active: rule.active,
-                version: rule.version,
-                archivedAt: rule.archivedAt,
-                createdAt: rule.createdAt,
-                defaultValue: rule.defaultValue,
-            },
+            data: toPersistence(workspaceId, rule),
         });
     }
 
@@ -64,7 +57,7 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
                 version: rule.version,
             },
         });
-        if (count === 0) throw new Error('A regra de prazo não pertence à empresa informada.');
+        assertUpdatedInWorkspace(count, 'A regra de prazo');
     }
 
     async setArchivedAt(workspaceId: string, id: string, archivedAt: Date | null): Promise<void> {
@@ -72,20 +65,16 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
             where: { id, workspaceId },
             data: { archivedAt },
         });
-        if (count === 0) throw new Error('A regra de prazo não pertence à empresa informada.');
+        assertUpdatedInWorkspace(count, 'A regra de prazo');
     }
 
     /** Trava a empresa até o fim da transação e só semeia se ela não tem nenhuma regra. */
     async seedDefaults(workspaceId: string): Promise<void> {
-        await this.db
-            .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`deadline_rules:${workspaceId}`}, 0))`;
+        await advisoryXactLock(this.db, `deadline_rules:${workspaceId}`);
         const existing = await this.db.deadlineRule.count({ where: { workspaceId } });
         if (existing > 0) return;
         await this.db.deadlineRule.createMany({
-            data: DEADLINE_EVENTS.map(event => {
-                const value = { ...event.initialRule, active: true };
-                return { ...value, event: event.code, workspaceId, defaultValue: value };
-            }),
+            data: initialDeadlineRules().map(value => ({ ...value, workspaceId })),
         });
     }
 }

@@ -5,6 +5,8 @@
  * @author presencia.com.br
  */
 
+import { Prisma } from '@prisma/client';
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null;
 
@@ -25,4 +27,13 @@ export function violatedUniqueFields(meta: unknown): string[] {
     if (!isRecord(driverAdapterError) || !isRecord(driverAdapterError.cause)) return [];
     const { constraint } = driverAdapterError.cause;
     return isRecord(constraint) && typeof constraint.index === 'string' ? [constraint.index] : [];
+}
+
+/** Reconhece violação única, opcionalmente de um índice específico. */
+export function isUniqueViolation(error: unknown, index?: string): boolean {
+    return (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        (index === undefined || violatedUniqueFields(error.meta).includes(index))
+    );
 }
