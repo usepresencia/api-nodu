@@ -5,9 +5,25 @@
  * @author presencia.com.br
  */
 import type { IVersionRepository } from '@/domain/repositories/version.repository.interface.js';
+import { versionConflict } from '@/domain/versions/version.errors.js';
 import type { VersionRecord } from '@/domain/versions/version.js';
+import { violatedUniqueFields } from '@/infrastructure/persistence/unique-violation.js';
 import { toDomain, toPersistence } from '@/infrastructure/persistence/version.prisma.mapper.js';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+
+const VERSION_KEY = 'config_versions_workspace_id_subject_version_key';
+
+/** A mesma versão do mesmo assunto gravada duas vezes (outra gravação veio antes) vira `CONFLICT`. */
+function concurrentVersion(error: unknown): unknown {
+    if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        violatedUniqueFields(error.meta).includes(VERSION_KEY)
+    ) {
+        return versionConflict();
+    }
+    return error;
+}
 
 /** Implementação Prisma do `IVersionRepository`; só insere e lê. */
 export class VersionPrismaRepository implements IVersionRepository {
@@ -23,9 +39,13 @@ export class VersionPrismaRepository implements IVersionRepository {
     }
 
     async append(workspaceId: string, subject: string, record: VersionRecord): Promise<void> {
-        await this.db.settingVersion.create({
-            data: toPersistence(workspaceId, subject, record),
-        });
+        try {
+            await this.db.settingVersion.create({
+                data: toPersistence(workspaceId, subject, record),
+            });
+        } catch (error) {
+            throw concurrentVersion(error);
+        }
     }
 
     async list(workspaceId: string, subject: string): Promise<VersionRecord[]> {

@@ -174,7 +174,7 @@ describe('repositórios de configurações', () => {
             expect(await versions.list(OTHER_WS, 'config:brand')).toEqual([]);
         });
 
-        it('a mesma versão do mesmo assunto não é gravada duas vezes', async () => {
+        it('a mesma versão do mesmo assunto gravada de novo responde CONFLICT, não erro cru', async () => {
             const record = {
                 version: 1,
                 value: 1,
@@ -183,7 +183,41 @@ describe('repositórios de configurações', () => {
                 createdAt: now,
             };
             await versions.append(WS, 'product:visao', record);
-            await expect(versions.append(WS, 'product:visao', record)).rejects.toThrow();
+            await expect(versions.append(WS, 'product:visao', record)).rejects.toMatchObject({
+                code: 'CONFLICT',
+                message:
+                    'Alguém alterou isto enquanto você editava. Recarregue para ver a versão atual.',
+            });
+        });
+
+        it('duas transações gravando a mesma versão: a segunda responde CONFLICT e é desfeita', async () => {
+            const record = {
+                version: 1,
+                value: 'primeira',
+                restoredFrom: null,
+                createdBy: ACTOR,
+                createdAt: now,
+            };
+            await unitOfWork.run(repos => repos.versions.append(WS, 'config:brand', record));
+            await expect(
+                unitOfWork.run(async repos => {
+                    await repos.settings.upsert(WS, {
+                        key: 'brand',
+                        value: { agency: 'Segunda', contact: '' },
+                        version: 1,
+                        updatedBy: ACTOR,
+                        updatedAt: now,
+                    });
+                    await repos.versions.append(WS, 'config:brand', {
+                        ...record,
+                        value: 'segunda',
+                    });
+                }),
+            ).rejects.toMatchObject({ code: 'CONFLICT' });
+            expect(await settings.find(WS, 'brand')).toBeNull();
+            expect((await versions.list(WS, 'config:brand')).map(v => v.value)).toEqual([
+                'primeira',
+            ]);
         });
     });
 

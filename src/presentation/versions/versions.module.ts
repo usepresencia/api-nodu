@@ -1,0 +1,28 @@
+/**
+ * Módulo do histórico de versões e da restauração.
+ *
+ * @module versions.module
+ * @author presencia.com.br
+ */
+import { ListVersionsService } from '@/application/versions/list-versions.service.js';
+import { RestoreVersionService } from '@/application/versions/restore-version.service.js';
+import {
+    VERSIONED_RESOURCES,
+    type VersionedResources,
+} from '@/application/versions/versioned-subject.js';
+import { VersionsController } from '@/presentation/versions/versions.controller.js';
+import { Module } from '@nestjs/common';
+
+/** Recurso de cada tipo de assunto versionado; cada contexto registra aqui o seu. */
+const RESOURCES: VersionedResources = {};
+
+/** Registra o `VersionsController`, os casos de uso e o mapa de recursos versionados. */
+@Module({
+    controllers: [VersionsController],
+    providers: [
+        ListVersionsService,
+        RestoreVersionService,
+        { provide: VERSIONED_RESOURCES, useValue: RESOURCES },
+    ],
+})
+export class VersionsModule {}
