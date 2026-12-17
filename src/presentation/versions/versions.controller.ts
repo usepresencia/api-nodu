@@ -1,5 +1,5 @@
 /**
- * Rotas do histórico de versões e da restauração, só para proprietários.
+ * Rotas do histórico de versões (proprietários) e da restauração (quem grava o assunto).
  *
  * @module versions.controller
  * @author presencia.com.br
@@ -34,7 +34,6 @@ function subjectOf(raw: string): Subject {
 
 /** `/config-versions/:subject`: histórico e restauração de chaves, produtos e regras de prazo. */
 @Controller('config-versions')
-@RequireRoles('owner')
 export class VersionsController {
     constructor(
         private readonly listVersions: ListVersionsService,
@@ -42,6 +41,7 @@ export class VersionsController {
     ) {}
 
     @Get(':subject')
+    @RequireRoles('owner')
     async list(
         @CurrentWorkspace() workspace: Workspace,
         @Param('subject') subject: string,

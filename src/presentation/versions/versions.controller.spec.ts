@@ -1,0 +1,26 @@
+/**
+ * Testes das exigências de papel nas rotas de versões.
+ *
+ * @module versions.controller.spec
+ * @author presencia.com.br
+ */
+import { REQUIRED_ROLES_KEY } from '@/presentation/auth/require-roles.decorator.js';
+import { VersionsController } from '@/presentation/versions/versions.controller.js';
+import { Reflector } from '@nestjs/core';
+
+describe('VersionsController', () => {
+    const reflector = new Reflector();
+
+    it('o histórico exige proprietário', () => {
+        expect(reflector.get(REQUIRED_ROLES_KEY, VersionsController.prototype.list)).toEqual([
+            'owner',
+        ]);
+    });
+
+    it('a restauração não fixa papel na rota: vale quem grava o assunto', () => {
+        expect(reflector.get(REQUIRED_ROLES_KEY, VersionsController)).toBeUndefined();
+        expect(
+            reflector.get(REQUIRED_ROLES_KEY, VersionsController.prototype.restore),
+        ).toBeUndefined();
+    });
+});
