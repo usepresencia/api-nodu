@@ -22,7 +22,7 @@ Fechar a base técnica da NODU antes dos módulos de negócio: a aplicação se 
 - **Limite de tentativas (RNF-005)**: na api, por identidade (o `sub` do token) e não por IP, porque quem chama a api é o servidor do web; no web, por IP nas rotas `/api/auth/*` e nas Server Actions. Estourar o limite responde 429 com mensagem em português e `Retry-After`.
 - **Erros (RNF-007)**: a api já tem o filtro global; conferir com testes que nenhum caminho (exceção não tratada, erro do Prisma, erro de validação) devolve pilha, SQL ou mensagem interna. No web, as telas de erro e as Server Actions mostram texto genérico e registram o detalhe só no log do servidor.
 - **Corpo (RNF-009)**: Server Actions aceitam até 25 MB; a api aceita corpo JSON pequeno por padrão, com o limite configurado em um lugar.
-- **Health (RF-062, RNF-013)**: a api continua em `/api/v1/health` conferindo o banco; o web mantém `/api/health` (servidor de pé, usado pelo CD) e ganha `/api/health/ready`, que confere se a api responde (com tempo limite curto) e responde 503 quando ela não responde, sem expor detalhe.
+- **Health (RF-062, RNF-013)**: um health por serviço, sem rota nova. A api continua em `/api/v1/health` conferindo o banco; o web mantém o seu `/api/health` como está (servidor de pé, usado pelo CD para reverter a publicação). O monitoramento acompanha os dois.
 - **Logs (RNF-013)**: logs de erro em JSON, uma linha por evento, com nível, mensagem, `correlationId`, rota e status; nunca com segredo, token, senha ou corpo de pedido.
 - **Índices (RNF-010, parte)**: índice em toda chave estrangeira e em toda coluna usada em filtro ou ordenação pelas consultas que já existem, sempre começando por `workspace_id` quando a tabela é por empresa.
 - **Migrações (RNF-015)**: o CI recusa migração nova com comando destrutivo (`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `DELETE FROM`, `ALTER COLUMN ... TYPE`, `RENAME`), salvo uma linha de exceção explícita revisada; migrações já aplicadas ficam fora da checagem.
@@ -38,7 +38,7 @@ Métricas do CRM e dos PDFs, uploads, paginação e desempenho de leads, WCAG e 
 - A CSP quebrar o login: o redirecionamento para o login central e a volta do callback precisam funcionar em dev e em produção.
 - O limite de tentativas da api barrar um usuário legítimo por causa do IP compartilhado do servidor do web.
 - Log com token, cookie, senha, segredo de client, link de convite ou corpo de pedido.
-- O health do web derrubar o container por lentidão da api (tempo limite curto e resposta 503, não travar).
+- O health do web passar a depender da api (o CD reverteria a publicação do web por causa da api).
 
 ## Abordagens consideradas
 
@@ -51,7 +51,7 @@ Métricas do CRM e dos PDFs, uploads, paginação e desempenho de leads, WCAG e 
 ## Organização do código
 
 - api: `src/presentation/common/security-headers.ts`, `src/presentation/common/rate-limit.*` (guard global depois da autenticação, chave pelo `sub`), configuração em `app.setup.ts`; logger JSON no `main.ts`; `scripts/check-migrations.mjs`; migração nova só com índices.
-- web: `src/lib/security/csp.ts` e `security-headers.ts` usados pelo `proxy.ts`; limite por IP no `proxy.ts` para `/api/auth/*` e um helper para as Server Actions, com Redis; `src/lib/log.ts`; `next.config.ts` com `serverActions.bodySizeLimit: '25mb'`; health em `src/app/api/health/route.ts`.
+- web: `src/lib/security/csp.ts` e `security-headers.ts` usados pelo `proxy.ts`; limite por IP no `proxy.ts` para `/api/auth/*` e um helper para as Server Actions, com Redis; `src/lib/log.ts`; `next.config.ts` com `serverActions.bodySizeLimit: '25mb'`.
 - docs: `docs/operacao/bancos-backup-publicacao.md` (procedimento) e atualização de `docs/requisitos.md` e das issues dos marcos donos com o que foi movido.
 
 ## Testes que provam o bloco
@@ -61,7 +61,7 @@ Métricas do CRM e dos PDFs, uploads, paginação e desempenho de leads, WCAG e 
 - Limite: a N+1ª chamada da mesma identidade recebe 429 com `Retry-After`; outra identidade não é afetada; no web, por IP.
 - Erros: exceção não tratada, erro do Prisma e erro de validação não devolvem pilha nem mensagem interna (e2e).
 - Corpo acima do limite recusado com 413.
-- Health do web: `/api/health` responde 200 mesmo com a api fora; `/api/health/ready` responde 200 com a api de pé e 503 com a api fora ou lenta.
+- Health: o da api responde 503 sem detalhe com o banco fora; o do web continua respondendo 200 com a api fora.
 - Log: um erro gera uma linha JSON com `correlationId` e sem o corpo do pedido.
 - Checagem de migração: recusa cada comando destrutivo, aceita índices e colunas novas anuláveis, respeita a exceção explícita.
 
@@ -71,7 +71,7 @@ TDD; verificação completa nos dois repositórios; commits só com o título; n
 
 ## Escolhas fixadas depois da revisão do desenho (minhas, corrigíveis)
 
-1. **Dois health no web.** O CD do web chama `/api/health` depois da publicação e reverte se falhar; por isso essa rota continua só dizendo se o servidor Next está de pé (sem depender da api). A conferência da api fica numa rota nova, `/api/health/ready` (pública no `proxy.ts`), para monitoramento: 200 com a api respondendo, 503 sem expor detalhe quando ela não responde dentro do tempo limite. A ordem de publicação api e web não passa a importar.
+1. **Um health por serviço (decisão do dono, 17/12).** Nada de segunda rota no web: `/api/health` continua só dizendo se o servidor Next está de pé, porque o CD o usa para reverter a publicação; a saúde da api e do banco é a do `/api/v1/health` da própria api.
 2. **Origem do login central na CSP.** Uma origem só, derivada de `AUTH_ISSUER`: a tela de produtos é `${AUTH_ISSUER}/produtos` (`src/lib/auth/paths.ts`), mesma origem. Entra em `form-action` (e em `connect-src` se algum pedido do navegador for ao auth).
 3. **Limite da api sem `sub`.** Rotas públicas (`@Public()`: health e webhook de acesso, que já confere assinatura) ficam isentas. Pedido sem token válido é recusado com 401 pela autenticação antes do limite, então não há contagem sem `sub`. Produção tem um container `nodu-api` só (compose em `/srv/nodu`); a contagem em memória vale enquanto for assim, e o desenho registra que mais réplicas exigem levar a contagem para o Redis.
 4. **Base da checagem de migração.** As migrações até `20261221120000_padrao_das_regras_de_prazo` são anteriores a qualquer produção e algumas têm comandos destrutivos legítimos (quatro delas); ficam numa lista de aceitas fixada no próprio script. A checagem vale para toda migração com nome posterior a essa, em qualquer evento do CI (push na milestone ou PR), sem depender de comparação com outra branch.
