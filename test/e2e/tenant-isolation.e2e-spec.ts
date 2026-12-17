@@ -87,7 +87,7 @@ describe('Isolamento entre empresas', () => {
     });
 
     it('a auditoria e os acessos de uma empresa não aparecem na outra', async () => {
-        await meOf(ownerA);
+        const a = await meOf(ownerA);
         await meOf(ownerB);
         await http()
             .post('/api/v1/accesses')
@@ -98,7 +98,7 @@ describe('Isolamento entre empresas', () => {
             .get('/api/v1/audit/changes')
             .set('Authorization', ownerA)
             .expect(200);
-        expect((changes.body as { entityId: string }[]).length).toBe(1);
+        expect((changes.body as { entityId: string }[]).map(c => c.entityId)).toEqual([a.id]);
         const accesses = await http()
             .get('/api/v1/audit/accesses')
             .set('Authorization', ownerA)
@@ -121,7 +121,7 @@ describe('Isolamento entre empresas', () => {
         expect((res.body as { id: string }[]).map(p => p.id)).toEqual([a.id]);
     });
 
-    it('PATCH, arquivar e restaurar com id da outra empresa dão 404 e não alteram nada', async () => {
+    it('PATCH e arquivar com id da outra empresa dão 404 e não alteram nada', async () => {
         await meOf(ownerA);
         const b = await meOf(ownerB);
         await http()
@@ -130,10 +130,19 @@ describe('Isolamento entre empresas', () => {
             .send({ roles: ['sales'], hiddenScreens: [] })
             .expect(404);
         await http().post(`/api/v1/users/${b.id}/archive`).set('Authorization', ownerA).expect(404);
-        await http().post(`/api/v1/users/${b.id}/restore`).set('Authorization', ownerA).expect(404);
         const row = await prisma.profile.findUniqueOrThrow({ where: { id: b.id } });
         expect(row.roles).toEqual(['owner']);
         expect(row.archivedAt).toBeNull();
+    });
+
+    it('restaurar com id arquivado da outra empresa dá 404 e o perfil continua arquivado', async () => {
+        await meOf(ownerA);
+        const b = await meOf(ownerB);
+        const archivedAt = new Date('2026-12-10T12:00:00.000Z');
+        await prisma.profile.update({ where: { id: b.id }, data: { archivedAt } });
+        await http().post(`/api/v1/users/${b.id}/restore`).set('Authorization', ownerA).expect(404);
+        const row = await prisma.profile.findUniqueOrThrow({ where: { id: b.id } });
+        expect(row.archivedAt).toEqual(archivedAt);
     });
 
     it('o mesmo e-mail em duas empresas cria dois perfis independentes', async () => {
@@ -145,7 +154,7 @@ describe('Isolamento entre empresas', () => {
         expect(await prisma.profile.count({ where: { email: 'mesmo@x.com' } })).toBe(2);
     });
 
-    it('o total de ativos (base do último Proprietário) conta só a empresa atual', async () => {
+    it('o total de ativos conta só a empresa atual (a regra do último Proprietário mora no auth)', async () => {
         await meOf(ownerA);
         await meOf(tokenOf('sub-b2', 'dono-b2@x.com', COMPANY_B, 'Empresa B'));
         await meOf(ownerB);

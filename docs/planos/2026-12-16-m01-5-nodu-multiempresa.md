@@ -117,7 +117,7 @@
 
 - [ ] **Step 1: Testes que falham:**
   - `tenant-isolation`: com duas empresas, a lista de usuários, a auditoria, os acessos e os nomes de perfis de uma não mostram a outra; `PATCH /users/:id` e arquivar/restaurar com id da outra empresa dão 404.
-  - `mesmo e-mail em duas empresas cria dois perfis`; `último Proprietário` conta só a empresa atual.
+  - `mesmo e-mail em duas empresas cria dois perfis`; a regra do último Proprietário mora no auth; a api-nodu testa que `countActive` conta só a empresa atual.
 - [ ] **Step 2:** `npm run test:e2e -- tenant-isolation` → FAIL.
 - [ ] **Step 3:** Implementar; recriar o banco local de desenvolvimento.
 - [ ] **Step 4:** Verificação completa da api-nodu → PASS.

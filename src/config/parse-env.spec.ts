@@ -57,9 +57,14 @@ describe('parseEnv', () => {
         expect(() => parseEnv({ ...VALID, AUTH_ISSUER: 'não é url' })).toThrow(/AUTH_ISSUER/);
     });
 
-    it('env sem NODU_WORKSPACE_ID valida', () => {
-        expect(VALID).not.toHaveProperty('NODU_WORKSPACE_ID');
-        expect(() => parseEnv(VALID)).not.toThrow();
+    it('a empresa vem do token: NODU_WORKSPACE_ID e NODU_WORKSPACE_NAME não fazem parte do ambiente', () => {
+        const env = parseEnv({
+            ...VALID,
+            NODU_WORKSPACE_ID: '5b0c1f4e-6a53-4f0b-9d0e-3c2a7e8d1a01',
+            NODU_WORKSPACE_NAME: 'Empresa',
+        });
+        expect(env).not.toHaveProperty('NODU_WORKSPACE_ID');
+        expect(env).not.toHaveProperty('NODU_WORKSPACE_NAME');
     });
 
     it('recusa NODE_ENV desconhecido', () => {
