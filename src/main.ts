@@ -10,12 +10,13 @@ import type { Env } from '@/config/env.schema.js';
 import { parseEnv } from '@/config/parse-env.js';
 import { configureZodLocale } from '@/config/zod-locale.js';
 import { ConsoleLogger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
     configureZodLocale();
+    await ConfigModule.envVariablesLoaded;
     const env = parseEnv();
     const app = await NestFactory.create<NestExpressApplication>(AppModule, {
         rawBody: true,
