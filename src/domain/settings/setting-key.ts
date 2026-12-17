@@ -31,8 +31,8 @@ const TIME = z
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM, de 00:00 a 23:59.');
 
 const brandSchema = z.object({
-    agency: z.string().min(2).max(60),
-    contact: z.string().max(60),
+    agency: z.string().trim().min(2).max(60),
+    contact: z.string().trim().max(60),
 });
 
 const checklistSchema = z

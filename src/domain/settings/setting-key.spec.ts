@@ -15,6 +15,16 @@ describe('SETTINGS.brand', () => {
         expect(schema.safeParse({ agency: 'Ab', contact: 'c'.repeat(60) }).success).toBe(true);
     });
 
+    it('apara os espaços antes de conferir o tamanho', () => {
+        const { schema } = SETTINGS.brand;
+        expect(schema.safeParse({ agency: '   ', contact: '' }).success).toBe(false);
+        expect(schema.safeParse({ agency: ' A ', contact: '' }).success).toBe(false);
+        expect(schema.parse({ agency: '  Aurora  ', contact: ' Ana ' })).toEqual({
+            agency: 'Aurora',
+            contact: 'Ana',
+        });
+    });
+
     it('usa o nome do workspace como padrão', () => {
         expect(SETTINGS.brand.defaultValue({ workspaceName: 'Clínica Aurora' })).toEqual({
             agency: 'Clínica Aurora',
