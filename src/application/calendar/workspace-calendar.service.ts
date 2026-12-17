@@ -1,0 +1,50 @@
+/**
+ * Calendário útil da empresa: nacionais, feriados cadastrados e expediente.
+ *
+ * @module workspace-calendar.service
+ * @author presencia.com.br
+ */
+import { settingValue } from '@/application/settings/setting-resource.js';
+import { BusinessCalendar } from '@/domain/calendar/business-calendar.js';
+import { nationalHolidays } from '@/domain/calendar/national-holidays.js';
+import { toSaoPaulo } from '@/domain/calendar/sao-paulo-time.js';
+import { CLOCK, type IClock } from '@/domain/clock.js';
+import {
+    HOLIDAY_REPOSITORY,
+    type IHolidayRepository,
+} from '@/domain/repositories/holiday.repository.interface.js';
+import {
+    type ISettingRepository,
+    SETTING_REPOSITORY,
+} from '@/domain/repositories/setting.repository.interface.js';
+import { Inject, Injectable } from '@nestjs/common';
+
+const NO_WORKSPACE_NAME = { workspaceName: '' };
+
+/** Monta o `BusinessCalendar` da empresa para o ano anterior, o atual e o seguinte. */
+@Injectable()
+export class WorkspaceCalendarService {
+    constructor(
+        @Inject(HOLIDAY_REPOSITORY) private readonly holidays: IHolidayRepository,
+        @Inject(SETTING_REPOSITORY) private readonly settings: ISettingRepository,
+        @Inject(CLOCK) private readonly clock: IClock,
+    ) {}
+
+    /** Calendário com os feriados nacionais e os ativos da empresa e o `business_hours` dela. */
+    async forWorkspace(workspaceId: string): Promise<BusinessCalendar> {
+        const year = Number(toSaoPaulo(this.clock.now()).date.slice(0, 4));
+        const [own, row] = await Promise.all([
+            this.holidays.list(workspaceId, {
+                from: `${year - 1}-01-01`,
+                to: `${year + 1}-12-31`,
+                archived: false,
+            }),
+            this.settings.find(workspaceId, 'business_hours'),
+        ]);
+        const national = [year - 1, year, year + 1].flatMap(nationalHolidays);
+        return new BusinessCalendar(
+            [...national, ...own].map(holiday => holiday.date),
+            settingValue(row, 'business_hours', NO_WORKSPACE_NAME),
+        );
+    }
+}

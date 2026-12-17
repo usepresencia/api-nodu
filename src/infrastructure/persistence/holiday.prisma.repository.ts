@@ -6,9 +6,25 @@
  */
 import type { LocalDate } from '@/domain/calendar/sao-paulo-time.js';
 import type { CompanyHoliday } from '@/domain/holidays/company-holiday.js';
+import { dateTaken } from '@/domain/holidays/holiday.errors.js';
 import type { IHolidayRepository } from '@/domain/repositories/holiday.repository.interface.js';
 import { toDateColumn, toDomain } from '@/infrastructure/persistence/holiday.prisma.mapper.js';
-import type { Prisma } from '@prisma/client';
+import { violatedUniqueFields } from '@/infrastructure/persistence/unique-violation.js';
+import { Prisma } from '@prisma/client';
+
+const ACTIVE_DATE_KEY = 'holidays_workspace_id_date_key';
+
+/** Gravação concorrente na mesma data (índice único dos ativos) vira `CONFLICT`. */
+function concurrentDate(error: unknown): unknown {
+    if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        violatedUniqueFields(error.meta).includes(ACTIVE_DATE_KEY)
+    ) {
+        return dateTaken();
+    }
+    return error;
+}
 
 /** Implementação Prisma do `IHolidayRepository`; recebe o cliente ou o de uma transação. */
 export class HolidayPrismaRepository implements IHolidayRepository {
@@ -43,23 +59,32 @@ export class HolidayPrismaRepository implements IHolidayRepository {
     }
 
     async insert(workspaceId: string, holiday: CompanyHoliday): Promise<void> {
-        await this.db.holiday.create({
-            data: {
-                id: holiday.id,
-                workspaceId,
-                date: toDateColumn(holiday.date),
-                name: holiday.name,
-                archivedAt: holiday.archivedAt,
-                createdAt: holiday.createdAt,
-            },
-        });
+        try {
+            await this.db.holiday.create({
+                data: {
+                    id: holiday.id,
+                    workspaceId,
+                    date: toDateColumn(holiday.date),
+                    name: holiday.name,
+                    archivedAt: holiday.archivedAt,
+                    createdAt: holiday.createdAt,
+                },
+            });
+        } catch (error) {
+            throw concurrentDate(error);
+        }
     }
 
     async save(workspaceId: string, holiday: CompanyHoliday): Promise<void> {
-        const { count } = await this.db.holiday.updateMany({
-            where: { id: holiday.id, workspaceId },
-            data: { name: holiday.name, archivedAt: holiday.archivedAt },
-        });
+        let count: number;
+        try {
+            ({ count } = await this.db.holiday.updateMany({
+                where: { id: holiday.id, workspaceId },
+                data: { name: holiday.name, archivedAt: holiday.archivedAt },
+            }));
+        } catch (error) {
+            throw concurrentDate(error);
+        }
         if (count === 0) throw new Error('O feriado não pertence à empresa informada.');
     }
 }

@@ -13,6 +13,7 @@ import { AccessEventsModule } from '@/presentation/access-events/access-events.m
 import { AuditModule } from '@/presentation/audit/audit.module.js';
 import { AuthModule } from '@/presentation/auth/auth.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
+import { HolidaysModule } from '@/presentation/holidays/holidays.module.js';
 import { MeModule } from '@/presentation/me/me.module.js';
 import { ProductsModule } from '@/presentation/products/products.module.js';
 import { ProfilesModule } from '@/presentation/profiles/profiles.module.js';
@@ -40,6 +41,7 @@ import { ConfigModule } from '@nestjs/config';
         VersionsModule,
         SettingsModule,
         ProductsModule,
+        HolidaysModule,
     ],
 })
 export class AppModule {}
