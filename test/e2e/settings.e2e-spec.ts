@@ -129,6 +129,28 @@ describe('Rotas /config', () => {
         expect(await prisma.settingVersion.count()).toBe(1);
     });
 
+    it('assunto desconhecido responde 404 no histórico e na restauração', async () => {
+        await http()
+            .get('/api/v1/config-versions/config:meta_semana')
+            .set('Authorization', owner)
+            .expect(404);
+        await http()
+            .post('/api/v1/config-versions/config:meta_semana/0/restore')
+            .set('Authorization', owner)
+            .send({ version: 0 })
+            .expect(404);
+    });
+
+    it('versão da URL em notação científica responde 400', async () => {
+        await putBrand(owner, { agency: 'Aurora Digital', contact: '' }, 0).expect(200);
+        await http()
+            .post('/api/v1/config-versions/config:brand/1e0/restore')
+            .set('Authorization', owner)
+            .send({ version: 1 })
+            .expect(400);
+        expect(await prisma.settingVersion.count()).toBe(1);
+    });
+
     it('primeira gravação concorrente da mesma chave: um 200 e um 409, nunca 500', async () => {
         const statuses = await Promise.all([
             putBrand(owner, { agency: 'Primeira', contact: '' }, 0),
