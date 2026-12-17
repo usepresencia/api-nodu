@@ -214,7 +214,7 @@ describe('Rotas /holidays', () => {
         },
     );
 
-    it.each([['24/12/2026'], ['2026-02-30'], [''], [null]])(
+    it.each([['24/12/2026'], ['2026-02-30'], [''], [null], ['1999-12-24'], ['2101-01-20']])(
         'data inválida (%s) responde 400',
         async date => {
             await create({ date, name: 'Véspera' }).expect(400);

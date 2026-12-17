@@ -12,12 +12,19 @@ const nameSchema = z
     .min(2, 'O nome deve ter de 2 a 60 caracteres.')
     .max(60, 'O nome deve ter de 2 a 60 caracteres.');
 
-const dateSchema = z.iso.date('Informe uma data válida como AAAA-MM-DD.');
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2100;
+
+const dateSchema = z.iso
+    .date('Informe uma data válida como AAAA-MM-DD.')
+    .refine(date => Number(date.slice(0, 4)) >= MIN_YEAR && Number(date.slice(0, 4)) <= MAX_YEAR, {
+        message: `Informe uma data entre ${MIN_YEAR} e ${MAX_YEAR}.`,
+    });
 
 /** Query de `GET /holidays`: `year` de 2000 a 2100; `archived` vale `false` se ausente. */
 export const listHolidaysQuerySchema = z
     .object({
-        year: z.coerce.number().int().min(2000).max(2100),
+        year: z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR),
         archived: z
             .enum(['true', 'false'])
             .default('false')
