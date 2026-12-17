@@ -163,4 +163,15 @@ describe('Isolamento entre empresas', () => {
         const resA = await http().get('/api/v1/users').set('Authorization', ownerA).expect(200);
         expect((resA.body as { activeCount: number }).activeCount).toBe(1);
     });
+
+    it('o banco recusa um acesso que aponta para perfil de outra empresa', async () => {
+        await meOf(ownerA);
+        const b = await meOf(ownerB);
+        const access = (workspaceId: string) =>
+            prisma.accessLog.create({
+                data: { workspaceId, kind: 'login', who: 'team', profileId: b.id, device: 'x' },
+            });
+        await expect(access(COMPANY_A)).rejects.toThrow();
+        await expect(access(COMPANY_B)).resolves.toMatchObject({ profileId: b.id });
+    });
 });

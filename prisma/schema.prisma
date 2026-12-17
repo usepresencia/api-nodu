@@ -43,6 +43,8 @@ model Profile {
   @@unique([workspaceId, authSub])
   @@unique([workspaceId, firebaseUid])
   @@unique([workspaceId, email])
+  // Alvo da chave estrangeira composta de access_log: o acesso só aponta para perfil da mesma empresa.
+  @@unique([workspaceId, id])
   @@map("profiles")
 }
 
@@ -93,7 +95,7 @@ model AccessLog {
   kind        AccessKind
   who         AccessWho
   profileId   String?    @map("profile_id") @db.Uuid
-  profile     Profile?   @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  profile     Profile?   @relation(fields: [workspaceId, profileId], references: [workspaceId, id], onDelete: Restrict)
   city        String?
   region      String?
   country     String?
@@ -106,6 +108,8 @@ model AccessLog {
 
 /// Eventos de acesso do login central já recebidos: cada um é aplicado uma vez, e um mais antigo que
 /// o último aplicado da mesma pessoa não desfaz o mais novo.
+/// A chave primária é o event_id sozinho, global entre empresas: é um UUID gerado pelo login central,
+/// então não colide, e a idempotência da entrega não depende de qual empresa o evento traz.
 model AccessEventApplied {
   eventId     String   @id @map("event_id") @db.Uuid
   workspaceId String   @map("workspace_id") @db.Uuid
@@ -113,6 +117,6 @@ model AccessEventApplied {
   occurredAt  DateTime @map("occurred_at")
   appliedAt   DateTime @default(now()) @map("applied_at")
 
-  @@index([identityId, occurredAt])
+  @@index([workspaceId, identityId, occurredAt])
   @@map("access_events_applied")
 }
