@@ -118,5 +118,7 @@ model AccessEventApplied {
   appliedAt   DateTime @default(now()) @map("applied_at")
 
   @@index([workspaceId, identityId, occurredAt])
+  // Atende o DELETE do prune (occurred_at < limite), que varre todas as empresas.
+  @@index([occurredAt])
   @@map("access_events_applied")
 }

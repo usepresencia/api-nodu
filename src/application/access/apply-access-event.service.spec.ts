@@ -290,4 +290,18 @@ describe('ApplyAccessEventService', () => {
         await service.apply(event());
         expect([...rows.keys()]).toEqual(['latest', expect.any(String)]);
     });
+
+    it('no mesmo instante, a limpeza mantém o evento de maior id, como o SQL', async () => {
+        const { service, unitOfWork } = setup();
+        const { rows } = unitOfWork.accessEvents;
+        const row = {
+            workspaceId: OTHER_WS,
+            identityId: 'identity-2',
+            occurredAt: new Date('2026-10-01T08:00:00.000Z'),
+        };
+        rows.set('a', row);
+        rows.set('b', { ...row });
+        await service.apply(event());
+        expect([...rows.keys()]).toEqual(['b', expect.any(String)]);
+    });
 });

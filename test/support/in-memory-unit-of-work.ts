@@ -78,11 +78,12 @@ export class InMemoryAccessEventRepository implements IAccessEventRepository {
     prune(before: Date): Promise<number> {
         let removed = 0;
         for (const [id, row] of [...this.rows.entries()]) {
-            const newer = [...this.rows.values()].some(
-                other =>
+            const newer = [...this.rows.entries()].some(
+                ([otherId, other]) =>
                     other.workspaceId === row.workspaceId &&
                     other.identityId === row.identityId &&
-                    other.occurredAt > row.occurredAt,
+                    (other.occurredAt > row.occurredAt ||
+                        (other.occurredAt.getTime() === row.occurredAt.getTime() && otherId > id)),
             );
             if (row.occurredAt < before && newer) {
                 this.rows.delete(id);

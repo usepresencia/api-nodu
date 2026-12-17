@@ -35,16 +35,15 @@ export const accessEventSchema = z
     })
     // Evento de outro produto responde 204 mesmo com empresa que a NODU não reconhece; o da NODU com
     // empresa inválida é 400, e a gravação é em minúsculas.
-    .superRefine((event, ctx) => {
-        if (event.productId === NODU_PRODUCT_ID && !parseWorkspaceId(event.workspaceId)) {
+    .transform((event, ctx) => {
+        const workspaceId = parseWorkspaceId(event.workspaceId);
+        if (!workspaceId && event.productId === NODU_PRODUCT_ID) {
             ctx.addIssue({
                 code: 'custom',
                 path: ['workspaceId'],
                 message: 'Empresa deve ser um UUID v4.',
             });
+            return z.NEVER;
         }
-    })
-    .transform(event => ({
-        ...event,
-        workspaceId: parseWorkspaceId(event.workspaceId) ?? event.workspaceId,
-    }));
+        return { ...event, workspaceId: workspaceId ?? event.workspaceId };
+    });

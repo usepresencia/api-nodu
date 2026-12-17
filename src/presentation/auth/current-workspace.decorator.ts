@@ -6,13 +6,8 @@
  */
 import type { Workspace } from '@/domain/workspace/workspace.js';
 import type { AuthenticatedRequest } from '@/presentation/auth/auth-request.types.js';
+import { authenticated } from '@/presentation/auth/authenticated.js';
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-
-/** Rota sem o guard de autenticação: erro de programação, não de quem chama. */
-function authenticated<T>(value: T | undefined): T {
-    if (value === undefined) throw new Error('Rota sem autenticação: a empresa não foi definida.');
-    return value;
-}
 
 /** Empresa do token, gravada na requisição pelo `AuthenticationGuard`. */
 export const CurrentWorkspace = createParamDecorator(
