@@ -20,13 +20,6 @@ function assertSameWorkspace(workspaceId: string, profile: Profile): void {
     }
 }
 
-/** Como `assertSameWorkspace`, mas rejeita a promessa (os métodos do repositório são assíncronos). */
-function rejectOtherWorkspace(workspaceId: string, profile: Profile): Promise<never> | null {
-    return profile.workspaceId === workspaceId
-        ? null
-        : Promise.reject(new Error('O perfil não pertence à empresa informada.'));
-}
-
 /** Guarda cópias dos perfis num mapa, com a mesma semântica do repositório Prisma (separado por empresa). */
 export class InMemoryProfileRepository implements IProfileRepository {
     readonly rows = new Map<string, Profile>();
@@ -62,9 +55,8 @@ export class InMemoryProfileRepository implements IProfileRepository {
         return Profile.rehydrate(profile.toProps());
     }
 
-    insert(workspaceId: string, profile: Profile): Promise<void> {
-        const other = rejectOtherWorkspace(workspaceId, profile);
-        if (other) return other;
+    async insert(workspaceId: string, profile: Profile): Promise<void> {
+        assertSameWorkspace(workspaceId, profile);
         const mine = this.ofWorkspace(workspaceId);
         if (mine.some(p => p.email === profile.email)) {
             return Promise.reject(emailInUse());
@@ -90,9 +82,8 @@ export class InMemoryProfileRepository implements IProfileRepository {
         );
     }
 
-    save(workspaceId: string, profile: Profile): Promise<void> {
-        const other = rejectOtherWorkspace(workspaceId, profile);
-        if (other) return other;
+    async save(workspaceId: string, profile: Profile): Promise<void> {
+        assertSameWorkspace(workspaceId, profile);
         const stored = this.rows.get(profile.id);
         if (stored && stored.workspaceId !== workspaceId) {
             return Promise.reject(

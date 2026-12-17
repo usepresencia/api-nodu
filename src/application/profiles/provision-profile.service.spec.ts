@@ -33,7 +33,7 @@ const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedId
     email: 'ana@x.com',
     emailVerified: true,
     name: 'Ana',
-    memberships: [{ companyId: WS, role: 'sales', name: 'Agência' }],
+    memberships: [{ companyId: WS, role: 'sales', name: 'Empresa' }],
     issuedAt: new Date('2026-12-14T11:59:00.000Z'),
     ...overrides,
 });
@@ -55,7 +55,7 @@ describe('ProvisionProfileService', () => {
     it('primeiro login com vínculo nas claims cria o perfil com o papel das claims', async () => {
         const { repo, service } = setup();
         const profile = await service.execute(
-            person({ memberships: [{ companyId: WS, role: 'strategy', name: 'Agência' }] }),
+            person({ memberships: [{ companyId: WS, role: 'strategy', name: 'Empresa' }] }),
         );
         expect(profile.toProps()).toMatchObject({
             authSub: 's1',
@@ -71,7 +71,7 @@ describe('ProvisionProfileService', () => {
     it.each([
         ['sem vínculos', []],
         ['vínculo de outro workspace', [{ companyId: OTHER_WS, role: 'owner', name: 'Outra' }]],
-        ['papel que não é da NODU', [{ companyId: WS, role: 'client_owner', name: 'Agência' }]],
+        ['papel que não é da NODU', [{ companyId: WS, role: 'client_owner', name: 'Empresa' }]],
     ])(
         'login sem vínculo da NODU nas claims responde ACCESS_NOT_GRANTED (%s)',
         async (_n, memberships) => {
@@ -90,7 +90,7 @@ describe('ProvisionProfileService', () => {
             person({
                 memberships: [
                     { companyId: OTHER_WS, role: 'owner', name: 'Outra' },
-                    { companyId: WS, role: 'strategy', name: 'Agência' },
+                    { companyId: WS, role: 'strategy', name: 'Empresa' },
                 ],
             }),
         );
