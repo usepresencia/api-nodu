@@ -4,7 +4,7 @@
  * @module create-deadline-rule.service
  * @author presencia.com.br
  */
-import { commitDeadlineRuleChange } from '@/application/deadline-rules/commit-deadline-rule-change.js';
+import { insertDeadlineRule } from '@/application/deadline-rules/commit-deadline-rule-change.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { validateDeadlineRuleValue } from '@/domain/deadline-rules/deadline-rule-value.js';
 import type { DeadlineRule, DeadlineRuleValue } from '@/domain/deadline-rules/deadline-rule.js';
@@ -43,7 +43,7 @@ export class CreateDeadlineRuleService {
             createdAt: this.clock.now(),
             defaultValue: value,
         };
-        await commitDeadlineRuleChange(this.unitOfWork, workspaceId, actorId, null, rule);
+        await insertDeadlineRule(this.unitOfWork, workspaceId, actorId, rule);
         return rule;
     }
 }

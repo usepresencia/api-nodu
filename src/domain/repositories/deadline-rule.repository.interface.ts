@@ -19,11 +19,17 @@ export interface IDeadlineRuleRepository {
     /** Grava uma regra nova na empresa. */
     insert(workspaceId: string, rule: DeadlineRule): Promise<void>;
     /**
-     * Grava as alterações de uma regra da empresa (o evento não muda).
+     * Grava o valor e a versão de uma regra da empresa (o evento, o padrão e o arquivamento não mudam).
      *
      * @throws Error se a regra não é da empresa
      */
     save(workspaceId: string, rule: DeadlineRule): Promise<void>;
+    /**
+     * Grava só o arquivamento da regra da empresa (nulo desarquiva).
+     *
+     * @throws Error se a regra não é da empresa
+     */
+    setArchivedAt(workspaceId: string, id: string, archivedAt: Date | null): Promise<void>;
     /** Cria as regras iniciais do catálogo se a empresa não tem nenhuma, arquivada ou não. */
     seedDefaults(workspaceId: string): Promise<void>;
 }

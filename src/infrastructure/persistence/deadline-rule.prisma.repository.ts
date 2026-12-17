@@ -41,8 +41,15 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
                 role: rule.role,
                 active: rule.active,
                 version: rule.version,
-                archivedAt: rule.archivedAt,
             },
+        });
+        if (count === 0) throw new Error('A regra de prazo não pertence à empresa informada.');
+    }
+
+    async setArchivedAt(workspaceId: string, id: string, archivedAt: Date | null): Promise<void> {
+        const { count } = await this.db.deadlineRule.updateMany({
+            where: { id, workspaceId },
+            data: { archivedAt },
         });
         if (count === 0) throw new Error('A regra de prazo não pertence à empresa informada.');
     }

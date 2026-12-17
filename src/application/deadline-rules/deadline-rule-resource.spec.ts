@@ -48,8 +48,28 @@ describe('DEADLINE_RULE_RESOURCE', () => {
 
     it('a regra arquivada continua existindo para o histórico', async () => {
         const { repos, subject, stalled, deadlineRules } = await setup();
-        await deadlineRules.save(WS, { ...stalled, archivedAt: now });
+        await deadlineRules.setArchivedAt(WS, stalled.id, now);
         expect(await DEADLINE_RULE_RESOURCE.current(repos, WS, subject)).not.toBeNull();
+    });
+
+    it('PATCH com retrato antigo (não arquivado) não desarquiva a regra', async () => {
+        const { repos, subject, stalled, deadlineRules } = await setup();
+        await deadlineRules.setArchivedAt(WS, stalled.id, now);
+        vi.spyOn(deadlineRules, 'findById').mockResolvedValueOnce(stalled);
+        await DEADLINE_RULE_RESOURCE.write(
+            repos,
+            WS,
+            subject,
+            { ...initial, offset: 4 },
+            'o',
+            1,
+            now,
+        );
+        expect(await deadlineRules.findById(WS, stalled.id)).toMatchObject({
+            offset: 4,
+            version: 1,
+            archivedAt: now,
+        });
     });
 
     it('o padrão é o valor guardado na regra', async () => {

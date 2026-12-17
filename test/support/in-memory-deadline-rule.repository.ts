@@ -35,7 +35,19 @@ export class InMemoryDeadlineRuleRepository implements IDeadlineRuleRepository {
     save(workspaceId: string, rule: DeadlineRule): Promise<void> {
         const row = this.rows.find(r => r.workspaceId === workspaceId && r.rule.id === rule.id);
         if (!row) throw new Error('A regra de prazo não pertence à empresa informada.');
-        row.rule = { ...rule, event: row.rule.event, defaultValue: row.rule.defaultValue };
+        row.rule = {
+            ...rule,
+            event: row.rule.event,
+            defaultValue: row.rule.defaultValue,
+            archivedAt: row.rule.archivedAt,
+        };
+        return Promise.resolve();
+    }
+
+    setArchivedAt(workspaceId: string, id: string, archivedAt: Date | null): Promise<void> {
+        const row = this.rows.find(r => r.workspaceId === workspaceId && r.rule.id === id);
+        if (!row) throw new Error('A regra de prazo não pertence à empresa informada.');
+        row.rule = { ...row.rule, archivedAt };
         return Promise.resolve();
     }
 

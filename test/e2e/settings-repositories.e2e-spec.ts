@@ -339,7 +339,7 @@ describe('repositórios de configurações', () => {
         it('não recria as regras numa empresa que arquivou as suas', async () => {
             await rules.seedDefaults(WS);
             for (const r of await rules.list(WS, { archived: false })) {
-                await rules.save(WS, { ...r, archivedAt: now });
+                await rules.setArchivedAt(WS, r.id, now);
             }
 
             await rules.seedDefaults(WS);
@@ -357,6 +357,19 @@ describe('repositórios de configurações', () => {
             expect(await rules.findById(OTHER_WS, r.id)).toBeNull();
             expect(await rules.list(OTHER_WS, { archived: false })).toEqual([]);
             await expect(rules.save(OTHER_WS, { ...r, offset: 9 })).rejects.toThrow();
+        });
+
+        it('save não grava o arquivamento; setArchivedAt grava só ele, só na empresa', async () => {
+            const r = rule('Lembrete');
+            await rules.insert(WS, r);
+            await rules.save(WS, { ...r, archivedAt: now });
+            expect((await rules.findById(WS, r.id))?.archivedAt).toBeNull();
+
+            await rules.setArchivedAt(WS, r.id, now);
+            expect(await rules.findById(WS, r.id)).toEqual({ ...r, archivedAt: now });
+            await expect(rules.setArchivedAt(OTHER_WS, r.id, null)).rejects.toThrow();
+            await rules.setArchivedAt(WS, r.id, null);
+            expect(await rules.findById(WS, r.id)).toEqual(r);
         });
 
         it('recusa deslocamento zero gravado direto no banco', async () => {

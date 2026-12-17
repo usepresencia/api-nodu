@@ -1,10 +1,11 @@
 /**
- * Grava a inclusão ou o arquivamento de uma regra de prazo com a auditoria.
+ * Grava a inclusão e o arquivamento de uma regra de prazo com a auditoria, cada um numa transação.
  *
  * @module commit-deadline-rule-change
  * @author presencia.com.br
  */
 import { auditOf } from '@/domain/audit/audit-entry.js';
+import { deadlineRuleNotFound } from '@/domain/deadline-rules/deadline-rule.errors.js';
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
 import type { IUnitOfWork } from '@/domain/repositories/unit-of-work.interface.js';
 
@@ -19,15 +20,8 @@ export const deadlineRuleSnapshot = ({
     archivedAt,
 }: DeadlineRule) => ({ name, event, offset, unit, role, active, archivedAt });
 
-/** Grava a regra (`insert` ou `save`) e a auditoria da empresa numa só transação; `before` nulo é inclusão. */
-export async function commitDeadlineRuleChange(
-    unitOfWork: IUnitOfWork,
-    workspaceId: string,
-    actorId: string,
-    before: DeadlineRule | null,
-    after: DeadlineRule,
-): Promise<void> {
-    const entry = auditOf({
+const auditEntry = (actorId: string, before: DeadlineRule | null, after: DeadlineRule) =>
+    auditOf({
         actorId,
         origin: 'user',
         entity: 'deadline_rule',
@@ -35,10 +29,40 @@ export async function commitDeadlineRuleChange(
         before: before && deadlineRuleSnapshot(before),
         after: deadlineRuleSnapshot(after),
     });
+
+/** Insere a regra nova e audita a inclusão numa só transação. */
+export async function insertDeadlineRule(
+    unitOfWork: IUnitOfWork,
+    workspaceId: string,
+    actorId: string,
+    rule: DeadlineRule,
+): Promise<void> {
     await unitOfWork.run(async ({ deadlineRules, audit }) => {
-        await (before
-            ? deadlineRules.save(workspaceId, after)
-            : deadlineRules.insert(workspaceId, after));
-        await audit.append(workspaceId, entry);
+        await deadlineRules.insert(workspaceId, rule);
+        await audit.append(workspaceId, auditEntry(actorId, null, rule));
+    });
+}
+
+/**
+ * Numa só transação, lê a regra, grava só o arquivamento (nulo desarquiva) e audita; se ela já está
+ * no estado pedido, devolve sem gravar. Valor e versão nunca são regravados aqui.
+ *
+ * @throws DomainError `NOT_FOUND` se a empresa não tem a regra
+ */
+export function setDeadlineRuleArchivedAt(
+    unitOfWork: IUnitOfWork,
+    workspaceId: string,
+    actorId: string,
+    id: string,
+    archivedAt: Date | null,
+): Promise<DeadlineRule> {
+    return unitOfWork.run(async ({ deadlineRules, audit }) => {
+        const before = await deadlineRules.findById(workspaceId, id);
+        if (!before) throw deadlineRuleNotFound();
+        if ((before.archivedAt === null) === (archivedAt === null)) return before;
+        const after = { ...before, archivedAt };
+        await deadlineRules.setArchivedAt(workspaceId, id, archivedAt);
+        await audit.append(workspaceId, auditEntry(actorId, before, after));
+        return after;
     });
 }
