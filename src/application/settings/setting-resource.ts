@@ -79,16 +79,16 @@ export const SETTING_RESOURCE: VersionedResource<{ kind: 'config'; key: SettingK
 
     async write(repos, workspaceId, subject, value, actorId, version, now) {
         const before = await repos.settings.find(workspaceId, subject.key);
-        if (value !== null) validateSetting(subject.key, value);
+        const parsed = value === null ? null : validateSetting(subject.key, value);
         if (subject.key === 'publication_checklist') {
             assertStableCodes(
                 (before?.value as ChecklistItem[] | null | undefined) ?? defaultChecklist(),
-                (value as ChecklistItem[] | null) ?? defaultChecklist(),
+                (parsed as ChecklistItem[] | null) ?? defaultChecklist(),
             );
         }
         const id = await repos.settings.upsert(workspaceId, {
             key: subject.key,
-            value,
+            value: parsed,
             version,
             updatedAt: now,
             updatedBy: actorId,
@@ -99,7 +99,7 @@ export const SETTING_RESOURCE: VersionedResource<{ kind: 'config'; key: SettingK
             entity: 'config',
             entityId: id,
             before: before && { key: subject.key, value: before.value },
-            after: { key: subject.key, value },
+            after: { key: subject.key, value: parsed },
         });
     },
 };

@@ -75,6 +75,22 @@ describe('SETTING_RESOURCE', () => {
         });
     });
 
+    it('grava na linha e na auditoria o valor lido pelo esquema', async () => {
+        const { repos, settings } = setup();
+        const entry = await SETTING_RESOURCE.write(
+            repos,
+            WS,
+            brand,
+            { agency: '  Aurora  ', contact: ' Ana ' },
+            'owner-1',
+            1,
+            now,
+        );
+        const value = { agency: 'Aurora', contact: 'Ana' };
+        expect((await settings.find(WS, 'brand'))?.value).toEqual(value);
+        expect(entry.after).toEqual({ key: 'brand', value });
+    });
+
     it('gravar nulo mantém a linha com valor nulo e audita a mudança com o mesmo id', async () => {
         const { repos, settings } = setup();
         const value = { agency: 'Aurora', contact: '' };
