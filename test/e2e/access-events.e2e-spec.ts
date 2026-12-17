@@ -15,6 +15,9 @@ import { accessEvent, signAccessEvent } from './support/access-webhook.js';
 import { resetDatabase } from './support/database.js';
 import { TEST_WORKSPACE_ID } from './support/memberships.js';
 
+/** Segunda empresa, para provar o isolamento (UUID v4). */
+const OTHER_WORKSPACE_ID = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+
 describe('POST /access-events', () => {
     let app: NestExpressApplication;
     let prisma: PrismaService;
@@ -57,18 +60,23 @@ describe('POST /access-events', () => {
     });
 
     it('evento de outra empresa cria o perfil nela e não toca o da primeira', async () => {
-        const other = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
         await send(JSON.stringify(accessEvent())).expect(204);
-        await send(JSON.stringify(accessEvent({ workspaceId: other, role: 'owner' }))).expect(204);
+        await send(
+            JSON.stringify(accessEvent({ workspaceId: OTHER_WORKSPACE_ID, role: 'owner' })),
+        ).expect(204);
         await send(
             JSON.stringify(
-                accessEvent({ workspaceId: other, type: 'access.revoked', status: null }),
+                accessEvent({
+                    workspaceId: OTHER_WORKSPACE_ID,
+                    type: 'access.revoked',
+                    status: null,
+                }),
             ),
         ).expect(204);
         const rows = await prisma.profile.findMany({ orderBy: { workspaceId: 'asc' } });
         expect(rows.map(r => [r.workspaceId, r.roles, r.active])).toEqual([
             [TEST_WORKSPACE_ID, ['sales'], true],
-            [other, ['owner'], false],
+            [OTHER_WORKSPACE_ID, ['owner'], false],
         ]);
     });
 
@@ -76,6 +84,17 @@ describe('POST /access-events', () => {
         'evento com empresa %j que não é UUID v4 responde 400 sem gravar',
         async workspaceId => {
             await send(JSON.stringify(accessEvent({ workspaceId }))).expect(400);
+            expect(await prisma.profile.count()).toBe(0);
+            expect(await prisma.accessEventApplied.count()).toBe(0);
+        },
+    );
+
+    it.each(['agencia', ''])(
+        'evento de outro produto com empresa %j inválida responde 204 sem gravar',
+        async workspaceId => {
+            await send(JSON.stringify(accessEvent({ productId: 'kontal', workspaceId }))).expect(
+                204,
+            );
             expect(await prisma.profile.count()).toBe(0);
             expect(await prisma.accessEventApplied.count()).toBe(0);
         },
@@ -89,38 +108,44 @@ describe('POST /access-events', () => {
     });
 
     it('granted, changed e revoked da empresa B não alteram a mesma pessoa na empresa A', async () => {
-        const other = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
         const stateA = async () =>
             prisma.profile.findFirstOrThrow({ where: { workspaceId: TEST_WORKSPACE_ID } });
         await send(JSON.stringify(accessEvent())).expect(204);
         const before = await stateA();
         for (const overrides of [
-            { workspaceId: other, role: 'owner' },
-            { workspaceId: other, type: 'access.changed', role: 'admin' },
-            { workspaceId: other, type: 'access.revoked', status: 'disabled' },
+            { workspaceId: OTHER_WORKSPACE_ID, role: 'owner' },
+            { workspaceId: OTHER_WORKSPACE_ID, type: 'access.changed', role: 'admin' },
+            { workspaceId: OTHER_WORKSPACE_ID, type: 'access.revoked', status: 'disabled' },
         ]) {
             await send(JSON.stringify(accessEvent(overrides))).expect(204);
             expect(await stateA()).toEqual(before);
         }
-        const b = await prisma.profile.findFirstOrThrow({ where: { workspaceId: other } });
+        const b = await prisma.profile.findFirstOrThrow({
+            where: { workspaceId: OTHER_WORKSPACE_ID },
+        });
         expect(b.active).toBe(false);
         expect(await prisma.auditLog.count({ where: { workspaceId: TEST_WORKSPACE_ID } })).toBe(1);
     });
 
     it('evento mais antigo e já visto valem por empresa e pessoa', async () => {
-        const other = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
         const at = (m: number) => new Date(Date.UTC(2026, 11, 15, 11, m)).toISOString();
         await send(
             JSON.stringify(
                 accessEvent({ type: 'access.revoked', status: 'disabled', occurredAt: at(30) }),
             ),
         ).expect(204);
-        const older = JSON.stringify(accessEvent({ workspaceId: other, occurredAt: at(10) }));
+        const older = JSON.stringify(
+            accessEvent({ workspaceId: OTHER_WORKSPACE_ID, occurredAt: at(10) }),
+        );
         await send(older).expect(204);
         await send(older).expect(204);
-        const b = await prisma.profile.findFirstOrThrow({ where: { workspaceId: other } });
+        const b = await prisma.profile.findFirstOrThrow({
+            where: { workspaceId: OTHER_WORKSPACE_ID },
+        });
         expect(b.active).toBe(true);
-        expect(await prisma.accessEventApplied.count({ where: { workspaceId: other } })).toBe(1);
+        expect(
+            await prisma.accessEventApplied.count({ where: { workspaceId: OTHER_WORKSPACE_ID } }),
+        ).toBe(1);
     });
 
     it('evento repetido responde 204 e aplica uma vez', async () => {

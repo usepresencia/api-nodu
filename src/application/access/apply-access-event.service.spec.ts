@@ -231,6 +231,7 @@ describe('ApplyAccessEventService', () => {
         expect(await service.apply(event({ type: 'access.changed' }))).toBe('applied');
         expect(audit.entries).toHaveLength(1);
     });
+
     it('evento de outra empresa NODU cria o perfil nela', async () => {
         const { service, repo } = setup();
         expect(await service.apply(event({ workspaceId: OTHER_WS }))).toBe('applied');
