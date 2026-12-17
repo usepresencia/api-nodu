@@ -6,6 +6,12 @@ import {
 } from '@/domain/calendar/sao-paulo-time.js';
 import { describe, expect, it } from 'vitest';
 
+describe('fuso do processo nos testes', () => {
+    it('é UTC, diferente de São Paulo', () => {
+        expect(new Date('2026-12-17T12:00:00Z').getTimezoneOffset()).toBe(0);
+    });
+});
+
 describe('toSaoPaulo', () => {
     it('converte um instante UTC para a data e os minutos locais', () => {
         expect(toSaoPaulo(new Date('2026-03-10T02:30:00Z'))).toEqual({

@@ -11,6 +11,7 @@ export default defineConfig({
     test: {
         globals: true,
         root: './',
+        env: { TZ: 'UTC' },
         include: ['test/**/*.e2e-spec.ts'],
         globalSetup: ['./test/e2e/global-setup.ts'],
         setupFiles: ['./test/e2e/setup-env.ts'],
