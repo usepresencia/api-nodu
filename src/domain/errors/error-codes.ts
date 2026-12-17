@@ -18,6 +18,7 @@ export const ErrorCode = {
     PANEL_FORBIDDEN: 'PANEL_FORBIDDEN',
     FINANCIAL_FORBIDDEN: 'FINANCIAL_FORBIDDEN',
     PROFILE_NAME_INVALID: 'PROFILE_NAME_INVALID',
+    SETTING_INVALID: 'SETTING_INVALID',
 } as const;
 
 /** Um dos códigos de erro da API. */

@@ -1,0 +1,72 @@
+/**
+ * Testes do registro das chaves de configuração.
+ *
+ * @module setting-key.spec
+ * @author presencia.com.br
+ */
+import { parseSettingKey, SETTINGS } from '@/domain/settings/setting-key.js';
+
+describe('SETTINGS.brand', () => {
+    it('recusa agência com 1 ou 61 caracteres e contato com 61', () => {
+        const { schema } = SETTINGS.brand;
+        expect(schema.safeParse({ agency: 'A', contact: '' }).success).toBe(false);
+        expect(schema.safeParse({ agency: 'A'.repeat(61), contact: '' }).success).toBe(false);
+        expect(schema.safeParse({ agency: 'Ab', contact: 'c'.repeat(61) }).success).toBe(false);
+        expect(schema.safeParse({ agency: 'Ab', contact: 'c'.repeat(60) }).success).toBe(true);
+    });
+
+    it('usa o nome do workspace como padrão', () => {
+        expect(SETTINGS.brand.defaultValue({ workspaceName: 'Clínica Aurora' })).toEqual({
+            agency: 'Clínica Aurora',
+            contact: '',
+        });
+    });
+});
+
+describe('SETTINGS.business_hours', () => {
+    const { schema } = SETTINGS.business_hours;
+
+    it('aceita expediente válido', () => {
+        expect(schema.safeParse({ start: '08:00', end: '18:00' }).success).toBe(true);
+    });
+
+    it('recusa fim antes do início', () => {
+        expect(schema.safeParse({ start: '18:00', end: '08:00' }).success).toBe(false);
+    });
+
+    it('recusa hora sem zero à esquerda e 24:00', () => {
+        expect(schema.safeParse({ start: '8:00', end: '18:00' }).success).toBe(false);
+        expect(schema.safeParse({ start: '08:00', end: '24:00' }).success).toBe(false);
+    });
+});
+
+describe('SETTINGS.publication_checklist', () => {
+    it('traz os 7 itens padrão do legado, na ordem', () => {
+        const items = SETTINGS.publication_checklist.defaultValue({ workspaceName: 'X' });
+        expect(items.map(item => item.id)).toEqual([
+            'dominio',
+            'ssl',
+            'whatsapp',
+            'servicos',
+            'formulario',
+            'pixel',
+            'velocidade',
+        ]);
+        expect(items[1].name).toBe('SSL ativo (cadeado)');
+    });
+});
+
+describe('SETTINGS', () => {
+    it('só o owner escreve', () => {
+        for (const entry of Object.values(SETTINGS)) {
+            expect(entry.writers).toEqual(['owner']);
+        }
+    });
+});
+
+describe('parseSettingKey', () => {
+    it('reconhece chaves registradas e recusa as demais', () => {
+        expect(parseSettingKey('brand')).toBe('brand');
+        expect(parseSettingKey('meta_semana')).toBeNull();
+    });
+});

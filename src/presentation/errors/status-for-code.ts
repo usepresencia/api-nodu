@@ -18,6 +18,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
     PANEL_FORBIDDEN: 403,
     FINANCIAL_FORBIDDEN: 403,
     PROFILE_NAME_INVALID: 400,
+    SETTING_INVALID: 422,
 };
 
 /** Status HTTP correspondente a um código de erro. */
