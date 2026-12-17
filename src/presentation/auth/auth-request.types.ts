@@ -5,15 +5,13 @@
  * @author presencia.com.br
  */
 import type { Profile } from '@/domain/profiles/profile.entity.js';
+import type { Workspace } from '@/domain/workspace/workspace.js';
 import type { Request } from 'express';
-
-/** Empresa (workspace) do token. */
-export type RequestWorkspace = { id: string; name: string };
 
 /** Requisição Express com o perfil e a empresa autenticados, gravados pelo guard. */
 export type AuthenticatedRequest = Request & {
     profile?: Profile;
-    workspace?: RequestWorkspace;
+    workspace?: Workspace;
     /** Empresas NODU da pessoa (`noduMemberships`), com o nome de cada uma. */
-    workspaces?: RequestWorkspace[];
+    workspaces?: Workspace[];
 };

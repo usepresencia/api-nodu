@@ -9,9 +9,7 @@ import { type AccessLevel, type Panel, PANELS } from '@/domain/access/panel.js';
 import type { Role } from '@/domain/access/role.js';
 import type { Screen } from '@/domain/access/screen.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-
-/** Empresa (workspace) que usa a NODU. */
-export type MeWorkspace = { id: string; name: string };
+import type { Workspace } from '@/domain/workspace/workspace.js';
 
 /** Corpo de `GET /me` e `PATCH /me`. */
 export type MeResponse = {
@@ -22,16 +20,16 @@ export type MeResponse = {
     panels: Record<Panel, AccessLevel | null>;
     financial: boolean;
     hiddenScreens: Screen[];
-    workspace: MeWorkspace;
+    workspace: Workspace;
     /** Empresas NODU da pessoa, em ordem alfabética do nome. */
-    workspaces: MeWorkspace[];
+    workspaces: Workspace[];
 };
 
 /** Monta a resposta do próprio perfil com os níveis de cada painel já calculados. */
 export function toMeResponse(
     profile: Profile,
-    workspace: MeWorkspace,
-    workspaces: readonly MeWorkspace[],
+    workspace: Workspace,
+    workspaces: readonly Workspace[],
 ): MeResponse {
     const panels = Object.fromEntries(
         PANELS.map(panel => [panel, panelLevel(profile.roles, panel, profile.hiddenScreens)]),

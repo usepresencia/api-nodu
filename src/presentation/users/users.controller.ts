@@ -9,7 +9,7 @@ import { ListUsersService } from '@/application/users/list-users.service.js';
 import { RestoreUserService } from '@/application/users/restore-user.service.js';
 import { UpdateUserAccessService } from '@/application/users/update-user-access.service.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-import type { RequestWorkspace } from '@/presentation/auth/auth-request.types.js';
+import type { Workspace } from '@/domain/workspace/workspace.js';
 import { CurrentProfile } from '@/presentation/auth/current-profile.decorator.js';
 import { CurrentWorkspace } from '@/presentation/auth/current-workspace.decorator.js';
 import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
@@ -39,7 +39,7 @@ export class UsersController {
 
     @Get()
     async list(
-        @CurrentWorkspace() workspace: RequestWorkspace,
+        @CurrentWorkspace() workspace: Workspace,
         @Query(new ZodValidationPipe(listUsersQuerySchema)) query: ListUsersQuery,
     ): Promise<{ users: UserResponse[]; activeCount: number }> {
         const { users, activeCount } = await this.listUsers.execute(workspace.id, {
@@ -50,7 +50,7 @@ export class UsersController {
 
     @Patch(':id')
     async update(
-        @CurrentWorkspace() workspace: RequestWorkspace,
+        @CurrentWorkspace() workspace: Workspace,
         @CurrentProfile() actor: Profile,
         @Param('id', idPipe) id: string,
         @Body(new ZodValidationPipe(updateUserAccessSchema)) body: UpdateUserAccessInput,
@@ -63,7 +63,7 @@ export class UsersController {
     @Post(':id/archive')
     @HttpCode(200)
     async archive(
-        @CurrentWorkspace() workspace: RequestWorkspace,
+        @CurrentWorkspace() workspace: Workspace,
         @CurrentProfile() actor: Profile,
         @Param('id', idPipe) id: string,
     ): Promise<UserResponse> {
@@ -73,7 +73,7 @@ export class UsersController {
     @Post(':id/restore')
     @HttpCode(200)
     async restore(
-        @CurrentWorkspace() workspace: RequestWorkspace,
+        @CurrentWorkspace() workspace: Workspace,
         @CurrentProfile() actor: Profile,
         @Param('id', idPipe) id: string,
     ): Promise<UserResponse> {

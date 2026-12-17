@@ -49,7 +49,7 @@ const noAccess = () =>
     );
 
 /**
- * Devolve o perfil de quem entra. O acesso vem do login central: sem vínculo com a agência no
+ * Devolve o perfil de quem entra. O acesso vem do login central: sem vínculo com a empresa no
  * token, ninguém entra. Quem tem o vínculo e ainda não tem perfil (o login chegou antes do
  * webhook) ganha um com o papel do token.
  */
@@ -64,7 +64,7 @@ export class ProvisionProfileService {
     /**
      * Localiza ou cria o perfil. Perfis, e-mails e contas são separados por empresa: a empresa do token decide o papel e onde o perfil mora.
      *
-     * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail, sem vínculo com a agência no token ou
+     * @throws DomainError `ACCESS_NOT_GRANTED` sem e-mail, sem vínculo com a empresa no token ou
      *   com o e-mail de outro acesso
      */
     async execute(identity: AuthenticatedIdentity, workspaceId: string): Promise<Profile> {
@@ -126,7 +126,7 @@ export class ProvisionProfileService {
         }
     }
 
-    /** Papel da pessoa na agência, entre os vínculos do token. */
+    /** Papel da pessoa na empresa, entre os vínculos do token. */
     private roleOf(memberships: readonly ProductMembership[], workspaceId: string): Role | null {
         const found = memberships.find(
             membership => membership.companyId === workspaceId && isRole(membership.role),

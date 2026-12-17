@@ -26,7 +26,7 @@ function setup(clk: { now: () => Date } = clock) {
     return { repo, service, audit: unitOfWork.audit, events: unitOfWork.accessEvents };
 }
 
-/** Pessoa com vínculo Comercial na agência, como o token do login central traz. */
+/** Pessoa com vínculo Comercial na empresa, como o token do login central traz. */
 const person = (overrides: Partial<AuthenticatedIdentity> = {}): AuthenticatedIdentity => ({
     sub: 's1',
     firebaseUid: 'fb-s1',
