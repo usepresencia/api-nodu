@@ -129,6 +129,16 @@ describe('Rotas /config', () => {
         expect(await prisma.settingVersion.count()).toBe(1);
     });
 
+    it('primeira gravação concorrente da mesma chave: um 200 e um 409, nunca 500', async () => {
+        const statuses = await Promise.all([
+            putBrand(owner, { agency: 'Primeira', contact: '' }, 0),
+            putBrand(owner, { agency: 'Segunda', contact: '' }, 0),
+        ]).then(responses => responses.map(res => res.status).sort());
+        expect(statuses).toEqual([200, 409]);
+        expect(await prisma.settingVersion.count()).toBe(1);
+        expect(await prisma.setting.count()).toBe(1);
+    });
+
     it('chave fora do registro responde 404', async () => {
         const res = await http()
             .put('/api/v1/config/tema')
