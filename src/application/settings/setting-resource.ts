@@ -56,10 +56,8 @@ export async function readSetting<K extends SettingKey>(
     key: K,
     ctx: SettingContext,
 ): Promise<SettingReading<K>> {
-    const [row, version] = await Promise.all([
-        repos.settings.find(workspaceId, key),
-        repos.versions.latest(workspaceId, subjectKey({ kind: 'config', key })),
-    ]);
+    const row = await repos.settings.find(workspaceId, key);
+    const version = await repos.versions.latest(workspaceId, subjectKey({ kind: 'config', key }));
     return { value: settingValue(row, key, ctx), version, isDefault: row?.value == null };
 }
 
@@ -71,10 +69,8 @@ export const SETTING_RESOURCE: VersionedResource<{ kind: 'config'; key: SettingK
     writers: subject => SETTINGS[subject.key].writers,
 
     async current(repos, workspaceId, subject) {
-        const [row, version] = await Promise.all([
-            repos.settings.find(workspaceId, subject.key),
-            repos.versions.latest(workspaceId, subjectKey(subject)),
-        ]);
+        const row = await repos.settings.find(workspaceId, subject.key);
+        const version = await repos.versions.latest(workspaceId, subjectKey(subject));
         return { version, value: row?.value ?? null };
     },
 

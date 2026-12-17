@@ -24,11 +24,10 @@ export class ListSettingsService {
     /** Todas as chaves registradas, lidas na mesma transação. */
     execute(workspaceId: string, ctx: SettingContext): Promise<SettingsView> {
         return this.unitOfWork.run(async repos => {
-            const states = await Promise.all(
-                SETTING_KEYS.map(
-                    async key => [key, await readSetting(repos, workspaceId, key, ctx)] as const,
-                ),
-            );
+            const states: [SettingKey, SettingReading][] = [];
+            for (const key of SETTING_KEYS) {
+                states.push([key, await readSetting(repos, workspaceId, key, ctx)]);
+            }
             return Object.fromEntries(states) as SettingsView;
         });
     }
