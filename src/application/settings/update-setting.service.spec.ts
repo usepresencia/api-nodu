@@ -13,7 +13,6 @@ import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 import { InMemoryVersionRepository } from '@test/support/in-memory-version.repository.js';
 import { seedTeam } from '@test/support/seed-team.js';
 import { WS } from '@test/support/workspaces.js';
-import { z } from 'zod';
 
 const now = new Date('2026-12-17T12:00:00.000Z');
 
@@ -66,10 +65,9 @@ describe('UpdateSettingService', () => {
 
     it('valor sem mensagem do zod responde SETTING_INVALID com "Valor inválido."', async () => {
         const { service, owner } = await setup();
-        vi.spyOn(SETTINGS.brand.schema, 'safeParse').mockReturnValueOnce({
-            success: false,
-            error: new z.ZodError([]),
-        } as never);
+        const failure = SETTINGS.brand.schema.safeParse(null);
+        failure.error?.issues.splice(0);
+        vi.spyOn(SETTINGS.brand.schema, 'safeParse').mockReturnValueOnce(failure);
         await expect(
             service.execute(WS, owner, 'brand', { agency: 'Aurora', contact: '' }, 0),
         ).rejects.toMatchObject({ code: 'SETTING_INVALID', message: 'Valor inválido.' });
