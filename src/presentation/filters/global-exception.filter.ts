@@ -8,6 +8,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { CORRELATION_HEADER } from '@/presentation/common/correlation-id.js';
 import { classifyException } from '@/presentation/errors/exception-classifier.js';
+import { RateLimitExceededException } from '@/presentation/errors/rate-limit-exceeded.exception.js';
 import {
     type ArgumentsHost,
     Catch,
@@ -64,6 +65,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
             return;
         }
         this.logger.warn(`${line} ${code}`);
+        if (exception instanceof RateLimitExceededException) {
+            response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+        }
         const fixed = FIXED_MESSAGE_BY_CODE[code];
         if (fixed) {
             response

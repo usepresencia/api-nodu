@@ -6,6 +6,7 @@
  */
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { RateLimitExceededException } from '@/presentation/errors/rate-limit-exceeded.exception.js';
 import { GlobalExceptionFilter } from '@/presentation/filters/global-exception.filter.js';
 import {
     type ArgumentsHost,
@@ -16,12 +17,13 @@ import {
 function fakeHost() {
     const json = vi.fn();
     const status = vi.fn(() => ({ json }));
-    const response = { status, getHeader: () => 'corr-1234' };
+    const setHeader = vi.fn();
+    const response = { status, setHeader, getHeader: () => 'corr-1234' };
     const request = { method: 'GET', url: '/api/v1/x', headers: {} };
     const host = {
         switchToHttp: () => ({ getResponse: () => response, getRequest: () => request }),
     } as unknown as ArgumentsHost;
-    return { host, status, json };
+    return { host, status, json, setHeader };
 }
 
 describe('GlobalExceptionFilter', () => {
@@ -94,5 +96,19 @@ describe('GlobalExceptionFilter', () => {
                 errors: { name: ['x'] },
             }),
         );
+    });
+
+    it('429 grava Retry-After e responde a mensagem fixa', () => {
+        const { host, status, json, setHeader } = fakeHost();
+        new GlobalExceptionFilter().catch(new RateLimitExceededException(42), host);
+
+        expect(setHeader).toHaveBeenCalledWith('Retry-After', '42');
+        expect(status).toHaveBeenCalledWith(429);
+        expect(json).toHaveBeenCalledWith({
+            statusCode: 429,
+            code: 'TOO_MANY_REQUESTS',
+            message: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
+            correlationId: 'corr-1234',
+        });
     });
 });

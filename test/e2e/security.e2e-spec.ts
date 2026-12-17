@@ -6,11 +6,27 @@
  */
 import { AppModule } from '@/app.module.js';
 import { configureApp } from '@/app.setup.js';
+import { RATE_LIMIT } from '@/presentation/common/rate-limit.guard.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { TEST_WORKSPACE_ID, TEST_WORKSPACE_NAME } from './support/memberships.js';
 import { testIssuer } from './support/test-issuer.js';
+
+const tokenOf = (sub: string, email: string) =>
+    `Bearer ${testIssuer.sign({
+        sub,
+        firebase_uid: `fb-${sub}`,
+        firebase_project: 'demo-nodu',
+        email,
+        tenant: TEST_WORKSPACE_ID,
+        tenantName: TEST_WORKSPACE_NAME,
+        noduMemberships: [
+            { companyId: TEST_WORKSPACE_ID, role: 'owner', name: TEST_WORKSPACE_NAME },
+        ],
+        email_verified: true,
+        name: 'Pessoa owner',
+    })}`;
 
 const token = `Bearer ${testIssuer.sign({
     sub: 'sub-owner-security',
@@ -28,7 +44,10 @@ describe('Segurança da api', () => {
     let app: NestExpressApplication;
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+        const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+            .overrideProvider(RATE_LIMIT)
+            .useValue({ limit: 3, windowMs: 60_000 })
+            .compile();
         app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
         configureApp(app);
         await app.init();
@@ -69,5 +88,26 @@ describe('Segurança da api', () => {
             'message',
             'statusCode',
         ]);
+    });
+
+    it('a 4ª chamada da mesma identidade recebe 429 com Retry-After; outra identidade e o health seguem', async () => {
+        const limited = tokenOf('sub-limit-a', 'a@security.com');
+        const api = () => request(app.getHttpServer());
+        for (let i = 0; i < 3; i += 1) {
+            await api().get('/api/v1/me').set('Authorization', limited).expect(200);
+        }
+        const res = await api().get('/api/v1/me').set('Authorization', limited).expect(429);
+        expect(Number(res.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+        expect(Number(res.headers['retry-after'])).toBeLessThanOrEqual(60);
+        expect(res.body).toMatchObject({
+            statusCode: 429,
+            code: 'TOO_MANY_REQUESTS',
+            message: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
+        });
+        await api()
+            .get('/api/v1/me')
+            .set('Authorization', tokenOf('sub-limit-b', 'b@security.com'))
+            .expect(200);
+        for (let i = 0; i < 6; i += 1) await api().get('/api/v1/health').expect(200);
     });
 });
