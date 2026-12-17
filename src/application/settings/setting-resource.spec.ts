@@ -106,11 +106,12 @@ describe('SETTING_RESOURCE', () => {
 });
 
 describe('readSetting', () => {
-    it('sem linha: padrão calculado e versão 0', async () => {
+    it('sem linha: padrão calculado, versão 0 e marcado como padrão', async () => {
         const { repos } = setup();
         expect(await readSetting(repos, WS, 'business_hours', ctx)).toEqual({
             value: { start: '08:00', end: '18:00' },
             version: 0,
+            isDefault: true,
         });
     });
 
@@ -125,10 +126,24 @@ describe('readSetting', () => {
             createdBy: 'owner-1',
             createdAt: now,
         });
-        expect(await readSetting(repos, WS, 'brand', ctx)).toEqual({ value, version: 1 });
+        expect(await readSetting(repos, WS, 'brand', ctx)).toEqual({
+            value,
+            version: 1,
+            isDefault: false,
+        });
         expect(await readSetting(repos, OTHER_WS, 'brand', ctx)).toEqual({
             value: { agency: 'Agência Aurora', contact: '' },
             version: 0,
+            isDefault: true,
+        });
+    });
+
+    it('valor nulo gravado (padrão restaurado): segue o padrão', async () => {
+        const { repos } = setup();
+        await SETTING_RESOURCE.write(repos, WS, brand, null, 'owner-1', 2, now);
+        expect(await readSetting(repos, WS, 'brand', ctx)).toMatchObject({
+            value: { agency: 'Agência Aurora', contact: '' },
+            isDefault: true,
         });
     });
 });

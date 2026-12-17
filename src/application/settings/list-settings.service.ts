@@ -4,7 +4,7 @@
  * @module list-settings.service
  * @author presencia.com.br
  */
-import { readSetting, type SettingState } from '@/application/settings/setting-resource.js';
+import { readSetting, type SettingReading } from '@/application/settings/setting-resource.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
 import {
     SETTING_KEYS,
@@ -13,8 +13,8 @@ import {
 } from '@/domain/settings/setting-key.js';
 import { Inject, Injectable } from '@nestjs/common';
 
-/** Valor e versão de cada chave; chave nunca gravada vem com o padrão e a versão 0. */
-export type SettingsView = { [K in SettingKey]: SettingState<K> };
+/** Valor, versão e `isDefault` de cada chave; chave nunca gravada vem com o padrão e a versão 0. */
+export type SettingsView = { [K in SettingKey]: SettingReading<K> };
 
 /** Lista as chaves de configuração da empresa. */
 @Injectable()

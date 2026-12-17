@@ -61,15 +61,21 @@ describe('Rotas /config', () => {
 
     it('sem nada gravado devolve o padrão, com a marca do nome do token e versão 0', async () => {
         const res = await http().get('/api/v1/config').set('Authorization', owner).expect(200);
-        const body = res.body as Record<string, { value: unknown; version: number }>;
+        const body = res.body as Record<
+            string,
+            { value: unknown; version: number; isDefault: boolean }
+        >;
         expect(body.brand).toEqual({
             value: { agency: TEST_WORKSPACE_NAME, contact: '' },
             version: 0,
+            isDefault: true,
         });
         expect(body.business_hours).toEqual({
             value: { start: '08:00', end: '18:00' },
             version: 0,
+            isDefault: true,
         });
+        expect(body.publication_checklist?.isDefault).toBe(true);
         expect(body.publication_checklist?.version).toBe(0);
         expect(body.publication_checklist?.value).toHaveLength(7);
     });
@@ -78,6 +84,12 @@ describe('Rotas /config', () => {
         const value = { agency: 'Aurora Digital', contact: 'Ana' };
         const res = await putBrand(owner, value, 0).expect(200);
         expect(res.body).toEqual({ value, version: 1 });
+        const read = await http().get('/api/v1/config').set('Authorization', owner).expect(200);
+        expect((read.body as { brand: unknown }).brand).toEqual({
+            value,
+            version: 1,
+            isDefault: false,
+        });
 
         const history = await http()
             .get('/api/v1/config-versions/config:brand')
@@ -188,6 +200,7 @@ describe('Rotas /config', () => {
         expect((res.body as { brand: unknown }).brand).toEqual({
             value: { agency: 'Agência Renomeada', contact: '' },
             version: 2,
+            isDefault: true,
         });
         expect(await prisma.setting.findFirstOrThrow({ where: { key: 'brand' } })).toMatchObject({
             value: null,
@@ -210,6 +223,7 @@ describe('Rotas /config', () => {
         expect((res.body as { brand: unknown }).brand).toEqual({
             value: { agency: 'Empresa B', contact: '' },
             version: 0,
+            isDefault: true,
         });
         const history = await http()
             .get('/api/v1/config-versions/config:brand')

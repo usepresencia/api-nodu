@@ -24,6 +24,11 @@ export type SettingState<K extends SettingKey = SettingKey> = {
     version: number;
 };
 
+/** Estado lido da chave; `isDefault` diz se ela segue o padrão (nada gravado ou valor nulo). */
+export type SettingReading<K extends SettingKey = SettingKey> = SettingState<K> & {
+    isDefault: boolean;
+};
+
 /**
  * Valida o valor pelo registro da chave.
  *
@@ -44,18 +49,18 @@ export function settingValue<K extends SettingKey>(
     return row?.value == null ? SETTINGS[key].defaultValue(ctx) : (row.value as SettingValues[K]);
 }
 
-/** Valor da chave na empresa, com o padrão aplicado, e a última versão do histórico. */
+/** Valor da chave na empresa, com o padrão aplicado, a última versão do histórico e se segue o padrão. */
 export async function readSetting<K extends SettingKey>(
     repos: Pick<TransactionalRepositories, 'settings' | 'versions'>,
     workspaceId: string,
     key: K,
     ctx: SettingContext,
-): Promise<SettingState<K>> {
+): Promise<SettingReading<K>> {
     const [row, version] = await Promise.all([
         repos.settings.find(workspaceId, key),
         repos.versions.latest(workspaceId, subjectKey({ kind: 'config', key })),
     ]);
-    return { value: settingValue(row, key, ctx), version };
+    return { value: settingValue(row, key, ctx), version, isDefault: row?.value == null };
 }
 
 /**

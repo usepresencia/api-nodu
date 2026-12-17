@@ -47,12 +47,21 @@ describe('ListSettingsService', () => {
     it('sem nada gravado: todas as chaves com o padrão e versão 0', async () => {
         const { service } = setup();
         expect(await service.execute(WS, ctx)).toEqual({
-            brand: { value: { agency: 'Agência Aurora', contact: '' }, version: 0 },
+            brand: {
+                value: { agency: 'Agência Aurora', contact: '' },
+                version: 0,
+                isDefault: true,
+            },
             publication_checklist: {
                 value: SETTINGS.publication_checklist.defaultValue(ctx),
                 version: 0,
+                isDefault: true,
             },
-            business_hours: { value: { start: '08:00', end: '18:00' }, version: 0 },
+            business_hours: {
+                value: { start: '08:00', end: '18:00' },
+                version: 0,
+                isDefault: true,
+            },
         });
     });
 
@@ -62,10 +71,12 @@ describe('ListSettingsService', () => {
         expect((await service.execute(WS, ctx)).brand).toEqual({
             value: { agency: 'Aurora', contact: 'Ana' },
             version: 1,
+            isDefault: false,
         });
         expect((await service.execute(OTHER_WS, { workspaceName: 'Outra' })).brand).toEqual({
             value: { agency: 'Outra', contact: '' },
             version: 0,
+            isDefault: true,
         });
     });
 
@@ -76,6 +87,7 @@ describe('ListSettingsService', () => {
         expect((await service.execute(WS, { workspaceName: 'Nome Novo' })).brand).toEqual({
             value: { agency: 'Nome Novo', contact: '' },
             version: 2,
+            isDefault: true,
         });
     });
 });
