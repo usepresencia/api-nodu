@@ -6,8 +6,12 @@
  */
 import { z } from 'zod';
 
-/** Parâmetro `:version` da restauração: inteiro a partir de 0 (0 é o padrão). */
-export const versionParamSchema = z.coerce.number().int().min(0);
+/** Parâmetro `:version` da restauração: só algarismos, inteiro seguro a partir de 0 (0 é o padrão). */
+export const versionParamSchema = z
+    .string()
+    .regex(/^\d+$/, 'Informe a versão só com algarismos.')
+    .transform(Number)
+    .pipe(z.number().int().min(0).max(Number.MAX_SAFE_INTEGER));
 
 /** Corpo de `POST /config-versions/:subject/:version/restore`: a versão lida pela tela. */
 export const restoreVersionSchema = z.object({ version: z.number().int().min(0) }).strict();
