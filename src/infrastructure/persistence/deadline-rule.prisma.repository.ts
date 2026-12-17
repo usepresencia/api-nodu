@@ -28,7 +28,22 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
     }
 
     async insert(workspaceId: string, rule: DeadlineRule): Promise<void> {
-        await this.db.deadlineRule.create({ data: { ...rule, workspaceId } });
+        await this.db.deadlineRule.create({
+            data: {
+                id: rule.id,
+                workspaceId,
+                event: rule.event,
+                name: rule.name,
+                offset: rule.offset,
+                unit: rule.unit,
+                role: rule.role,
+                active: rule.active,
+                version: rule.version,
+                archivedAt: rule.archivedAt,
+                createdAt: rule.createdAt,
+                defaultValue: rule.defaultValue,
+            },
+        });
     }
 
     async save(workspaceId: string, rule: DeadlineRule): Promise<void> {
