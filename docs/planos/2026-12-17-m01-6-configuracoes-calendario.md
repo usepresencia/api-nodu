@@ -19,7 +19,7 @@
 - Fuso de toda regra de data: `America/Sao_Paulo`, independente do `TZ` do processo.
 - Chaves de config: `brand` `{ agency: 2..60, contact: 0..60 }` (padrão `agency` = `tenantName` do token, `contact` = `''`); `publication_checklist` `{ id, name }[]` com 1+ itens (padrão: 7 itens do legado 0022); `business_hours` `{ start: 'HH:MM', end: 'HH:MM' }`, início < fim (padrão 08:00 a 18:00).
 - Produtos: códigos, nomes, métodos, tipos e ordem do legado 0012; semente com `priceCents` nulo e `active` true; nunca apagado.
-- Dinheiro sempre em centavos inteiros, sem pontuação, no banco (`price_cents integer`), na API (`priceCents: number | null`, inteiro de 0 a 99.999.999.999) e nas Server Actions. A conversão só acontece na borda da tela, por duas funções do web-nodu em `src/lib/_utils/money.ts`: `toCents` (texto digitado → centavos) e `toReal` (centavos → texto em reais).
+- Dinheiro sempre em centavos inteiros, sem pontuação, no banco (`price_cents bigint`), na API (`priceCents: number | null`, inteiro de 0 a 99.999.999.999) e nas Server Actions. A conversão só acontece na borda da tela, por duas funções do web-nodu em `src/lib/_utils/money.ts`: `toCents` (texto digitado → centavos) e `toReal` (centavos → texto em reais).
 - Feriados nacionais calculados (9 fixos + Sexta-feira Santa = Páscoa − 2 + Corpus Christi = Páscoa + 60); sem Carnaval.
 - Catálogo de eventos de prazo: `handoff_new` "Passagem nova sem atendimento" (regra inicial 2 horas úteis, `strategy`), `campaign_stalled` "Campanha parada" (1 hora útil, `performance`).
 - Fonte do legado (só leitura): `gh api repos/luizantoniotrx/erp-presencia/contents/<caminho> -H "Accept: application/vnd.github.raw"`.
@@ -136,7 +136,7 @@
 - Produces (tabelas, todas com `id uuid` PK porque `audit_log.entity_id` é uuid, e `workspace_id uuid`):
   - `config` (`key`, `value jsonb`, `version int`, `updated_at`, `updated_by uuid`; único `workspace_id, key`).
   - `config_versions` (`subject text`, `version int`, `value jsonb null`, `restored_from int null`, `created_by uuid`, `created_at`; único `workspace_id, subject, version`; índice `workspace_id, subject, version desc`).
-  - `products` (`code`, `name`, `method` enum `pulso|prova|avulso`, `kind` enum `one_time|monthly`, `price_cents integer null` (no Prisma `BigInt` se passar de 2³¹; usar `bigint` no banco) com `CHECK (price_cents >= 0)`, `active`, `sort_order`, `version`; único `workspace_id, code`).
+  - `products` (`code`, `name`, `method` enum `pulso|prova|avulso`, `kind` enum `one_time|monthly`, `price_cents bigint null` (Prisma `BigInt`, convertido para `number` no mapper) com `CHECK (price_cents >= 0)`, `active`, `sort_order`, `version`; único `workspace_id, code`).
   - `holidays` (`date date`, `name`, `archived_at null`, `created_at`; índice único parcial `workspace_id, date WHERE archived_at IS NULL`).
   - `deadline_rules` (`name`, `event`, `offset int CHECK (offset > 0)`, `unit` enum `business_hours|business_days|calendar_days`, `role Role`, `active`, `version`, `archived_at null`, `created_at`).
   - A migração semeia, para cada `workspace_id` distinto de `profiles`, os 9 produtos e as 2 regras iniciais.
