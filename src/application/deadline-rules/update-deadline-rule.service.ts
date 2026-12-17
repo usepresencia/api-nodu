@@ -40,7 +40,7 @@ export class UpdateDeadlineRuleService {
         if (!DEADLINE_RULE_RESOURCE.writers(subject).some(role => actor.roles.includes(role))) {
             throw subjectWriteForbidden();
         }
-        await commitVersionedChange(
+        const rule = await commitVersionedChange(
             { unitOfWork: this.unitOfWork, clock: this.clock },
             {
                 workspaceId,
@@ -51,9 +51,7 @@ export class UpdateDeadlineRuleService {
                 restoredFrom: null,
                 resource: DEADLINE_RULE_RESOURCE,
             },
-        );
-        const rule = await this.unitOfWork.run(repos =>
-            repos.deadlineRules.findById(workspaceId, id),
+            repos => repos.deadlineRules.findById(workspaceId, id),
         );
         if (!rule) throw deadlineRuleNotFound();
         return rule;

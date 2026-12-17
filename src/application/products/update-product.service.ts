@@ -7,7 +7,7 @@
 import { PRODUCT_RESOURCE } from '@/application/products/product-resource.js';
 import { commitVersionedChange } from '@/application/versions/commit-versioned-change.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
-import { parseProductValue, type ProductValue } from '@/domain/products/product-value.js';
+import type { ProductValue } from '@/domain/products/product-value.js';
 import type { Product } from '@/domain/products/product.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
@@ -39,20 +39,18 @@ export class UpdateProductService {
         if (!PRODUCT_RESOURCE.writers(subject).some(role => actor.roles.includes(role))) {
             throw subjectWriteForbidden();
         }
-        await commitVersionedChange(
+        const product = await commitVersionedChange(
             { unitOfWork: this.unitOfWork, clock: this.clock },
             {
                 workspaceId,
                 actorId: actor.id,
                 subject,
                 expectedVersion,
-                value: parseProductValue(value),
+                value,
                 restoredFrom: null,
                 resource: PRODUCT_RESOURCE,
             },
-        );
-        const product = await this.unitOfWork.run(repos =>
-            repos.products.findByCode(workspaceId, code),
+            repos => repos.products.findByCode(workspaceId, code),
         );
         if (!product) throw subjectNotFound();
         return product;

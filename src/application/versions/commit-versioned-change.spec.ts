@@ -152,6 +152,26 @@ describe('commitVersionedChange', () => {
         expect(latest).not.toHaveBeenCalled();
     });
 
+    it('lê a resposta na mesma transação, depois da gravação', async () => {
+        const { resource, commit, unitOfWork } = setup();
+        const read = await commitVersionedChange(
+            { unitOfWork, clock: { now: () => now } },
+            {
+                workspaceId: WS,
+                actorId: 'owner-1',
+                subject,
+                expectedVersion: 0,
+                value: { a: 1 },
+                restoredFrom: null,
+                resource,
+            },
+            repos => resource.current(repos, WS, subject),
+        );
+        expect(read).toEqual({ version: 1, value: { a: 1 } });
+        expect(unitOfWork.runs).toBe(1);
+        expect(await commit({ expectedVersion: 1, value: { a: 2 } })).toBe(2);
+    });
+
     it('falha da auditoria desfaz o valor e a versão: tudo na mesma transação', async () => {
         const { versions, resource, audit, commit } = setup();
         vi.spyOn(audit, 'append').mockRejectedValueOnce(new Error('banco caiu'));

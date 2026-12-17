@@ -10,7 +10,10 @@ import {
     type VersionedResource,
 } from '@/application/versions/versioned-subject.js';
 import type { IClock } from '@/domain/clock.js';
-import type { IUnitOfWork } from '@/domain/repositories/unit-of-work.interface.js';
+import type {
+    IUnitOfWork,
+    TransactionalRepositories,
+} from '@/domain/repositories/unit-of-work.interface.js';
 import { subjectNotFound, versionConflict } from '@/domain/versions/version.errors.js';
 
 /** O que gravar: `value` é o valor completo ou nulo (volta ao padrão); `restoredFrom` diz qual versão voltou. */
@@ -26,16 +29,27 @@ export type VersionedChange = {
 
 /**
  * Numa só transação, confere que o assunto existe na empresa e a versão lida, grava o valor pelo
- * recurso, a auditoria e a versão seguinte. Devolve o número da versão nova.
+ * recurso, a auditoria e a versão seguinte. Devolve o número da versão nova ou, com `readBack`, o
+ * que ele lê na mesma transação depois da gravação.
  *
  * @throws DomainError `NOT_FOUND` se o assunto não existe na empresa; `CONFLICT` se a versão atual
  *   não é `expectedVersion`
  * @throws Error se `value` é `undefined`
  */
-export async function commitVersionedChange(
+export function commitVersionedChange(
     deps: { unitOfWork: IUnitOfWork; clock: IClock },
     input: VersionedChange,
-): Promise<number> {
+): Promise<number>;
+export function commitVersionedChange<T>(
+    deps: { unitOfWork: IUnitOfWork; clock: IClock },
+    input: VersionedChange,
+    readBack: (repos: TransactionalRepositories) => Promise<T>,
+): Promise<T>;
+export async function commitVersionedChange<T>(
+    deps: { unitOfWork: IUnitOfWork; clock: IClock },
+    input: VersionedChange,
+    readBack?: (repos: TransactionalRepositories) => Promise<T>,
+): Promise<number | T> {
     if (input.value === undefined) {
         throw new Error('commitVersionedChange exige um valor ou null, não undefined.');
     }
@@ -64,6 +78,6 @@ export async function commitVersionedChange(
             createdBy: actorId,
             createdAt: now,
         });
-        return version;
+        return readBack ? readBack(repos) : version;
     });
 }
