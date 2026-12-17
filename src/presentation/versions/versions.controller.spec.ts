@@ -13,7 +13,8 @@ describe('VersionsController', () => {
     const rolesOf = (method: 'list' | 'restore'): unknown =>
         reflector.get(
             REQUIRED_ROLES_KEY,
-            Object.getOwnPropertyDescriptor(VersionsController.prototype, method)?.value as object,
+            Object.getOwnPropertyDescriptor(VersionsController.prototype, method)
+                ?.value as () => unknown,
         );
 
     it('o histórico exige proprietário', () => {
