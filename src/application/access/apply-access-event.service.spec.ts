@@ -7,6 +7,7 @@
 import { ApplyAccessEventService } from '@/application/access/apply-access-event.service.js';
 import type { AccessEvent } from '@/domain/access/access-event.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import { InMemoryProductRepository } from '@test/support/in-memory-product.repository.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
@@ -31,13 +32,27 @@ const event = (overrides: Partial<AccessEvent> = {}): AccessEvent => ({
 
 function setup() {
     const repo = new InMemoryProfileRepository();
-    const unitOfWork = new InMemoryUnitOfWork(repo);
+    const products = new InMemoryProductRepository();
+    const deadlineRules = { seedDefaults: vi.fn(() => Promise.resolve()) };
+    const unitOfWork = new InMemoryUnitOfWork(repo, undefined, undefined, {
+        products,
+        deadlineRules,
+    } as never);
     const service = new ApplyAccessEventService(repo, unitOfWork, { now: () => now });
     const profile = async () => repo.findByAuthSub(WS, 'identity-1');
-    return { repo, service, unitOfWork, audit: unitOfWork.audit, profile };
+    return { repo, service, products, deadlineRules, unitOfWork, audit: unitOfWork.audit, profile };
 }
 
 describe('ApplyAccessEventService', () => {
+    it('perfil inserido semeia produtos e regras de prazo; perfil já existente não', async () => {
+        const { service, products, deadlineRules } = setup();
+        await service.apply(event());
+        expect(await products.list(WS)).toHaveLength(9);
+        expect(deadlineRules.seedDefaults).toHaveBeenCalledTimes(1);
+        await service.apply(event({ role: 'owner' }));
+        expect(deadlineRules.seedDefaults).toHaveBeenCalledTimes(1);
+    });
+
     it('granted cria o perfil com o papel principal e audita insert', async () => {
         const { service, audit, profile } = setup();
         expect(await service.apply(event())).toBe('applied');

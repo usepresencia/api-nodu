@@ -59,6 +59,15 @@ describe('POST /access-events', () => {
         ]);
     });
 
+    it('evento que cria o perfil numa empresa nova semeia os 9 produtos dela', async () => {
+        await send(JSON.stringify(accessEvent())).expect(204);
+        expect(await prisma.product.count({ where: { workspaceId: TEST_WORKSPACE_ID } })).toBe(9);
+        await send(JSON.stringify(accessEvent({ type: 'access.changed', role: 'owner' }))).expect(
+            204,
+        );
+        expect(await prisma.product.count({ where: { workspaceId: TEST_WORKSPACE_ID } })).toBe(9);
+    });
+
     it('evento de outra empresa cria o perfil nela e não toca o da primeira', async () => {
         await send(JSON.stringify(accessEvent())).expect(204);
         await send(

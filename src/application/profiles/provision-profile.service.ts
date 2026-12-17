@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { profileAudit } from '@/application/profiles/profile-audit.js';
+import { seedWorkspaceDefaults } from '@/application/profiles/seed-workspace-defaults.js';
 import { ROLES, type Role } from '@/domain/access/role.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
@@ -96,18 +97,16 @@ export class ProvisionProfileService {
             roles: [role],
             now: this.clock.now(),
         });
-        return this.unitOfWork.run(
-            async ({ profiles, audit, accessEvents, products, deadlineRules }) => {
-                await this.assertTokenIsCurrent(workspaceId, identity, accessEvents);
-                const stored = await profiles.createIfAbsent(workspaceId, draft);
-                // Só audita quando esta chamada criou; se outro acesso (ou o webhook) criou antes, não há mudança nossa.
-                if (stored.id === draft.id)
-                    await audit.append(workspaceId, profileAudit(draft, draft.id));
-                await products.seedDefaults(workspaceId);
-                await deadlineRules.seedDefaults(workspaceId);
-                return stored;
-            },
-        );
+        return this.unitOfWork.run(async repos => {
+            const { profiles, audit, accessEvents } = repos;
+            await this.assertTokenIsCurrent(workspaceId, identity, accessEvents);
+            const stored = await profiles.createIfAbsent(workspaceId, draft);
+            // Só audita quando esta chamada criou; se outro acesso (ou o webhook) criou antes, não há mudança nossa.
+            if (stored.id === draft.id)
+                await audit.append(workspaceId, profileAudit(draft, draft.id));
+            await seedWorkspaceDefaults(repos, workspaceId);
+            return stored;
+        });
     }
 
     /**

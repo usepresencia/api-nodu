@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { profileAudit } from '@/application/profiles/profile-audit.js';
+import { seedWorkspaceDefaults } from '@/application/profiles/seed-workspace-defaults.js';
 import {
     type AccessEvent,
     type AccessEventOutcome,
@@ -144,14 +145,13 @@ export class ApplyAccessEventService {
         return true;
     }
 
-    private async write(
-        { profiles, audit }: TransactionalRepositories,
-        workspaceId: string,
-        profile: Profile,
-    ) {
+    private async write(repos: TransactionalRepositories, workspaceId: string, profile: Profile) {
+        const { profiles, audit } = repos;
         const entry = profileAudit(profile, null, 'integration');
-        if (profile.persistedProps() === null) await profiles.insert(workspaceId, profile);
-        else await profiles.save(workspaceId, profile);
+        if (profile.persistedProps() === null) {
+            await profiles.insert(workspaceId, profile);
+            await seedWorkspaceDefaults(repos, workspaceId);
+        } else await profiles.save(workspaceId, profile);
         await audit.append(workspaceId, entry);
     }
 }
