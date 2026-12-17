@@ -312,6 +312,8 @@ describe('Rotas /deadline-rules', () => {
             archivedAt: null,
         });
         expect((await list(other)).some(r => r.id === rule.id)).toBe(false);
+        expect(await prisma.settingVersion.count()).toBe(0);
+        expect(await prisma.auditLog.count({ where: { entity: 'deadline_rule' } })).toBe(0);
     });
 
     it('arquiva e desarquiva com auditoria e sem versão; a arquivada mantém o histórico', async () => {
