@@ -28,7 +28,9 @@ export function configureApp(app: NestExpressApplication): void {
 
     app.disable('x-powered-by');
     app.use(correlationIdMiddleware);
-    app.use(securityHeaders({ production: process.env.NODE_ENV === 'production' }));
+    app.use(
+        securityHeaders({ production: config.get('NODE_ENV', { infer: true }) === 'production' }),
+    );
     app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
     app.setGlobalPrefix('api/v1');
     app.enableCors(

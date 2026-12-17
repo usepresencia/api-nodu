@@ -16,7 +16,6 @@ export function securityHeaders(options: { production: boolean }): RequestHandle
         res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
         if (options.production) res.setHeader('Strict-Transport-Security', HSTS);
-        res.removeHeader('X-Powered-By');
         next();
     };
 }

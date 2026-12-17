@@ -14,7 +14,7 @@ Cada ambiente tem o seu banco Postgres, com credencial própria. Nenhum ambiente
 | --- | --- | --- | --- |
 | e2e | `npm run test:e2e` e CI; apagado e recriado à vontade | `nodu_e2e` | `DATABASE_URL` do e2e |
 | dev | desenvolvimento local; dados de mentira | banco local de dev | `DATABASE_URL` do `.env` local |
-| produção | dados reais | banco próprio da VPS (em `/srv/nodu`) | `<DATABASE_URL_PRODUCAO>` |
+| produção | dados reais | banco próprio da VPS (no diretório do compose) | `<DATABASE_URL_PRODUCAO>` |
 
 Regras:
 
@@ -27,7 +27,7 @@ Regras:
 
 Nenhuma migração entra em produção sem backup feito e conferido antes. Ordem:
 
-1. Confirme que a migração passou no CI, inclusive em `npm run check:migrations` (sem comando destrutivo, ou com a linha `-- nodu:destrutiva-aprovada <motivo>` revisada).
+1. Confirme que a migração passou no CI, inclusive em `npm run check:migrations` (sem comando destrutivo, ou com a linha `-- nodu:destrutiva-aprovada <motivo>` revisada logo acima do comando destrutivo, que é o único isento).
 2. Estando dentro da janela de publicação (seção 4), gere o backup completo:
 
    ```bash
@@ -64,7 +64,7 @@ Registre a data e o tamanho de cada exportação. Mantenha pelo menos as última
 
 ### Teste de restauração trimestral
 
-A cada três meses, restaure o backup mais recente em um banco descartável, nunca em produção, e confira o resultado:
+A cada três meses, restaure o backup completo mais recente (o `pg_dump` de formato custom feito antes da última migração, não a exportação semanal parcial das tabelas críticas) em um banco descartável, nunca em produção, e confira o resultado:
 
 ```bash
 createdb nodu_restauracao_teste

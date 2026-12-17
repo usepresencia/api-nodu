@@ -17,9 +17,9 @@ function contextOf(request: object): ExecutionContext {
     } as unknown as ExecutionContext;
 }
 
-const authenticated = (sub: string) => ({
+const authenticated = (sub: string, workspaceId = 'w1') => ({
     profile: { authSub: sub },
-    workspace: { id: 'w1', name: 'W' },
+    workspace: { id: workspaceId, name: 'W' },
 });
 
 function build(isPublic = false) {
@@ -50,5 +50,17 @@ describe('RateLimitGuard', () => {
         for (let i = 0; i < 5; i += 1) expect(guard.canActivate(contextOf({}))).toBe(true);
         const noWorkspace = contextOf({ profile: { authSub: 's' } });
         for (let i = 0; i < 5; i += 1) expect(guard.canActivate(noWorkspace)).toBe(true);
+    });
+
+    it('a chave inclui a empresa: o mesmo authSub em duas empresas conta separado', () => {
+        const guard = build();
+        const a = contextOf(authenticated('s1', 'w1'));
+        const b = contextOf(authenticated('s1', 'w2'));
+        expect(guard.canActivate(a)).toBe(true);
+        expect(guard.canActivate(a)).toBe(true);
+        expect(() => guard.canActivate(a)).toThrow(RateLimitExceededException);
+        expect(guard.canActivate(b)).toBe(true);
+        expect(guard.canActivate(b)).toBe(true);
+        expect(() => guard.canActivate(b)).toThrow(RateLimitExceededException);
     });
 });

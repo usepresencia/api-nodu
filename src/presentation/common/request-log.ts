@@ -16,14 +16,27 @@ export interface ErrorLogInput {
     error?: unknown;
 }
 
-/** Só os frames da pilha: descarta o cabeçalho `Nome: mensagem`, que pode ter segredo. */
-function framesOnly(stack: string | undefined): string {
-    const lines = (stack ?? '').split('\n');
+/**
+ * Só os frames da pilha: descarta o cabeçalho `Nome: mensagem`, que pode ter segredo. Quando a pilha
+ * começa pelo cabeçalho exato, corta esse prefixo (a mensagem pode ter linhas parecidas com frames);
+ * senão cai no corte pelo primeiro `    at `.
+ */
+function framesOnly(error: Error): string {
+    const stack = error.stack ?? '';
+    const candidates = error.message
+        ? [`${error.name}: ${error.message}`]
+        : [`${error.name}: `, error.name];
+    const header = candidates.find(h => stack.startsWith(h));
+    if (header !== undefined) {
+        const rest = stack.slice(header.length);
+        return rest.startsWith('\n') ? rest.slice(1) : rest;
+    }
+    const lines = stack.split('\n');
     const first = lines.findIndex(line => /^\s+at\s/.test(line));
     return first === -1 ? '' : lines.slice(first).join('\n');
 }
 
-/** Monta a entrada de log; `name` e os frames da pilha (sem a mensagem) entram só em 5xx. */
+/** Monta a entrada de log; `name` e os frames da pilha (sem a mensagem) entram só em 5xx; se a exceção não é Error, só o `typeof`. */
 export function errorLogEntry(input: ErrorLogInput): Record<string, unknown> {
     const entry: Record<string, unknown> = {
         correlationId: input.correlationId,
@@ -34,7 +47,9 @@ export function errorLogEntry(input: ErrorLogInput): Record<string, unknown> {
     };
     if (input.status >= 500 && input.error instanceof Error) {
         entry.name = input.error.name;
-        entry.stack = framesOnly(input.error.stack);
+        entry.stack = framesOnly(input.error);
+    } else if (input.status >= 500 && input.error !== undefined) {
+        entry.errorType = typeof input.error;
     }
     return entry;
 }

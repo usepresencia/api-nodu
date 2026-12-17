@@ -31,17 +31,7 @@ const tokenOf = (sub: string, email: string) =>
         name: 'Pessoa owner',
     })}`;
 
-const token = `Bearer ${testIssuer.sign({
-    sub: 'sub-owner-security',
-    firebase_uid: 'fb-owner-security',
-    firebase_project: 'demo-nodu',
-    email: 'owner@security.com',
-    tenant: TEST_WORKSPACE_ID,
-    tenantName: TEST_WORKSPACE_NAME,
-    noduMemberships: [{ companyId: TEST_WORKSPACE_ID, role: 'owner', name: TEST_WORKSPACE_NAME }],
-    email_verified: true,
-    name: 'Pessoa owner',
-})}`;
+const token = tokenOf('sub-owner-security', 'owner@security.com');
 
 /** Rotas que só existem neste e2e, para forçar erros internos. */
 @Controller('test-errors')
@@ -103,6 +93,19 @@ describe('Segurança da api', () => {
         expect(res.headers['strict-transport-security']).toBeUndefined();
     });
 
+    function expectSecurityHeaders(headers: Record<string, unknown>): void {
+        expect(headers['x-content-type-options']).toBe('nosniff');
+        expect(headers['x-frame-options']).toBe('DENY');
+        expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+        expect(headers['permissions-policy']).toBe('camera=(), microphone=(self), geolocation=()');
+        expect(headers['x-powered-by']).toBeUndefined();
+    }
+
+    it('o 401 também traz os cabeçalhos de segurança', async () => {
+        const res = await request(app.getHttpServer()).get('/api/v1/me').expect(401);
+        expectSecurityHeaders(res.headers);
+    });
+
     it('JSON acima de 1mb responde 413 PAYLOAD_TOO_LARGE sem detalhe do body-parser', async () => {
         const res = await request(app.getHttpServer())
             .put('/api/v1/config/brand')
@@ -110,6 +113,7 @@ describe('Segurança da api', () => {
             .set('Content-Type', 'application/json')
             .send(JSON.stringify({ value: 'x'.repeat(1024 * 1024 + 10), version: 0 }))
             .expect(413);
+        expectSecurityHeaders(res.headers);
         const body = res.body as Record<string, unknown>;
         expect(body).toMatchObject({
             statusCode: 413,

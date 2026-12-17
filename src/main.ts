@@ -18,6 +18,7 @@ async function bootstrap() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule, {
         // O webhook de acesso confere a assinatura sobre o corpo cru.
         rawBody: true,
+        // O logger nasce antes do ConfigService, por isso lê o ambiente direto.
         // Uma linha JSON por evento em produção; em desenvolvimento o log legível.
         ...(process.env.NODE_ENV === 'production'
             ? { logger: new ConsoleLogger({ json: true, flattenParams: true }) }

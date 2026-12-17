@@ -45,4 +45,27 @@ describe('FixedWindowCounter', () => {
         counter.hit('c', at(61_000));
         expect(counter.size).toBe(1);
     });
+
+    it('varre as janelas no máximo uma vez por janela', () => {
+        const counter = new FixedWindowCounter(5, 60_000);
+        const iterate = vi.spyOn(Map.prototype, Symbol.iterator);
+        try {
+            counter.hit('a', at(0));
+            counter.hit('b', at(1_000));
+            counter.hit('a', at(2_000));
+            expect(iterate).toHaveBeenCalledTimes(1);
+            counter.hit('a', at(61_000));
+            counter.hit('b', at(62_000));
+            expect(iterate).toHaveBeenCalledTimes(2);
+        } finally {
+            iterate.mockRestore();
+        }
+    });
+
+    it('pedido recusado não incrementa o contador', () => {
+        const counter = new FixedWindowCounter(2, 60_000);
+        for (let i = 0; i < 10; i += 1) counter.hit('a', at(1_000));
+        const windows = (counter as unknown as { windows: Map<string, { count: number }> }).windows;
+        expect(windows.get('a')?.count).toBe(2);
+    });
 });

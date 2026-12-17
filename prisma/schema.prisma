@@ -83,6 +83,7 @@ model AuditLog {
   after       Json?
   createdAt   DateTime    @default(now()) @map("created_at")
 
+  // Fica para a consulta por período da tela de auditoria; remover exige DROP INDEX aprovado.
   @@index([workspaceId, createdAt])
   // Atende a leitura das últimas entradas da empresa (ORDER BY id DESC LIMIT).
   @@index([workspaceId, id(sort: Desc)])

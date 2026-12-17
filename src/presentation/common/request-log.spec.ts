@@ -54,4 +54,43 @@ describe('errorLogEntry', () => {
         expect(entry.name).toBe('Error');
         expect(String(entry.stack)).toMatch(/^\s*at /);
     });
+
+    it('em 5xx com exceção que não é Error registra só o tipo, nunca o valor', () => {
+        const entry = errorLogEntry({
+            ...base,
+            status: 500,
+            code: 'INTERNAL_ERROR',
+            error: 'senha=hunter2',
+        });
+        expect(entry).toMatchObject({ errorType: 'string' });
+        expect(JSON.stringify(entry)).not.toContain('hunter2');
+        expect(entry).not.toHaveProperty('stack');
+        expect(errorLogEntry({ ...base, status: 500, error: { a: 1 } })).toMatchObject({
+            errorType: 'object',
+        });
+        expect(errorLogEntry({ ...base, status: 500 })).not.toHaveProperty('errorType');
+        expect(errorLogEntry({ ...base, error: 'x' })).not.toHaveProperty('errorType');
+    });
+
+    it('a linha "  at segredo" dentro da mensagem não vira frame', () => {
+        const error = new Error('primeira\n  at segredo\nterceira');
+        const entry = errorLogEntry({ ...base, status: 500, error });
+        const stack = String(entry.stack);
+        expect(stack).not.toContain('segredo');
+        expect(stack).not.toContain('terceira');
+        expect(stack).toMatch(/^\s+at /);
+    });
+
+    it('sem mensagem corta o cabeçalho só com o nome', () => {
+        const error = new Error('');
+        const entry = errorLogEntry({ ...base, status: 500, error });
+        expect(String(entry.stack)).toMatch(/^\s+at /);
+    });
+
+    it('sem o cabeçalho esperado na pilha cai no corte pelo primeiro frame', () => {
+        const error = new Error('x');
+        error.stack = 'Outro texto\n    at a (b.js:1:1)';
+        const entry = errorLogEntry({ ...base, status: 500, error });
+        expect(entry.stack).toBe('    at a (b.js:1:1)');
+    });
 });
