@@ -9,6 +9,7 @@ import {
     ProvisionProfileService,
 } from '@/application/profiles/provision-profile.service.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import { InMemoryProductRepository } from '@test/support/in-memory-product.repository.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
@@ -18,12 +19,24 @@ const clock = { now: () => now };
 
 function setup(clk: { now: () => Date } = clock) {
     const repo = new InMemoryProfileRepository();
-    const unitOfWork = new InMemoryUnitOfWork(repo);
+    const products = new InMemoryProductRepository();
+    const deadlineRules = { seedDefaults: vi.fn(() => Promise.resolve()) };
+    const unitOfWork = new InMemoryUnitOfWork(repo, undefined, undefined, {
+        products,
+        deadlineRules,
+    } as never);
     const provisioner = new ProvisionProfileService(repo, unitOfWork, clk);
     const service = {
         execute: (identity: AuthenticatedIdentity) => provisioner.execute(identity, WS),
     };
-    return { repo, service, audit: unitOfWork.audit, events: unitOfWork.accessEvents };
+    return {
+        repo,
+        service,
+        products,
+        deadlineRules,
+        audit: unitOfWork.audit,
+        events: unitOfWork.accessEvents,
+    };
 }
 
 /** Pessoa com vínculo Comercial na empresa, como o token do login central traz. */
@@ -66,6 +79,20 @@ describe('ProvisionProfileService', () => {
             active: true,
         });
         expect(repo.rows.size).toBe(1);
+    });
+
+    it('o perfil novo semeia os produtos e as regras de prazo da empresa na mesma transação', async () => {
+        const { service, products, deadlineRules } = setup();
+        await service.execute(person());
+        expect(await products.list(WS)).toHaveLength(9);
+        expect(deadlineRules.seedDefaults).toHaveBeenCalledWith(WS);
+    });
+
+    it('login de perfil que já existe não semeia de novo', async () => {
+        const { repo, service, deadlineRules } = setup();
+        await repo.createIfAbsent(WS, stored({ authSub: 's1', firebaseUid: 'fb-s1' }));
+        await service.execute(person());
+        expect(deadlineRules.seedDefaults).not.toHaveBeenCalled();
     });
 
     it.each([

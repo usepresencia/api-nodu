@@ -96,14 +96,18 @@ export class ProvisionProfileService {
             roles: [role],
             now: this.clock.now(),
         });
-        return this.unitOfWork.run(async ({ profiles, audit, accessEvents }) => {
-            await this.assertTokenIsCurrent(workspaceId, identity, accessEvents);
-            const stored = await profiles.createIfAbsent(workspaceId, draft);
-            // Só audita quando esta chamada criou; se outro acesso (ou o webhook) criou antes, não há mudança nossa.
-            if (stored.id === draft.id)
-                await audit.append(workspaceId, profileAudit(draft, draft.id));
-            return stored;
-        });
+        return this.unitOfWork.run(
+            async ({ profiles, audit, accessEvents, products, deadlineRules }) => {
+                await this.assertTokenIsCurrent(workspaceId, identity, accessEvents);
+                const stored = await profiles.createIfAbsent(workspaceId, draft);
+                // Só audita quando esta chamada criou; se outro acesso (ou o webhook) criou antes, não há mudança nossa.
+                if (stored.id === draft.id)
+                    await audit.append(workspaceId, profileAudit(draft, draft.id));
+                await products.seedDefaults(workspaceId);
+                await deadlineRules.seedDefaults(workspaceId);
+                return stored;
+            },
+        );
     }
 
     /**

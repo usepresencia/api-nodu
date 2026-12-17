@@ -4,6 +4,7 @@
  * @module versions.module
  * @author presencia.com.br
  */
+import { PRODUCT_RESOURCE } from '@/application/products/product-resource.js';
 import { SETTING_RESOURCE } from '@/application/settings/setting-resource.js';
 import { ListVersionsService } from '@/application/versions/list-versions.service.js';
 import { RestoreVersionService } from '@/application/versions/restore-version.service.js';
@@ -15,7 +16,7 @@ import { VersionsController } from '@/presentation/versions/versions.controller.
 import { Module } from '@nestjs/common';
 
 /** Recurso de cada tipo de assunto versionado; cada contexto registra aqui o seu. */
-const RESOURCES: VersionedResources = { config: SETTING_RESOURCE };
+const RESOURCES: VersionedResources = { config: SETTING_RESOURCE, product: PRODUCT_RESOURCE };
 
 /** Registra o `VersionsController`, os casos de uso e o mapa de recursos versionados. */
 @Module({
