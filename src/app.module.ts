@@ -12,6 +12,7 @@ import { TimeModule } from '@/infrastructure/time/time.module.js';
 import { AccessEventsModule } from '@/presentation/access-events/access-events.module.js';
 import { AuditModule } from '@/presentation/audit/audit.module.js';
 import { AuthModule } from '@/presentation/auth/auth.module.js';
+import { DeadlineRulesModule } from '@/presentation/deadline-rules/deadline-rules.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
 import { HolidaysModule } from '@/presentation/holidays/holidays.module.js';
 import { MeModule } from '@/presentation/me/me.module.js';
@@ -42,6 +43,7 @@ import { ConfigModule } from '@nestjs/config';
         SettingsModule,
         ProductsModule,
         HolidaysModule,
+        DeadlineRulesModule,
     ],
 })
 export class AppModule {}

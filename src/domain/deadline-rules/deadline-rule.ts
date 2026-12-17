@@ -12,7 +12,7 @@ export const DEADLINE_UNITS = ['business_hours', 'business_days', 'calendar_days
 /** Unidade do deslocamento: horas úteis, dias úteis ou dias corridos. */
 export type DeadlineUnit = (typeof DEADLINE_UNITS)[number];
 
-/** Regra de prazo de uma empresa; `event` é o código do evento no catálogo. */
+/** Regra de prazo de uma empresa; `event` é o código do evento no catálogo e `defaultValue` é a versão 0. */
 export type DeadlineRule = {
     id: string;
     name: string;
@@ -24,4 +24,8 @@ export type DeadlineRule = {
     version: number;
     archivedAt: Date | null;
     createdAt: Date;
+    defaultValue: DeadlineRuleValue;
 };
+
+/** Valor versionado da regra: tudo o que o proprietário edita (o evento nunca muda). */
+export type DeadlineRuleValue = Pick<DeadlineRule, 'name' | 'offset' | 'unit' | 'role' | 'active'>;

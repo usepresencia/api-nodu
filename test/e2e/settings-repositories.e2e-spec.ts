@@ -49,23 +49,23 @@ const holiday = (date: string, name: string): CompanyHoliday => ({
     createdAt: now,
 });
 
-const rule = (name: string): DeadlineRule => ({
-    id: randomUUID(),
-    name,
-    event: 'handoff_new',
-    offset: 3,
-    unit: 'business_days',
-    role: 'sales',
-    active: true,
-    version: 0,
-    archivedAt: null,
-    createdAt: now,
-});
+const rule = (name: string): DeadlineRule => {
+    const value = { name, offset: 3, unit: 'business_days', role: 'sales', active: true } as const;
+    return {
+        ...value,
+        id: randomUUID(),
+        event: 'handoff_new',
+        version: 0,
+        archivedAt: null,
+        createdAt: now,
+        defaultValue: value,
+    };
+};
 
-/** Comandos de semente da migração (tudo depois do marcador), um por vez. */
-const migrationSeeds = (): string[] =>
-    readFileSync('prisma/migrations/20261220120000_configuracoes_calendario/migration.sql', 'utf8')
-        .split(/^-- Sementes.*$/m)[1]
+/** Comandos de uma migração depois do marcador, um por vez. */
+const migrationStatements = (migration: string, marker: RegExp): string[] =>
+    readFileSync(`prisma/migrations/${migration}/migration.sql`, 'utf8')
+        .split(marker)[1]
         .split(/;\s*\n/)
         .map(sql => sql.replace(/--.*$/gm, '').trim())
         .filter(sql => sql !== '');
@@ -315,7 +315,7 @@ describe('repositórios de configurações', () => {
 
             const list = await rules.list(WS, { archived: false });
             expect(
-                list.map(({ name, event, offset, unit, role, active, version }) => ({
+                list.map(({ name, event, offset, unit, role, active, version, defaultValue }) => ({
                     name,
                     event,
                     offset,
@@ -323,6 +323,7 @@ describe('repositórios de configurações', () => {
                     role,
                     active,
                     version,
+                    defaultValue,
                 })),
             ).toEqual(
                 DEADLINE_EVENTS.map(e => ({
@@ -330,6 +331,7 @@ describe('repositórios de configurações', () => {
                     event: e.code,
                     active: true,
                     version: 0,
+                    defaultValue: { ...e.initialRule, active: true },
                 })).sort((a, b) => a.name.localeCompare(b.name)),
             );
         });
@@ -395,11 +397,21 @@ describe('repositórios de configurações', () => {
         expect(await settings.find(WS, 'brand')).toBeNull();
     });
 
-    it('a semente da migração produz o mesmo que seedDefaults', async () => {
+    it('a semente das migrações, com o padrão preenchido, produz o mesmo que seedDefaults', async () => {
         await prisma.profile.create({
             data: { id: randomUUID(), workspaceId: OTHER_WS, email: 'a@x.com', name: 'Ana' },
         });
-        for (const sql of migrationSeeds()) await prisma.$executeRawUnsafe(sql);
+        await prisma.$executeRawUnsafe(
+            'ALTER TABLE "deadline_rules" ALTER COLUMN "default_value" DROP NOT NULL',
+        );
+        const statements = [
+            ...migrationStatements('20261220120000_configuracoes_calendario', /^-- Sementes.*$/m),
+            ...migrationStatements(
+                '20261221120000_padrao_das_regras_de_prazo',
+                /^-- Preenchimento.*$/m,
+            ),
+        ];
+        for (const sql of statements) await prisma.$executeRawUnsafe(sql);
         await products.seedDefaults(WS);
         await rules.seedDefaults(WS);
 

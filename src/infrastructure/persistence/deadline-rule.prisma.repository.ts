@@ -54,11 +54,10 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
         const existing = await this.db.deadlineRule.count({ where: { workspaceId } });
         if (existing > 0) return;
         await this.db.deadlineRule.createMany({
-            data: DEADLINE_EVENTS.map(event => ({
-                ...event.initialRule,
-                event: event.code,
-                workspaceId,
-            })),
+            data: DEADLINE_EVENTS.map(event => {
+                const value = { ...event.initialRule, active: true };
+                return { ...value, event: event.code, workspaceId, defaultValue: value };
+            }),
         });
     }
 }

@@ -4,6 +4,7 @@
  * @module versions.module
  * @author presencia.com.br
  */
+import { DEADLINE_RULE_RESOURCE } from '@/application/deadline-rules/deadline-rule-resource.js';
 import { PRODUCT_RESOURCE } from '@/application/products/product-resource.js';
 import { SETTING_RESOURCE } from '@/application/settings/setting-resource.js';
 import { ListVersionsService } from '@/application/versions/list-versions.service.js';
@@ -16,7 +17,11 @@ import { VersionsController } from '@/presentation/versions/versions.controller.
 import { Module } from '@nestjs/common';
 
 /** Recurso de cada tipo de assunto versionado; cada contexto registra aqui o seu. */
-const RESOURCES: VersionedResources = { config: SETTING_RESOURCE, product: PRODUCT_RESOURCE };
+const RESOURCES: VersionedResources = {
+    config: SETTING_RESOURCE,
+    product: PRODUCT_RESOURCE,
+    deadline_rule: DEADLINE_RULE_RESOURCE,
+};
 
 /** Registra o `VersionsController`, os casos de uso e o mapa de recursos versionados. */
 @Module({
