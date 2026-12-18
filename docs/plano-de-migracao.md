@@ -13,9 +13,9 @@ Plano da reescrita completa do ERP legado (`luizantoniotrx/erp-presencia`) em `a
 
 | Milestone | Objetivo | Issues api-nodu | Issues web-nodu |
 |---|---|---|---|
-| M01: Fundação | Base comum da NODU: login central, identidade, papéis e permissões, shell, configurações, calendário útil, auditoria, segurança e o retrato fiel do banco de produção. | 10 | 7 |
+| M01: Fundação | Base comum da NODU: login central, identidade, multiempresa, papéis e permissões, shell, configurações, calendário útil, auditoria, segurança. | 10 | 8 |
 | M02: Comercial e passagem | Leads das Estratégias A e B, Exame P e U, duplicados, cidades e nichos, API externa v1, CRM e a passagem do Comercial para a Operação. | 19 | 11 |
-| M03: Operacional: clientes, jornadas e financeiro | Cliente 360, jornadas e motor de fluxos, contrato e D0, financeiro e régua, onboarding, tarefas e quadro de prazos. | 7 | 6 |
+| M03: Operacional: clientes, jornadas e financeiro | Cliente 360, jornadas e motor de fluxos, contrato e D0, financeiro e régua, onboarding, tarefas e quadro de prazos. | 8 | 6 |
 | M04: Método PULSO | Exame de Pulso, check-up e reexame, ciclos de 90 dias, Plano de Tratamento com a regra do balde e as ferramentas de análise. | 3 | 2 |
 | M05: Método PROVA e avulsos | Portões, Placar PROVA, Teste de Aval, produção, Gestão (vendas, comissão, crédito) e projetos avulsos com aprovações. | 4 | 2 |
 | M06: Reuniões, documentos e conversa | Reuniões e atas assinadas, documentos do cliente, pedidos ao cliente e conversa do lado da equipe. | 3 | 2 |
@@ -23,13 +23,14 @@ Plano da reescrita completa do ERP legado (`luizantoniotrx/erp-presencia`) em `a
 | M08: Portal do cliente | Portal por link secreto compatível com os links e senhas atuais: planilha de leads, vendas PROVA, pedidos, aprovações, conversa e documentos. | 7 | 2 |
 | M09: Relatórios, boletins e PDFs | Motor do Boletim de Pulso e de Prova, geração e versionamento de PDFs, publicação no portal e imagem do boletim. | 3 | 2 |
 | M10: Hoje, alertas e rotinas | Painel Hoje, motor de alertas de todos os painéis, agenda, rotinas agendadas e rotinas LGPD. | 7 | 2 |
-| M11: Migração de dados e cutover | Carga dos dados do Supabase, arquivos do Storage, contas no login central, ensaio e virada da produção do legado para a NODU. | 5 | 1 |
+| M11: Migração de dados e cutover | Extração e comparação do schema real antes da carga dos dados do Supabase, arquivos do Storage, contas no login central, ensaio e virada da produção do legado para a NODU. | 6 | 1 |
+| M12: Padronização da UI e pacote compartilhado | Alinhar a UI construída ao NODU Design System e publicar e adotar os componentes estáveis no `@usepresencia/ui`. | 0 | 2 |
 
-Ordem: M01 é pré-requisito de todas. M02 a M09 seguem a ordem da tabela, porque cada painel usa o que o anterior criou (o Operacional nasce da passagem do Comercial; Tráfego, Portal e Relatórios leem os clientes do Operacional). M10 junta os alertas de todos os painéis. M11 é a carga e a virada.
+Ordem: M01 é pré-requisito de todas. M02 a M09 seguem a ordem da tabela, porque cada painel usa o que o anterior criou (o Operacional nasce da passagem do Comercial; Tráfego, Portal e Relatórios leem os clientes do Operacional). M10 junta os alertas de todos os painéis. M11 reúne a extração do schema real, a carga e a virada. M12 padroniza a UI e o pacote compartilhado depois da construção dos módulos funcionais.
 
 ### M01: Fundação
 
-Base comum da NODU: login central, identidade, papéis e permissões, shell, configurações, calendário útil, auditoria, segurança e o retrato fiel do banco de produção.
+Base comum da NODU: login central, identidade, multiempresa, papéis e permissões, shell, configurações, calendário útil, auditoria, segurança.
 
 - [web#1](https://github.com/usepresencia/web-nodu/issues/1) Configurar autenticação OIDC no BFF
 - [api#1](https://github.com/usepresencia/api-nodu/issues/1) Implementar contexto de identidade e perfis
@@ -37,6 +38,8 @@ Base comum da NODU: login central, identidade, papéis e permissões, shell, con
 - [api#3](https://github.com/usepresencia/api-nodu/issues/3) Construir administração de usuários e acessos
 - [web#2](https://github.com/usepresencia/web-nodu/issues/2) Construir administração de usuários e acessos
 - [web#3](https://github.com/usepresencia/web-nodu/issues/3) Montar shell, início e menu
+- [api#78](https://github.com/usepresencia/api-nodu/issues/78) NODU multiempresa: empresa vinda do token e dados por empresa
+- [web#42](https://github.com/usepresencia/web-nodu/issues/42) NODU multiempresa: sessão por empresa, seletor de empresa e botão de setor
 - [api#4](https://github.com/usepresencia/api-nodu/issues/4) Implementar configurações editáveis
 - [web#4](https://github.com/usepresencia/web-nodu/issues/4) Implementar configurações editáveis
 - [api#5](https://github.com/usepresencia/api-nodu/issues/5) Unificar regras de prazo e calendário útil
@@ -47,7 +50,6 @@ Base comum da NODU: login central, identidade, papéis e permissões, shell, con
 - [web#6](https://github.com/usepresencia/web-nodu/issues/6) Endurecer segurança da aplicação
 - [api#9](https://github.com/usepresencia/api-nodu/issues/9) Preparar observabilidade e qualidade
 - [web#7](https://github.com/usepresencia/web-nodu/issues/7) Preparar observabilidade e qualidade
-- [api#10](https://github.com/usepresencia/api-nodu/issues/10) Extrair o schema e as funções reais do banco de produção
 
 ### M02: Comercial e passagem
 
@@ -95,6 +97,7 @@ Cliente 360, jornadas e motor de fluxos, contrato e D0, financeiro e régua, onb
 - [api#34](https://github.com/usepresencia/api-nodu/issues/34) Implementar onboarding e acessos
 - [api#35](https://github.com/usepresencia/api-nodu/issues/35) Implementar tarefas e quadro de prazos
 - [api#36](https://github.com/usepresencia/api-nodu/issues/36) Expor rotas REST do Operacional com autorização por papel
+- [api#79](https://github.com/usepresencia/api-nodu/issues/79) Filtrar clientes liberados em todo repositório ligado a cliente (RN-005, continuação da T-18 de api#2)
 - [web#19](https://github.com/usepresencia/web-nodu/issues/19) Construir o painel Operacional e a lista de clientes
 - [web#20](https://github.com/usepresencia/web-nodu/issues/20) Construir o Cliente 360 (navegação, dados, histórico e anotações)
 - [web#21](https://github.com/usepresencia/web-nodu/issues/21) Construir as telas de contrato e financeiro
@@ -186,14 +189,22 @@ Painel Hoje, motor de alertas de todos os painéis, agenda, rotinas agendadas e 
 
 ### M11: Migração de dados e cutover
 
-Carga dos dados do Supabase, arquivos do Storage, contas no login central, ensaio e virada da produção do legado para a NODU.
+Extração e comparação do schema real antes da carga dos dados do Supabase, arquivos do Storage, contas no login central, ensaio e virada da produção do legado para a NODU.
 
+- [api#10](https://github.com/usepresencia/api-nodu/issues/10) Extrair o schema e as funções reais do banco de produção
 - [api#70](https://github.com/usepresencia/api-nodu/issues/70) Migrar os dados do Comercial do legado
 - [api#71](https://github.com/usepresencia/api-nodu/issues/71) Migrar os dados do legado do Operacional
 - [api#72](https://github.com/usepresencia/api-nodu/issues/72) Migrar os arquivos do Storage do Supabase
 - [api#73](https://github.com/usepresencia/api-nodu/issues/73) Mapear as contas do Supabase Auth para o login central
 - [api#74](https://github.com/usepresencia/api-nodu/issues/74) Ensaiar e executar o cutover do legado para a NODU
 - [web#39](https://github.com/usepresencia/web-nodu/issues/39) Manter os links atuais do portal funcionando no novo domínio
+
+### M12: Padronização da UI e pacote compartilhado
+
+Com os módulos funcionais construídos, alinhar a interface ao NODU Design System do Penpot. Publicar os componentes estáveis no `@usepresencia/ui` e depois adotá-los no web-nodu, sem manter cópias locais. A implementação do pacote e a migração dos componentes pertencem a esta milestone.
+
+- [web#43](https://github.com/usepresencia/web-nodu/issues/43) Padronizar a UI com o NODU Design System
+- [web#41](https://github.com/usepresencia/web-nodu/issues/41) Mover Card, Avatar, Sidebar e o item da barra para o `@usepresencia/ui`
 
 ## Decisões pendentes do dono
 
@@ -241,7 +252,7 @@ Pontos em que o legado diverge da especificação ou em que a reescrita precisa 
 
 | Risco | Tratamento |
 |---|---|
-| Banco de produção diferente das migrações (funções, gatilhos e a tabela `contatos_cliente` alterados fora delas) | Extrair schema e funções reais antes de modelar (M01) |
+| Banco de produção diferente das migrações (funções, gatilhos e a tabela `contatos_cliente` alterados fora delas) | Extrair e comparar o schema e as funções reais na M11, antes de mapear e carregar os dados (api#10) |
 | Regras de negócio em gatilhos, funções e RLS somem na troca | Ligar cada uma a um requisito e testar no domínio ([ADR 0005](adr/0005-regras-do-banco-viram-dominio.md)) |
 | Ids do Supabase Auth em dezenas de colunas de autoria e nos tokens da API v1 | Tabela de correspondência com o `sub` do login central (M11) |
 | Tokens da API v1 dos agentes externos deixam de valer | Mesmo formato (`pres_` + hash SHA-256), mesmos códigos de erro e limite de 60 por minuto (M02) |
