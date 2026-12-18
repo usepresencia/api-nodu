@@ -1,4 +1,10 @@
-import { PRODUCT_CATALOG } from '@/domain/products/product-catalog.js';
+/**
+ * Testes do catálogo de domínio.
+ *
+ * @module product-catalog.spec
+ * @author presencia.com.br
+ */
+import { PRODUCT_CATALOG } from '@test/support/catalog-fixtures.js';
 import { describe, expect, it } from 'vitest';
 
 describe('PRODUCT_CATALOG', () => {

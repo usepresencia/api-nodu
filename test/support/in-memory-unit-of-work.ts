@@ -15,6 +15,7 @@ import type {
     IUnitOfWork,
     TransactionalRepositories,
 } from '@/domain/repositories/unit-of-work.interface.js';
+import { InMemoryProductMethodRepository } from './in-memory-product-method.repository.js';
 
 /** Guarda as entradas num vetor; `workspaces` tem a empresa de cada uma, na mesma ordem. */
 export class InMemoryAuditLogRepository implements IAuditLogRepository {
@@ -99,6 +100,7 @@ type ConfigRepositories = Omit<TransactionalRepositories, 'profiles' | 'audit' |
 
 /** Passa os repositórios em memória adiante, sem transação real; só os de `config` informados existem. */
 export class InMemoryUnitOfWork implements IUnitOfWork {
+    private readonly productMethods = new InMemoryProductMethodRepository();
     constructor(
         readonly profiles: IProfileRepository,
         readonly audit: InMemoryAuditLogRepository = new InMemoryAuditLogRepository(),
@@ -112,6 +114,7 @@ export class InMemoryUnitOfWork implements IUnitOfWork {
             profiles: this.profiles,
             audit: this.audit,
             accessEvents: this.accessEvents,
+            productMethods: this.config.productMethods ?? this.productMethods,
         });
     }
 }

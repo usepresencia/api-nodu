@@ -7,6 +7,7 @@
 import { PRODUCT_RESOURCE } from '@/application/products/product-resource.js';
 import type { TransactionalRepositories } from '@/domain/repositories/unit-of-work.interface.js';
 import { InMemoryProductRepository } from '@test/support/in-memory-product.repository.js';
+import { seedProductFixtures } from '@test/support/seed-catalog-fixtures.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-17T12:00:00.000Z');
@@ -14,7 +15,7 @@ const visao = { kind: 'product', code: 'visao' } as const;
 
 async function setup() {
     const products = new InMemoryProductRepository();
-    await products.seedDefaults(WS);
+    await seedProductFixtures(products, WS);
     const repos = { products } as unknown as TransactionalRepositories;
     return { products, repos };
 }

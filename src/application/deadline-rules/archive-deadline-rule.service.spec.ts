@@ -4,18 +4,23 @@
  * @module archive-deadline-rule.service.spec
  * @author presencia.com.br
  */
+import { BuildWorkspaceCalendarService } from '@/application/calendar/build-workspace-calendar.service.js';
 import { ArchiveDeadlineRuleService } from '@/application/deadline-rules/archive-deadline-rule.service.js';
+import { AttachExampleDueAtService } from '@/application/deadline-rules/attach-example-due-at.service.js';
 import { UnarchiveDeadlineRuleService } from '@/application/deadline-rules/unarchive-deadline-rule.service.js';
 import { InMemoryDeadlineRuleRepository } from '@test/support/in-memory-deadline-rule.repository.js';
+import { InMemoryHolidayRepository } from '@test/support/in-memory-holiday.repository.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
+import { InMemorySettingRepository } from '@test/support/in-memory-setting.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
+import { seedRuleFixtures } from '@test/support/seed-catalog-fixtures.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-17T12:00:00.000Z');
 
 async function setup() {
     const deadlineRules = new InMemoryDeadlineRuleRepository();
-    await deadlineRules.seedDefaults(WS);
+    await seedRuleFixtures(deadlineRules, WS);
     const [rule] = await deadlineRules.list(WS, { archived: false });
     const unitOfWork = new InMemoryUnitOfWork(
         new InMemoryProfileRepository(),
@@ -25,8 +30,17 @@ async function setup() {
             deadlineRules,
         },
     );
-    const archive = new ArchiveDeadlineRuleService(unitOfWork, { now: () => now });
-    const unarchive = new UnarchiveDeadlineRuleService(unitOfWork);
+    const clock = { now: () => now };
+    const examples = new AttachExampleDueAtService(
+        new BuildWorkspaceCalendarService(
+            new InMemoryHolidayRepository(),
+            new InMemorySettingRepository(),
+            clock,
+        ),
+        clock,
+    );
+    const archive = new ArchiveDeadlineRuleService(examples, unitOfWork, { now: () => now });
+    const unarchive = new UnarchiveDeadlineRuleService(examples, unitOfWork);
     return {
         deadlineRules,
         rule,

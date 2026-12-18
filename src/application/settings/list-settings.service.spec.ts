@@ -7,7 +7,8 @@
 import { ListSettingsService } from '@/application/settings/list-settings.service.js';
 import { SETTING_RESOURCE } from '@/application/settings/setting-resource.js';
 import { commitVersionedChange } from '@/application/versions/commit-versioned-change.js';
-import { SETTINGS } from '@/domain/settings/setting-key.js';
+import { SETTINGS } from '@/domain/settings/setting-registry.js';
+
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemorySettingRepository } from '@test/support/in-memory-setting.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';

@@ -5,11 +5,9 @@
  * @author presencia.com.br
  */
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
-import { initialDeadlineRules } from '@/domain/deadline-rules/initial-deadline-rules.js';
 import type { IDeadlineRuleRepository } from '@/domain/repositories/deadline-rule.repository.interface.js';
-import { randomUUID } from 'node:crypto';
 
-/** Regras por empresa, na ordem de inclusão; a semente segue o catálogo. */
+/** Regras por empresa, na ordem de inclusão; inserção explícita de fixtures. */
 export class InMemoryDeadlineRuleRepository implements IDeadlineRuleRepository {
     private rows: { workspaceId: string; rule: DeadlineRule }[] = [];
 
@@ -52,23 +50,6 @@ export class InMemoryDeadlineRuleRepository implements IDeadlineRuleRepository {
         const row = this.rows.find(r => r.workspaceId === workspaceId && r.rule.id === id);
         if (!row) throw new Error('A regra de prazo não pertence à empresa informada.');
         row.rule = { ...row.rule, archivedAt };
-        return Promise.resolve();
-    }
-
-    seedDefaults(workspaceId: string): Promise<void> {
-        if (this.rows.some(row => row.workspaceId === workspaceId)) return Promise.resolve();
-        for (const value of initialDeadlineRules()) {
-            this.rows.push({
-                workspaceId,
-                rule: {
-                    ...value,
-                    id: randomUUID(),
-                    version: 0,
-                    archivedAt: null,
-                    createdAt: new Date(0),
-                },
-            });
-        }
         return Promise.resolve();
     }
 }

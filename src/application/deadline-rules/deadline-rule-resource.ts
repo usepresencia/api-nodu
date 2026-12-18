@@ -4,9 +4,9 @@
  * @module deadline-rule-resource
  * @author presencia.com.br
  */
-import { deadlineRuleSnapshot } from '@/application/deadline-rules/commit-deadline-rule-change.js';
+import { deadlineRuleAudit } from '@/application/deadline-rules/commit-deadline-rule-change.js';
+import { OWNER_ONLY } from '@/application/versions/assert-can-write.js';
 import type { VersionedResource } from '@/application/versions/versioned-subject.js';
-import { auditOf } from '@/domain/audit/audit-entry.js';
 import {
     deadlineRuleValue,
     validateDeadlineRuleValue,
@@ -18,7 +18,7 @@ import {
  * evento da regra, que nunca muda.
  */
 export const DEADLINE_RULE_RESOURCE: VersionedResource<{ kind: 'deadline_rule'; id: string }> = {
-    writers: () => ['owner'],
+    writers: () => OWNER_ONLY,
 
     async current(repos, workspaceId, subject) {
         const rule = await repos.deadlineRules.findById(workspaceId, subject.id);
@@ -37,14 +37,7 @@ export const DEADLINE_RULE_RESOURCE: VersionedResource<{ kind: 'deadline_rule'; 
         const next = validateDeadlineRuleValue(rule.event, value ?? rule.defaultValue);
         const after = { ...rule, ...next, version };
         await repos.deadlineRules.save(workspaceId, after);
-        const audit = auditOf({
-            actorId,
-            origin: 'user',
-            entity: 'deadline_rule',
-            entityId: rule.id,
-            before: deadlineRuleSnapshot(rule),
-            after: deadlineRuleSnapshot(after),
-        });
+        const audit = deadlineRuleAudit(actorId, rule, after);
         return { audit, value: value === null ? null : next };
     },
 };

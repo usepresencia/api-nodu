@@ -8,6 +8,7 @@ import type { IAccessEventRepository } from '@/domain/repositories/access-event.
 import type { IAuditLogRepository } from '@/domain/repositories/audit-log.repository.interface.js';
 import type { IDeadlineRuleRepository } from '@/domain/repositories/deadline-rule.repository.interface.js';
 import type { IHolidayRepository } from '@/domain/repositories/holiday.repository.interface.js';
+import type { IProductMethodRepository } from '@/domain/repositories/product-method.repository.interface.js';
 import type { IProductRepository } from '@/domain/repositories/product.repository.interface.js';
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 import type { ISettingRepository } from '@/domain/repositories/setting.repository.interface.js';
@@ -24,6 +25,7 @@ export type TransactionalRepositories = {
     settings: ISettingRepository;
     versions: IVersionRepository;
     products: IProductRepository;
+    productMethods: IProductMethodRepository;
     holidays: IHolidayRepository;
     deadlineRules: IDeadlineRuleRepository;
 };

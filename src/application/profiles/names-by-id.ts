@@ -1,13 +1,13 @@
 /**
  * Nomes das pessoas citadas no registro do sistema.
  *
- * @module resolve-names
+ * @module names-by-id
  * @author presencia.com.br
  */
 import type { IProfileRepository } from '@/domain/repositories/profile.repository.interface.js';
 
 /** Id e nome de uma pessoa. */
-export type PersonRef = { id: string; name: string };
+type PersonRef = { id: string; name: string };
 
 /** Busca de uma vez os nomes dos ids informados que são da empresa (sem repetição, ignorando nulos), arquivados inclusive. */
 export async function namesById(

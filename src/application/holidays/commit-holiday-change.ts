@@ -4,7 +4,8 @@
  * @module commit-holiday-change
  * @author presencia.com.br
  */
-import { auditOf } from '@/domain/audit/audit-entry.js';
+import { commitLockedChange } from '@/application/audit/commit-locked-change.js';
+import { entityAudit } from '@/application/audit/entity-audit.js';
 import type { CompanyHoliday, HolidayChanges } from '@/domain/holidays/company-holiday.js';
 import { holidayNotFound } from '@/domain/holidays/holiday.errors.js';
 import type { IHolidayRepository } from '@/domain/repositories/holiday.repository.interface.js';
@@ -17,15 +18,8 @@ type HolidayRepositories = Pick<TransactionalRepositories, 'holidays' | 'audit'>
 
 const snapshot = ({ date, name, archivedAt }: CompanyHoliday) => ({ date, name, archivedAt });
 
-const auditEntry = (actorId: string, before: CompanyHoliday | null, after: CompanyHoliday) =>
-    auditOf({
-        actorId,
-        origin: 'user',
-        entity: 'holiday',
-        entityId: after.id,
-        before: before && snapshot(before),
-        after: snapshot(after),
-    });
+/** Audita os campos de negócio da entidade. */
+export const holidayAudit = entityAudit<CompanyHoliday>('holiday', snapshot);
 
 /** Insere o feriado novo e audita a inclusão, na transação de quem chama. */
 export async function insertHoliday(
@@ -35,7 +29,7 @@ export async function insertHoliday(
     holiday: CompanyHoliday,
 ): Promise<void> {
     await holidays.insert(workspaceId, holiday);
-    await audit.append(workspaceId, auditEntry(actorId, null, holiday));
+    await audit.append(workspaceId, holidayAudit(actorId, null, holiday));
 }
 
 /** Grava só os campos que mudam e audita, na transação de quem chama, com a linha já travada. */
@@ -48,7 +42,7 @@ export async function updateHoliday(
 ): Promise<CompanyHoliday> {
     const after = { ...before, ...changes };
     await holidays.update(workspaceId, before.id, changes);
-    await audit.append(workspaceId, auditEntry(actorId, before, after));
+    await audit.append(workspaceId, holidayAudit(actorId, before, after));
     return after;
 }
 
@@ -68,10 +62,18 @@ export function changeHoliday(
         holidays: IHolidayRepository,
     ) => Promise<HolidayChanges | null>,
 ): Promise<CompanyHoliday> {
-    return unitOfWork.run(async repos => {
-        const before = await repos.holidays.lock(workspaceId, id);
-        if (!before) throw holidayNotFound();
-        const changes = await decide(before, repos.holidays);
-        return changes ? updateHoliday(repos, workspaceId, actorId, before, changes) : before;
-    });
+    return unitOfWork.run(repos =>
+        commitLockedChange({
+            lock: () => repos.holidays.lock(workspaceId, id),
+            notFound: holidayNotFound,
+            decide: before => decide(before, repos.holidays),
+            write: async (before, changes) => {
+                const after = { ...before, ...changes };
+                await repos.holidays.update(workspaceId, before.id, changes);
+                return after;
+            },
+            audit: (before, after) =>
+                repos.audit.append(workspaceId, holidayAudit(actorId, before, after)),
+        }),
+    );
 }

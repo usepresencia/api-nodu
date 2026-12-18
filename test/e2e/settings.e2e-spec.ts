@@ -52,7 +52,7 @@ describe('Rotas /config', () => {
         });
         expect(body.publication_checklist?.isDefault).toBe(true);
         expect(body.publication_checklist?.version).toBe(0);
-        expect(body.publication_checklist?.value).toHaveLength(7);
+        expect(body.publication_checklist?.value).toHaveLength(0);
     });
 
     it('proprietário grava a marca (versão 1) e o histórico mostra as versões 1 e 0', async () => {
@@ -181,9 +181,9 @@ describe('Rotas /config', () => {
         expect(res.body).toMatchObject({ code: 'NOT_FOUND' });
     });
 
-    it('valor fora do formato responde 422 SETTING_INVALID', async () => {
-        const res = await putBrand(owner, { agency: 'A', contact: '' }, 0).expect(422);
-        expect(res.body).toMatchObject({ code: 'SETTING_INVALID' });
+    it('valor fora do formato responde 400 VALIDATION_ERROR', async () => {
+        const res = await putBrand(owner, { agency: 'A', contact: '' }, 0).expect(400);
+        expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     });
 
     it('o checklist chega como texto e é gravado já lido', async () => {
@@ -201,14 +201,19 @@ describe('Rotas /config', () => {
         });
     });
 
-    it('checklist que troca o código de um item responde 422 SETTING_INVALID', async () => {
+    it('checklist que troca o código de um item responde 422 VALUE_INVALID', async () => {
+        await http()
+            .put('/api/v1/config/publication_checklist')
+            .set('Authorization', owner)
+            .send({ text: 'dominio | Domínio apontado e site no ar', version: 0 })
+            .expect(200);
         const res = await http()
             .put('/api/v1/config/publication_checklist')
             .set('Authorization', owner)
-            .send({ text: 'outro | Domínio apontado e site no ar', version: 0 })
+            .send({ text: 'outro | Domínio apontado e site no ar', version: 1 })
             .expect(422);
-        expect(res.body).toMatchObject({ code: 'SETTING_INVALID' });
-        expect(await prisma.setting.count()).toBe(0);
+        expect(res.body).toMatchObject({ code: 'VALUE_INVALID' });
+        expect(await prisma.setting.count()).toBe(1);
     });
 
     it('restaurar uma versão do checklist que troca o código de um item responde 422', async () => {
@@ -226,7 +231,7 @@ describe('Rotas /config', () => {
             .set('Authorization', owner)
             .send({ version: 3 })
             .expect(422);
-        expect(res.body).toMatchObject({ code: 'SETTING_INVALID' });
+        expect(res.body).toMatchObject({ code: 'VALUE_INVALID' });
         expect(await prisma.settingVersion.count()).toBe(3);
         expect(
             await prisma.setting.findFirstOrThrow({ where: { key: 'publication_checklist' } }),

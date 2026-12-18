@@ -1,3 +1,9 @@
+/**
+ * Testes do calendário de negócio.
+ *
+ * @module national-holidays.spec
+ * @author presencia.com.br
+ */
 import { easterSunday, nationalHolidays } from '@/domain/calendar/national-holidays.js';
 import { describe, expect, it } from 'vitest';
 

@@ -4,12 +4,10 @@
  * @module in-memory-product.repository
  * @author presencia.com.br
  */
-import { PRODUCT_CATALOG } from '@/domain/products/product-catalog.js';
 import type { Product } from '@/domain/products/product.js';
 import type { IProductRepository } from '@/domain/repositories/product.repository.interface.js';
-import { randomUUID } from 'node:crypto';
 
-/** Produtos por empresa e código; a semente segue o catálogo, sem preço e em uso. */
+/** Produtos por empresa e código; inserção explícita de fixtures. */
 export class InMemoryProductRepository implements IProductRepository {
     private rows = new Map<string, { workspaceId: string; product: Product }>();
 
@@ -36,15 +34,10 @@ export class InMemoryProductRepository implements IProductRepository {
         return Promise.resolve();
     }
 
-    seedDefaults(workspaceId: string): Promise<void> {
-        for (const entry of PRODUCT_CATALOG) {
-            const key = `${workspaceId}|${entry.code}`;
-            if (this.rows.has(key)) continue;
-            this.rows.set(key, {
-                workspaceId,
-                product: { ...entry, id: randomUUID(), priceCents: null, active: true, version: 0 },
-            });
-        }
+    insert(workspaceId: string, product: Product): Promise<void> {
+        const key = `${workspaceId}|${product.code}`;
+        if (this.rows.has(key)) throw new Error('Código já cadastrado.');
+        this.rows.set(key, { workspaceId, product: { ...product } });
         return Promise.resolve();
     }
 }

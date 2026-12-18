@@ -12,9 +12,10 @@ import { subjectNotFound } from '@/domain/versions/version.errors.js';
 import type { Workspace } from '@/domain/workspace/workspace.js';
 import { CurrentProfile } from '@/presentation/auth/current-profile.decorator.js';
 import { CurrentWorkspace } from '@/presentation/auth/current-workspace.decorator.js';
-import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
+import { settingContextOf } from '@/presentation/common/setting-context.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
-import { RestoreAccessGuard } from '@/presentation/versions/restore-access.guard.js';
+import { VersionedSubject } from '@/presentation/versions/versioned-access.decorator.js';
+import { VersionedAccessGuard } from '@/presentation/versions/versioned-access.guard.js';
 import {
     toVersionResponse,
     type VersionResponse,
@@ -42,19 +43,23 @@ export class VersionsController {
     ) {}
 
     @Get(':subject')
-    @RequireRoles('owner')
+    @VersionedSubject({ raw: true })
+    @UseGuards(VersionedAccessGuard)
     async list(
         @CurrentWorkspace() workspace: Workspace,
         @Param('subject') subject: string,
     ): Promise<{ versions: VersionResponse[] }> {
-        const items = await this.listVersions.execute(workspace.id, subjectOf(subject), {
-            workspaceName: workspace.name,
-        });
+        const items = await this.listVersions.execute(
+            workspace.id,
+            subjectOf(subject),
+            settingContextOf(workspace),
+        );
         return { versions: items.map(toVersionResponse) };
     }
 
     @Post(':subject/:version/restore')
-    @UseGuards(RestoreAccessGuard)
+    @VersionedSubject({ raw: true })
+    @UseGuards(VersionedAccessGuard)
     @HttpCode(200)
     async restore(
         @CurrentWorkspace() workspace: Workspace,

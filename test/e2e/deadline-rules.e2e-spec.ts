@@ -4,6 +4,8 @@
  * @module deadline-rules.e2e-spec
  * @author presencia.com.br
  */
+import { DeadlineRulePrismaRepository } from '@/infrastructure/persistence/deadline-rule.prisma.repository.js';
+import { seedRuleFixtures } from '@test/support/seed-catalog-fixtures.js';
 import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
 import { OTHER_WORKSPACE_ID, TEST_WORKSPACE_ID } from './support/memberships.js';
@@ -38,6 +40,7 @@ describe('Rotas /deadline-rules', () => {
 
     beforeEach(async () => {
         await resetDatabase(prisma);
+        await seedRuleFixtures(new DeadlineRulePrismaRepository(prisma), TEST_WORKSPACE_ID);
     });
 
     afterAll(async () => {
@@ -73,7 +76,7 @@ describe('Rotas /deadline-rules', () => {
         role: 'sales',
     };
 
-    it('empresa nova tem as 2 regras iniciais (mesmo instante: ordem de nome), com o vencimento de exemplo pelo calendário', async () => {
+    it('regras cadastradas explicitamente trazem vencimento pelo calendário', async () => {
         const rules = await list();
         expect(rules.map(({ id: _id, ...rest }) => rest)).toEqual([
             {
@@ -166,13 +169,13 @@ describe('Rotas /deadline-rules', () => {
     it('offset 0 responde 400; evento fora do catálogo responde 422', async () => {
         await create({ ...lembrete, offset: 0 }).expect(400);
         const res = await create({ ...lembrete, event: 'x' }).expect(422);
-        expect(res.body).toMatchObject({ code: 'SETTING_INVALID' });
+        expect(res.body).toMatchObject({ code: 'VALUE_INVALID' });
         expect(await prisma.deadlineRule.count({ where: { name: lembrete.name } })).toBe(0);
     });
 
     it('unidade que o evento não aceita responde 422 no POST e no PATCH', async () => {
         const res = await create({ ...lembrete, unit: 'calendar_days' }).expect(422);
-        expect(res.body).toMatchObject({ code: 'SETTING_INVALID' });
+        expect(res.body).toMatchObject({ code: 'VALUE_INVALID' });
         const rule = await stalled();
         await patch(rule.id, {
             name: rule.name,

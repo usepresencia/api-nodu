@@ -6,6 +6,7 @@
  */
 import { ApplyAccessEventService } from '@/application/access/apply-access-event.service.js';
 import type { AccessEvent } from '@/domain/access/access-event.js';
+import { InMemoryDeadlineRuleRepository } from '@test/support/in-memory-deadline-rule.repository.js';
 import { InMemoryProductRepository } from '@test/support/in-memory-product.repository.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
@@ -32,24 +33,24 @@ const event = (overrides: Partial<AccessEvent> = {}): AccessEvent => ({
 function setup() {
     const repo = new InMemoryProfileRepository();
     const products = new InMemoryProductRepository();
-    const deadlineRules = { seedDefaults: vi.fn(() => Promise.resolve()) };
+    const deadlineRules = new InMemoryDeadlineRuleRepository();
     const unitOfWork = new InMemoryUnitOfWork(repo, undefined, undefined, {
         products,
         deadlineRules,
-    } as never);
+    });
     const service = new ApplyAccessEventService(unitOfWork, { now: () => now });
     const profile = async () => repo.findByAuthSub(WS, 'identity-1');
     return { repo, service, products, deadlineRules, unitOfWork, audit: unitOfWork.audit, profile };
 }
 
 describe('ApplyAccessEventService', () => {
-    it('perfil inserido semeia produtos e regras de prazo; perfil já existente não', async () => {
+    it('perfil novo e perfil existente mantêm catálogo vazio', async () => {
         const { service, products, deadlineRules } = setup();
         await service.apply(event());
-        expect(await products.list(WS)).toHaveLength(9);
-        expect(deadlineRules.seedDefaults).toHaveBeenCalledTimes(1);
+        expect(await products.list(WS)).toHaveLength(0);
+        expect(await deadlineRules.list(WS, { archived: false })).toEqual([]);
         await service.apply(event({ role: 'owner' }));
-        expect(deadlineRules.seedDefaults).toHaveBeenCalledTimes(1);
+        expect(await deadlineRules.list(WS, { archived: false })).toEqual([]);
     });
 
     it('granted cria o perfil com o papel principal e audita insert', async () => {

@@ -8,14 +8,12 @@ import { lockRow } from './row-lock.js';
 import { assertUpdatedInWorkspace } from './workspace-ownership.js';
 
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
-import { initialDeadlineRules } from '@/domain/deadline-rules/initial-deadline-rules.js';
 import type { IDeadlineRuleRepository } from '@/domain/repositories/deadline-rule.repository.interface.js';
 import {
     toDomain,
     toPersistence,
 } from '@/infrastructure/persistence/deadline-rule.prisma.mapper.js';
 import type { Prisma } from '@prisma/client';
-import { advisoryXactLock } from './advisory-lock.js';
 
 /** Implementação Prisma do `IDeadlineRuleRepository`; recebe o cliente ou o de uma transação. */
 export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
@@ -66,15 +64,5 @@ export class DeadlineRulePrismaRepository implements IDeadlineRuleRepository {
             data: { archivedAt },
         });
         assertUpdatedInWorkspace(count, 'A regra de prazo');
-    }
-
-    /** Trava a empresa até o fim da transação e só semeia se ela não tem nenhuma regra. */
-    async seedDefaults(workspaceId: string): Promise<void> {
-        await advisoryXactLock(this.db, `deadline_rules:${workspaceId}`);
-        const existing = await this.db.deadlineRule.count({ where: { workspaceId } });
-        if (existing > 0) return;
-        await this.db.deadlineRule.createMany({
-            data: initialDeadlineRules().map(value => ({ ...value, workspaceId })),
-        });
     }
 }

@@ -4,15 +4,16 @@
  * @module product-repository.e2e-spec
  * @author presencia.com.br
  */
+import { seedProductFixtures } from '@test/support/seed-catalog-fixtures.js';
 
 import { AppModule } from '@/app.module.js';
-import { PRODUCT_CATALOG } from '@/domain/products/product-catalog.js';
 import {
     type IProductRepository,
     PRODUCT_REPOSITORY,
 } from '@/domain/repositories/product.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { PRODUCT_CATALOG } from '@test/support/catalog-fixtures.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
 import { resetDatabase } from './support/database.js';
 
@@ -32,6 +33,9 @@ describe('repositório de produtos', () => {
 
     beforeEach(async () => {
         await resetDatabase(prisma);
+        await prisma.productMethod.createMany({
+            data: ['pulso', 'prova', 'avulso'].map(code => ({ workspaceId: WS, code, name: code })),
+        });
     });
 
     afterAll(async () => {
@@ -40,8 +44,8 @@ describe('repositório de produtos', () => {
 
     describe('produtos', () => {
         it('semeia duas vezes e fica com os 9 do catálogo, sem preço e em uso', async () => {
-            await products.seedDefaults(WS);
-            await products.seedDefaults(WS);
+            await seedProductFixtures(products, WS);
+            await seedProductFixtures(products, WS);
 
             const list = await products.list(WS);
             expect(list).toHaveLength(9);
@@ -52,7 +56,7 @@ describe('repositório de produtos', () => {
         });
 
         it('grava preço em centavos e em uso, e não enxerga produto de outra empresa', async () => {
-            await products.seedDefaults(WS);
+            await seedProductFixtures(products, WS);
             const visao = (await products.findByCode(WS, 'visao'))!;
             await products.save(WS, {
                 ...visao,
@@ -72,7 +76,7 @@ describe('repositório de produtos', () => {
         });
 
         it('recusa preço negativo gravado direto no banco', async () => {
-            await products.seedDefaults(WS);
+            await seedProductFixtures(products, WS);
             await expect(
                 prisma.$executeRaw`UPDATE products SET price_cents = -1 WHERE workspace_id = ${WS}::uuid AND code = 'visao'`,
             ).rejects.toThrow(/products_price_cents_check/);

@@ -9,7 +9,7 @@
 export type AuditOrigin = 'user' | 'client_link' | 'cron' | 'integration';
 
 /** Tipo da mudança registrada. */
-export type AuditAction = 'insert' | 'update';
+type AuditAction = 'insert' | 'update';
 
 /** Uma linha da trilha de auditoria, antes de gravada. */
 export type AuditEntry = {

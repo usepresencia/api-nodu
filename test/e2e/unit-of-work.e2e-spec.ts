@@ -5,6 +5,7 @@
  * @author presencia.com.br
  */
 import { VersionPrismaRepository } from '@/infrastructure/persistence/version.prisma.repository.js';
+import { seedProductFixtures, seedRuleFixtures } from '@test/support/seed-catalog-fixtures.js';
 
 import { AppModule } from '@/app.module.js';
 import type { CompanyHoliday } from '@/domain/holidays/company-holiday.js';
@@ -72,8 +73,8 @@ describe('repositórios de configurações', () => {
     it('a unidade de trabalho entrega os repositórios novos na mesma transação', async () => {
         await expect(
             unitOfWork.run(async repos => {
-                await repos.products.seedDefaults(WS);
-                await repos.deadlineRules.seedDefaults(WS);
+                await seedProductFixtures(repos.products, WS, repos.productMethods);
+                await seedRuleFixtures(repos.deadlineRules, WS);
                 await repos.holidays.insert(WS, holiday('2026-01-20', 'São Sebastião'));
                 await repos.versions.append(WS, 'config:brand', {
                     version: 1,

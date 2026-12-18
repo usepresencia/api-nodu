@@ -35,21 +35,21 @@ describe('validateDeadlineRuleValue', () => {
         );
     });
 
-    it('evento fora do catálogo é recusado com SETTING_INVALID', () => {
+    it('evento fora do catálogo é recusado com VALUE_INVALID', () => {
         expect(() => validateDeadlineRuleValue('x', value)).toThrow(
             expect.objectContaining({
-                code: 'SETTING_INVALID',
+                code: 'VALUE_INVALID',
                 message: 'Evento fora do catálogo.',
             }),
         );
     });
 
-    it('unidade que o evento não aceita é recusada com SETTING_INVALID', () => {
+    it('unidade que o evento não aceita é recusada com VALUE_INVALID', () => {
         expect(() =>
             validateDeadlineRuleValue('campaign_stalled', { ...value, unit: 'calendar_days' }),
         ).toThrow(
             expect.objectContaining({
-                code: 'SETTING_INVALID',
+                code: 'VALUE_INVALID',
                 message: 'Este evento não aceita a unidade escolhida.',
             }),
         );

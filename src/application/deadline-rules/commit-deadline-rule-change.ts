@@ -4,7 +4,8 @@
  * @module commit-deadline-rule-change
  * @author presencia.com.br
  */
-import { auditOf } from '@/domain/audit/audit-entry.js';
+import { commitLockedChange } from '@/application/audit/commit-locked-change.js';
+import { entityAudit } from '@/application/audit/entity-audit.js';
 import { deadlineRuleNotFound } from '@/domain/deadline-rules/deadline-rule.errors.js';
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
 import type { IUnitOfWork } from '@/domain/repositories/unit-of-work.interface.js';
@@ -20,15 +21,8 @@ export const deadlineRuleSnapshot = ({
     archivedAt,
 }: DeadlineRule) => ({ name, event, offset, unit, role, active, archivedAt });
 
-const auditEntry = (actorId: string, before: DeadlineRule | null, after: DeadlineRule) =>
-    auditOf({
-        actorId,
-        origin: 'user',
-        entity: 'deadline_rule',
-        entityId: after.id,
-        before: before && deadlineRuleSnapshot(before),
-        after: deadlineRuleSnapshot(after),
-    });
+/** Audita os campos de negócio da entidade. */
+export const deadlineRuleAudit = entityAudit<DeadlineRule>('deadline_rule', deadlineRuleSnapshot);
 
 /** Insere a regra nova e audita a inclusão numa só transação. */
 export async function insertDeadlineRule(
@@ -39,7 +33,7 @@ export async function insertDeadlineRule(
 ): Promise<void> {
     await unitOfWork.run(async ({ deadlineRules, audit }) => {
         await deadlineRules.insert(workspaceId, rule);
-        await audit.append(workspaceId, auditEntry(actorId, null, rule));
+        await audit.append(workspaceId, deadlineRuleAudit(actorId, null, rule));
     });
 }
 
@@ -56,13 +50,20 @@ export function setDeadlineRuleArchivedAt(
     id: string,
     archivedAt: Date | null,
 ): Promise<DeadlineRule> {
-    return unitOfWork.run(async ({ deadlineRules, audit }) => {
-        const before = await deadlineRules.lock(workspaceId, id);
-        if (!before) throw deadlineRuleNotFound();
-        if ((before.archivedAt === null) === (archivedAt === null)) return before;
-        const after = { ...before, archivedAt };
-        await deadlineRules.setArchivedAt(workspaceId, id, archivedAt);
-        await audit.append(workspaceId, auditEntry(actorId, before, after));
-        return after;
-    });
+    return unitOfWork.run(repos =>
+        commitLockedChange({
+            lock: () => repos.deadlineRules.lock(workspaceId, id),
+            notFound: deadlineRuleNotFound,
+            decide: before =>
+                Promise.resolve(
+                    (before.archivedAt === null) === (archivedAt === null) ? null : { archivedAt },
+                ),
+            write: async (before, changes) => {
+                await repos.deadlineRules.setArchivedAt(workspaceId, id, changes.archivedAt);
+                return { ...before, ...changes };
+            },
+            audit: (before, after) =>
+                repos.audit.append(workspaceId, deadlineRuleAudit(actorId, before, after)),
+        }),
+    );
 }

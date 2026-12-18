@@ -48,15 +48,11 @@ export function parseChecklist(text: string): ChecklistItem[] {
         seen.add(item.id);
         items.push(item);
     }
-    if (items.length === 0) {
-        throw settingInvalid('Deixe ao menos um item no checklist.');
-    }
     return items;
 }
 
-/** Escreve os itens como texto "código | nome", uma linha por item. */
-export const checklistAsText = (items: readonly ChecklistItem[]): string =>
-    items.map(item => `${item.id} | ${item.name}`).join('\n');
+/** Checklist inicial vazio. */
+export const defaultChecklist = (): ChecklistItem[] => [];
 
 /** Garante que nenhum item existente trocou de código: código que saiu não volta com o mesmo nome e código novo. */
 export function assertStableCodes(

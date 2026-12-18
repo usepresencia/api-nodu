@@ -4,9 +4,10 @@
  * @module product.prisma.repository
  * @author presencia.com.br
  */
+import { catalogCodeInUse } from '@/domain/products/product.errors.js';
+import { isUniqueViolation } from './unique-violation.js';
 import { assertUpdatedInWorkspace } from './workspace-ownership.js';
 
-import { PRODUCT_CATALOG } from '@/domain/products/product-catalog.js';
 import type { Product } from '@/domain/products/product.js';
 import type { IProductRepository } from '@/domain/repositories/product.repository.interface.js';
 import { toDomain, toPriceColumn } from '@/infrastructure/persistence/product.prisma.mapper.js';
@@ -43,10 +44,14 @@ export class ProductPrismaRepository implements IProductRepository {
         assertUpdatedInWorkspace(count, 'O produto');
     }
 
-    async seedDefaults(workspaceId: string): Promise<void> {
-        await this.db.product.createMany({
-            data: PRODUCT_CATALOG.map(entry => ({ ...entry, workspaceId })),
-            skipDuplicates: true,
-        });
+    async insert(workspaceId: string, product: Product): Promise<void> {
+        try {
+            await this.db.product.create({
+                data: { workspaceId, ...product, priceCents: toPriceColumn(product.priceCents) },
+            });
+        } catch (error) {
+            if (isUniqueViolation(error)) throw catalogCodeInUse();
+            throw error;
+        }
     }
 }

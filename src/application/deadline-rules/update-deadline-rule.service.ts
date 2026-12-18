@@ -4,20 +4,24 @@
  * @module update-deadline-rule.service
  * @author presencia.com.br
  */
+import {
+    AttachExampleDueAtService,
+    type DeadlineRuleEntry,
+} from '@/application/deadline-rules/attach-example-due-at.service.js';
 import { DEADLINE_RULE_RESOURCE } from '@/application/deadline-rules/deadline-rule-resource.js';
 import { commitVersionedChange } from '@/application/versions/commit-versioned-change.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { deadlineRuleNotFound } from '@/domain/deadline-rules/deadline-rule.errors.js';
-import type { DeadlineRule, DeadlineRuleValue } from '@/domain/deadline-rules/deadline-rule.js';
+import type { DeadlineRuleValue } from '@/domain/deadline-rules/deadline-rule.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
-import { subjectWriteForbidden } from '@/domain/versions/version.errors.js';
 import { Inject, Injectable } from '@nestjs/common';
 
 /** Grava nome, deslocamento, unidade, papel e uso da regra com versão nova e auditoria. */
 @Injectable()
 export class UpdateDeadlineRuleService {
     constructor(
+        private readonly examples: AttachExampleDueAtService,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
@@ -25,8 +29,8 @@ export class UpdateDeadlineRuleService {
     /**
      * Grava o valor e devolve a regra já na versão nova.
      *
-     * @throws DomainError `FORBIDDEN` se o papel não grava regras; `NOT_FOUND` se a empresa não tem a
-     *   regra; `SETTING_INVALID` se o evento da regra não aceita a unidade; `CONFLICT` se
+     * @throws DomainError `NOT_FOUND` se a empresa não tem a
+     *   regra; `VALUE_INVALID` se o evento da regra não aceita a unidade; `CONFLICT` se
      *   `expectedVersion` não é a atual
      */
     async execute(
@@ -35,11 +39,8 @@ export class UpdateDeadlineRuleService {
         id: string,
         value: DeadlineRuleValue,
         expectedVersion: number,
-    ): Promise<DeadlineRule> {
+    ): Promise<DeadlineRuleEntry> {
         const subject = { kind: 'deadline_rule', id } as const;
-        if (!DEADLINE_RULE_RESOURCE.writers(subject).some(role => actor.roles.includes(role))) {
-            throw subjectWriteForbidden();
-        }
         const rule = await commitVersionedChange(
             { unitOfWork: this.unitOfWork, clock: this.clock },
             {
@@ -54,6 +55,7 @@ export class UpdateDeadlineRuleService {
             repos => repos.deadlineRules.findById(workspaceId, id),
         );
         if (!rule) throw deadlineRuleNotFound();
-        return rule;
+        const [entry] = await this.examples.execute(workspaceId, [rule]);
+        return entry;
     }
 }

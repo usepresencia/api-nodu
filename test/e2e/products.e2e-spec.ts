@@ -4,6 +4,9 @@
  * @module products.e2e-spec
  * @author presencia.com.br
  */
+import { ProductMethodPrismaRepository } from '@/infrastructure/persistence/product-method.prisma.repository.js';
+import { ProductPrismaRepository } from '@/infrastructure/persistence/product.prisma.repository.js';
+import { seedProductFixtures } from '@test/support/seed-catalog-fixtures.js';
 import { startApp, type StartedApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
 import { OTHER_WORKSPACE_ID, TEST_WORKSPACE_ID } from './support/memberships.js';
@@ -23,6 +26,12 @@ describe('Rotas /products', () => {
 
     beforeEach(async () => {
         await resetDatabase(prisma);
+        for (const workspaceId of [TEST_WORKSPACE_ID, OTHER_WORKSPACE_ID])
+            await seedProductFixtures(
+                new ProductPrismaRepository(prisma),
+                workspaceId,
+                new ProductMethodPrismaRepository(prisma),
+            );
     });
 
     afterAll(async () => {
@@ -39,7 +48,7 @@ describe('Rotas /products', () => {
     const patch = (code: string, body: object, token = owner) =>
         http().patch(`/api/v1/products/${code}`).set('Authorization', token).send(body);
 
-    it('o primeiro login numa empresa nova já devolve os 9 produtos, sem preço e em uso', async () => {
+    it('lista os produtos cadastrados explicitamente, sem preço e em uso', async () => {
         const products = await list();
         expect(products.map(p => p.code)).toEqual([
             'visao',
@@ -90,7 +99,9 @@ describe('Rotas /products', () => {
             version: 1,
         });
         expect((await list())[0]).toMatchObject({ priceCents: 99700, version: 1 });
-        const row = await prisma.product.findFirstOrThrow({ where: { code: 'visao' } });
+        const row = await prisma.product.findFirstOrThrow({
+            where: { workspaceId: TEST_WORKSPACE_ID, code: 'visao' },
+        });
         expect(row.priceCents).toBe(99700n);
         const audit = await prisma.auditLog.findFirstOrThrow({ where: { entity: 'product' } });
         expect(audit).toMatchObject({ entityId: row.id, workspaceId: TEST_WORKSPACE_ID });

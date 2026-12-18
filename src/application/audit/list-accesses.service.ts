@@ -4,7 +4,7 @@
  * @module list-accesses.service
  * @author presencia.com.br
  */
-import { namesById } from '@/application/audit/resolve-names.js';
+import { AUDIT_PAGE_SIZE, withPeople } from '@/application/audit/audit-page.js';
 import {
     ACCESS_LOG_REPOSITORY,
     type AccessRecord,
@@ -15,8 +15,6 @@ import {
     PROFILE_REPOSITORY,
 } from '@/domain/repositories/profile.repository.interface.js';
 import { Inject, Injectable } from '@nestjs/common';
-
-const LIMIT = 80;
 
 /** Acesso com o nome da pessoa (nulo se não há perfil ou ele não existe mais). */
 export type AccessItem = AccessRecord & { profile: { id: string; name: string } | null };
@@ -31,15 +29,13 @@ export class ListAccessesService {
 
     /** Do mais novo para o mais antigo, com a pessoa resolvida. */
     async execute(workspaceId: string): Promise<AccessItem[]> {
-        const records = await this.accessLog.latest(workspaceId, LIMIT);
-        const names = await namesById(
+        const records = await this.accessLog.latest(workspaceId, AUDIT_PAGE_SIZE);
+        return withPeople(
             this.profiles,
             workspaceId,
-            records.map(r => r.profileId),
+            records,
+            record => record.profileId,
+            'profile',
         );
-        return records.map(r => ({
-            ...r,
-            profile: (r.profileId && names.get(r.profileId)) || null,
-        }));
     }
 }

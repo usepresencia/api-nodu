@@ -9,4 +9,4 @@ import { ErrorCode } from '@/domain/errors/error-codes.js';
 
 /** O valor informado para uma configuração é inválido. */
 export const settingInvalid = (message: string) =>
-    new DomainError(ErrorCode.SETTING_INVALID, message);
+    new DomainError(ErrorCode.VALUE_INVALID, message);

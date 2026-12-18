@@ -4,7 +4,8 @@
  * @module setting-key.spec
  * @author presencia.com.br
  */
-import { parseSettingKey, SETTINGS } from '@/domain/settings/setting-key.js';
+import { parseSettingKey } from '@/domain/settings/setting-key.js';
+import { SETTINGS } from '@/domain/settings/setting-registry.js';
 
 describe('SETTINGS.brand', () => {
     it('recusa agência com 1 ou 61 caracteres e contato com 61', () => {
@@ -51,16 +52,8 @@ describe('SETTINGS.business_hours', () => {
 });
 
 describe('SETTINGS.publication_checklist', () => {
-    it('traz os 7 itens padrão do legado, na ordem', () => {
-        expect(SETTINGS.publication_checklist.defaultValue({ workspaceName: 'X' })).toEqual([
-            { id: 'dominio', name: 'Domínio apontado e site no ar' },
-            { id: 'ssl', name: 'SSL ativo (cadeado)' },
-            { id: 'whatsapp', name: 'WhatsApp visível no topo' },
-            { id: 'servicos', name: 'Serviços e endereço visíveis' },
-            { id: 'formulario', name: 'Formulário testado e chegando' },
-            { id: 'pixel', name: 'Pixel e analytics instalados (Performance confere)' },
-            { id: 'velocidade', name: 'Abre rápido no celular' },
-        ]);
+    it('traz checklist padrão vazio', () => {
+        expect(SETTINGS.publication_checklist.defaultValue({ workspaceName: 'X' })).toEqual([]);
     });
 
     it('recusa código repetido e código com mais de 40 caracteres', () => {

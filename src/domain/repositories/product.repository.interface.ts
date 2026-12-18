@@ -22,6 +22,6 @@ export interface IProductRepository {
      * @throws Error se o produto não é da empresa
      */
     save(workspaceId: string, product: Product): Promise<void>;
-    /** Cria os produtos do catálogo que a empresa ainda não tem, sem preço e em uso. */
-    seedDefaults(workspaceId: string): Promise<void>;
+    /** Insere um produto novo. */
+    insert(workspaceId: string, product: Product): Promise<void>;
 }

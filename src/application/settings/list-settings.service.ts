@@ -11,6 +11,7 @@ import {
     type SettingContext,
     type SettingKey,
 } from '@/domain/settings/setting-key.js';
+
 import { Inject, Injectable } from '@nestjs/common';
 
 /** Valor, versão e `isDefault` de cada chave; chave nunca gravada vem com o padrão e a versão 0. */

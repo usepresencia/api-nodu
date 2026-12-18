@@ -6,12 +6,10 @@
  */
 import { ArchiveDeadlineRuleService } from '@/application/deadline-rules/archive-deadline-rule.service.js';
 import { CreateDeadlineRuleService } from '@/application/deadline-rules/create-deadline-rule.service.js';
-import { ExampleDueAtService } from '@/application/deadline-rules/example-due-at.service.js';
+import { ListDeadlineEventsService } from '@/application/deadline-rules/list-deadline-events.service.js';
 import { ListDeadlineRulesService } from '@/application/deadline-rules/list-deadline-rules.service.js';
 import { UnarchiveDeadlineRuleService } from '@/application/deadline-rules/unarchive-deadline-rule.service.js';
 import { UpdateDeadlineRuleService } from '@/application/deadline-rules/update-deadline-rule.service.js';
-import { DEADLINE_EVENTS } from '@/domain/deadline-rules/deadline-events.js';
-import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import type { Workspace } from '@/domain/workspace/workspace.js';
 import { CurrentProfile } from '@/presentation/auth/current-profile.decorator.js';
@@ -33,7 +31,19 @@ import {
     updateDeadlineRuleSchema,
 } from '@/presentation/deadline-rules/deadline-rules.schemas.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { VersionedSubject } from '@/presentation/versions/versioned-access.decorator.js';
+import { VersionedAccessGuard } from '@/presentation/versions/versioned-access.guard.js';
+import {
+    Body,
+    Controller,
+    Get,
+    HttpCode,
+    Param,
+    Patch,
+    Post,
+    Query,
+    UseGuards,
+} from '@nestjs/common';
 
 const idPipe = new ZodValidationPipe(deadlineRuleIdSchema);
 
@@ -46,7 +56,7 @@ export class DeadlineRulesController {
         private readonly updateDeadlineRule: UpdateDeadlineRuleService,
         private readonly archiveDeadlineRule: ArchiveDeadlineRuleService,
         private readonly unarchiveDeadlineRule: UnarchiveDeadlineRuleService,
-        private readonly examples: ExampleDueAtService,
+        private readonly listEvents: ListDeadlineEventsService,
     ) {}
 
     @Get()
@@ -60,7 +70,7 @@ export class DeadlineRulesController {
 
     @Get('events')
     events(): { events: DeadlineEventResponse[] } {
-        return { events: DEADLINE_EVENTS.map(toDeadlineEventResponse) };
+        return { events: this.listEvents.execute().map(toDeadlineEventResponse) };
     }
 
     @Post()
@@ -70,13 +80,14 @@ export class DeadlineRulesController {
         @CurrentProfile() actor: Profile,
         @Body(new ZodValidationPipe(createDeadlineRuleSchema)) body: CreateDeadlineRuleInput,
     ): Promise<DeadlineRuleResponse> {
-        return this.respond(
-            workspace.id,
+        return toDeadlineRuleResponse(
             await this.createDeadlineRule.execute(workspace.id, actor.id, body),
         );
     }
 
     @Patch(':id')
+    @VersionedSubject({ kind: 'deadline_rule', parameter: 'id' })
+    @UseGuards(VersionedAccessGuard)
     async update(
         @CurrentWorkspace() workspace: Workspace,
         @CurrentProfile() actor: Profile,
@@ -84,8 +95,7 @@ export class DeadlineRulesController {
         @Body(new ZodValidationPipe(updateDeadlineRuleSchema)) body: UpdateDeadlineRuleInput,
     ): Promise<DeadlineRuleResponse> {
         const { version, ...value } = body;
-        return this.respond(
-            workspace.id,
+        return toDeadlineRuleResponse(
             await this.updateDeadlineRule.execute(workspace.id, actor, id, value, version),
         );
     }
@@ -98,8 +108,7 @@ export class DeadlineRulesController {
         @CurrentProfile() actor: Profile,
         @Param('id', idPipe) id: string,
     ): Promise<DeadlineRuleResponse> {
-        return this.respond(
-            workspace.id,
+        return toDeadlineRuleResponse(
             await this.archiveDeadlineRule.execute(workspace.id, actor.id, id),
         );
     }
@@ -112,14 +121,8 @@ export class DeadlineRulesController {
         @CurrentProfile() actor: Profile,
         @Param('id', idPipe) id: string,
     ): Promise<DeadlineRuleResponse> {
-        return this.respond(
-            workspace.id,
+        return toDeadlineRuleResponse(
             await this.unarchiveDeadlineRule.execute(workspace.id, actor.id, id),
         );
-    }
-
-    private async respond(workspaceId: string, rule: DeadlineRule): Promise<DeadlineRuleResponse> {
-        const [entry] = await this.examples.withExamples(workspaceId, [rule]);
-        return toDeadlineRuleResponse(entry);
     }
 }

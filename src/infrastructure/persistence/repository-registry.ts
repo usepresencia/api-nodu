@@ -8,6 +8,7 @@ import type { Profile } from '@/domain/profiles/profile.entity.js';
 import { AUDIT_LOG_REPOSITORY } from '@/domain/repositories/audit-log.repository.interface.js';
 import { DEADLINE_RULE_REPOSITORY } from '@/domain/repositories/deadline-rule.repository.interface.js';
 import { HOLIDAY_REPOSITORY } from '@/domain/repositories/holiday.repository.interface.js';
+import { PRODUCT_METHOD_REPOSITORY } from '@/domain/repositories/product-method.repository.interface.js';
 import { PRODUCT_REPOSITORY } from '@/domain/repositories/product.repository.interface.js';
 import { PROFILE_REPOSITORY } from '@/domain/repositories/profile.repository.interface.js';
 import { SETTING_REPOSITORY } from '@/domain/repositories/setting.repository.interface.js';
@@ -18,6 +19,7 @@ import { AuditLogPrismaRepository } from './audit-log.prisma.repository.js';
 import { DeadlineRulePrismaRepository } from './deadline-rule.prisma.repository.js';
 import { HolidayPrismaRepository } from './holiday.prisma.repository.js';
 import { PrismaService } from './prisma.service.js';
+import { ProductMethodPrismaRepository } from './product-method.prisma.repository.js';
 import { ProductPrismaRepository } from './product.prisma.repository.js';
 import { ProfilePrismaRepository } from './profile.prisma.repository.js';
 import { SettingPrismaRepository } from './setting.prisma.repository.js';
@@ -45,6 +47,10 @@ export const repositoryRegistry = {
     versions: {
         token: undefined,
         create: (db: Prisma.TransactionClient) => new VersionPrismaRepository(db),
+    },
+    productMethods: {
+        token: PRODUCT_METHOD_REPOSITORY,
+        create: (db: Prisma.TransactionClient) => new ProductMethodPrismaRepository(db),
     },
     products: {
         token: PRODUCT_REPOSITORY,

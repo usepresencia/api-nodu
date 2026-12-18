@@ -4,10 +4,9 @@
  * @module deadline-rules.mapper
  * @author presencia.com.br
  */
-import type { DeadlineRuleEntry } from '@/application/deadline-rules/example-due-at.service.js';
+import type { DeadlineRuleEntry } from '@/application/deadline-rules/attach-example-due-at.service.js';
 import type { Role } from '@/domain/access/role.js';
-import type { DeadlineEvent } from '@/domain/deadline-rules/deadline-events.js';
-import { DEADLINE_EVENTS } from '@/domain/deadline-rules/deadline-events.js';
+import { findDeadlineEvent, type DeadlineEvent } from '@/domain/deadline-rules/deadline-events.js';
 import type { DeadlineUnit } from '@/domain/deadline-rules/deadline-rule.js';
 
 /** Regra como a API devolve. */
@@ -34,7 +33,7 @@ export function toDeadlineRuleResponse(rule: DeadlineRuleEntry): DeadlineRuleRes
         id: rule.id,
         name: rule.name,
         event: rule.event,
-        eventLabel: DEADLINE_EVENTS.find(event => event.code === rule.event)?.label ?? rule.event,
+        eventLabel: findDeadlineEvent(rule.event)?.label ?? rule.event,
         offset: rule.offset,
         unit: rule.unit,
         role: rule.role,

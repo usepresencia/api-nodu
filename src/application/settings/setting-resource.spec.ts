@@ -10,7 +10,8 @@ import {
     settingValue,
 } from '@/application/settings/setting-resource.js';
 import type { TransactionalRepositories } from '@/domain/repositories/unit-of-work.interface.js';
-import { SETTINGS } from '@/domain/settings/setting-key.js';
+import { SETTINGS } from '@/domain/settings/setting-registry.js';
+
 import { InMemorySettingRepository } from '@test/support/in-memory-setting.repository.js';
 import { InMemoryVersionRepository } from '@test/support/in-memory-version.repository.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
@@ -202,5 +203,20 @@ describe('settingValue', () => {
         expect(settingValue({ ...row, value: { agency: 'X', contact: '' } }, 'brand', ctx)).toEqual(
             { agency: 'X', contact: '' },
         );
+    });
+});
+
+describe('SETTING_RESOURCE.write', () => {
+    it('valor não nulo fora do formato da chave responde VALIDATION_ERROR e nada é gravado', async () => {
+        const settings = new InMemorySettingRepository();
+        const repos = {
+            settings,
+            versions: new InMemoryVersionRepository(),
+        } as unknown as TransactionalRepositories;
+        const brand = { kind: 'config', key: 'brand' } as const;
+        await expect(
+            SETTING_RESOURCE.write(repos, WS, brand, { agency: 'A' }, 'owner-1', 1, now),
+        ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+        expect(await settings.find(WS, 'brand')).toBeNull();
     });
 });

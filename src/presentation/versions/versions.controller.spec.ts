@@ -17,8 +17,8 @@ describe('VersionsController', () => {
                 ?.value as () => unknown,
         );
 
-    it('o histórico exige proprietário', () => {
-        expect(rolesOf('list')).toEqual(['owner']);
+    it('o histórico usa os escritores do assunto', () => {
+        expect(rolesOf('list')).toBeUndefined();
     });
 
     it('a restauração não fixa papel na rota: vale quem grava o assunto', () => {

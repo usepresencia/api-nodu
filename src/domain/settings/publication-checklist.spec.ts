@@ -6,11 +6,7 @@
  */
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
-import {
-    assertStableCodes,
-    checklistAsText,
-    parseChecklist,
-} from '@/domain/settings/publication-checklist.js';
+import { assertStableCodes, parseChecklist } from '@/domain/settings/publication-checklist.js';
 
 describe('parseChecklist', () => {
     it('lê "código | nome" e só o nome', () => {
@@ -38,29 +34,24 @@ describe('parseChecklist', () => {
         expect(() => parseChecklist('Domínio\ndominio')).toThrow('Item repetido: "dominio".');
     });
 
-    it('recusa checklist vazio', () => {
-        expect(() => parseChecklist('  \n')).toThrow('Deixe ao menos um item no checklist.');
-    });
-
-    it('lança SETTING_INVALID', () => {
+    it('lança VALUE_INVALID', () => {
         try {
-            parseChecklist('');
+            parseChecklist('ssl |');
             expect.unreachable();
         } catch (error) {
             expect(error).toBeInstanceOf(DomainError);
-            expect((error as DomainError).code).toBe(ErrorCode.SETTING_INVALID);
+            expect((error as DomainError).code).toBe(ErrorCode.VALUE_INVALID);
         }
     });
 });
 
-describe('checklistAsText', () => {
+describe('texto do checklist', () => {
     it('escreve uma linha "código | nome" por item e volta pelo parser', () => {
         const items = [
             { id: 'ssl', name: 'SSL ativo' },
             { id: 'dominio', name: 'Domínio' },
         ];
-        expect(checklistAsText(items)).toBe('ssl | SSL ativo\ndominio | Domínio');
-        expect(parseChecklist(checklistAsText(items))).toEqual(items);
+        expect(parseChecklist('ssl | SSL ativo\ndominio | Domínio')).toEqual(items);
     });
 });
 
@@ -108,4 +99,9 @@ describe('assertStableCodes', () => {
             assertStableCodes(previous, [...previous, { id: 'pixel', name: 'Pixel' }]);
         }).not.toThrow();
     });
+});
+
+it('aceita checklist vazio e texto em branco', () => {
+    expect(parseChecklist('')).toEqual([]);
+    expect(parseChecklist('  \n ')).toEqual([]);
 });

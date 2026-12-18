@@ -13,6 +13,7 @@ import {
     type SettingContext,
     type SettingKey,
 } from '@/domain/settings/setting-key.js';
+import { isUuidV4 } from '@/domain/shared/uuid.js';
 
 /** Um assunto versionado. */
 export type Subject =
@@ -21,7 +22,6 @@ export type Subject =
     | { kind: 'deadline_rule'; id: string };
 
 const PRODUCT_CODE = /^[a-z][a-z0-9_]*$/;
-const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Lê `config:<chave>`, `product:<código>` ou `deadline_rule:<uuid v4>`; qualquer outro texto é `null`. */
 export function parseSubject(raw: string): Subject | null {
@@ -34,7 +34,7 @@ export function parseSubject(raw: string): Subject | null {
         return key && { kind: 'config', key };
     }
     if (kind === 'product') return PRODUCT_CODE.test(rest) ? { kind: 'product', code: rest } : null;
-    if (kind === 'deadline_rule' && UUID_V4.test(rest)) {
+    if (kind === 'deadline_rule' && isUuidV4(rest)) {
         return { kind: 'deadline_rule', id: rest.toLowerCase() };
     }
     return null;
@@ -53,10 +53,10 @@ export function subjectKey(subject: Subject): string {
 }
 
 /** Resultado da gravação: a auditoria e o valor como foi gravado (nulo continua nulo). */
-export type WrittenValue = { audit: AuditEntry; value: unknown };
+type WrittenValue = { audit: AuditEntry; value: unknown };
 
 /** Valor atual de um assunto e a versão em que está. */
-export type CurrentValue = { version: number; value: unknown };
+type CurrentValue = { version: number; value: unknown };
 
 /**
  * Leitura e gravação de um tipo de assunto. Lê sempre com a empresa informada: assunto de outra

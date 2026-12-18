@@ -6,7 +6,8 @@
  */
 import { UpdateSettingService } from '@/application/settings/update-setting.service.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
-import { SETTINGS } from '@/domain/settings/setting-key.js';
+import { SETTINGS } from '@/domain/settings/setting-registry.js';
+
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemorySettingRepository } from '@test/support/in-memory-setting.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
@@ -49,36 +50,28 @@ describe('UpdateSettingService', () => {
         expect(audit.entries).toEqual([expect.objectContaining({ entity: 'config' })]);
     });
 
-    it('valor fora do formato responde SETTING_INVALID e nada é gravado', async () => {
+    it('valor fora do formato responde VALIDATION_ERROR e nada é gravado', async () => {
         const { versions, service, owner } = await setup();
         await expect(
             service.execute(WS, owner, 'brand', { agency: 'A', contact: '' }, 0),
-        ).rejects.toMatchObject({ code: 'SETTING_INVALID' });
+        ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
         await expect(
             service.execute(WS, owner, 'business_hours', { start: '18:00', end: '08:00' }, 0),
         ).rejects.toMatchObject({
-            code: 'SETTING_INVALID',
+            code: 'VALIDATION_ERROR',
             message: 'O início do expediente deve ser anterior ao fim.',
         });
         expect(await versions.latest(WS, 'config:brand')).toBe(0);
     });
 
-    it('valor sem mensagem do zod responde SETTING_INVALID com "Valor inválido."', async () => {
+    it('valor sem mensagem do zod responde VALIDATION_ERROR com "Valor inválido."', async () => {
         const { service, owner } = await setup();
         const failure = SETTINGS.brand.schema.safeParse(null);
         failure.error?.issues.splice(0);
         vi.spyOn(SETTINGS.brand.schema, 'safeParse').mockReturnValueOnce(failure);
         await expect(
             service.execute(WS, owner, 'brand', { agency: 'Aurora', contact: '' }, 0),
-        ).rejects.toMatchObject({ code: 'SETTING_INVALID', message: 'Valor inválido.' });
-    });
-
-    it('papel fora dos que gravam a chave responde FORBIDDEN', async () => {
-        const { versions, service, sales } = await setup();
-        await expect(
-            service.execute(WS, sales, 'brand', { agency: 'Aurora', contact: '' }, 0),
-        ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-        expect(await versions.latest(WS, 'config:brand')).toBe(0);
+        ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: 'Valor inválido.' });
     });
 
     it('versão lida desatualizada responde CONFLICT', async () => {
@@ -101,37 +94,20 @@ describe('UpdateSettingService', () => {
         expect((await settings.find(WS, 'publication_checklist'))?.value).toEqual(items);
     });
 
-    it('o checklist nunca é gravado cru: lista em vez de texto responde SETTING_INVALID', async () => {
+    it('o checklist nunca é gravado cru: lista em vez de texto responde VALIDATION_ERROR', async () => {
         const { versions, service, owner } = await setup();
         await expect(
             service.execute(WS, owner, 'publication_checklist', [{ id: 'x', name: 'X' }], 0),
-        ).rejects.toMatchObject({ code: 'SETTING_INVALID' });
+        ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
         expect(await versions.latest(WS, 'config:publication_checklist')).toBe(0);
     });
 
-    it('checklist que troca o código de um item do padrão responde SETTING_INVALID', async () => {
-        const { versions, service, owner } = await setup();
-        await expect(
-            service.execute(
-                WS,
-                owner,
-                'publication_checklist',
-                'outro | Domínio apontado e site no ar',
-                0,
-            ),
-        ).rejects.toMatchObject({
-            code: 'SETTING_INVALID',
-            message: 'O código de "Domínio apontado e site no ar" não pode mudar.',
-        });
-        expect(await versions.latest(WS, 'config:publication_checklist')).toBe(0);
-    });
-
-    it('checklist que troca o código de um item gravado antes responde SETTING_INVALID', async () => {
+    it('checklist que troca o código de um item gravado antes responde VALUE_INVALID', async () => {
         const { service, owner } = await setup();
         await service.execute(WS, owner, 'publication_checklist', 'revisao | Revisão', 0);
         await expect(
             service.execute(WS, owner, 'publication_checklist', 'final | Revisão', 1),
-        ).rejects.toMatchObject({ code: 'SETTING_INVALID' });
+        ).rejects.toMatchObject({ code: 'VALUE_INVALID' });
     });
 
     it('checklist com versão lida desatualizada responde CONFLICT antes de comparar os códigos', async () => {

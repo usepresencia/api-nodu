@@ -5,7 +5,7 @@
  * @author presencia.com.br
  */
 import { ROLES } from '@/domain/access/role.js';
-import { DEADLINE_EVENTS } from '@/domain/deadline-rules/deadline-events.js';
+import { findDeadlineEvent } from '@/domain/deadline-rules/deadline-events.js';
 import {
     unitNotAccepted,
     unknownDeadlineEvent,
@@ -15,8 +15,7 @@ import {
     type DeadlineRule,
     type DeadlineRuleValue,
 } from '@/domain/deadline-rules/deadline-rule.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { parseOrThrow } from '@/domain/errors/parse-or-throw.js';
 import { z } from 'zod';
 
 /** Maior deslocamento aceito, em qualquer unidade. */
@@ -61,19 +60,13 @@ export const deadlineRuleValue = ({
 /**
  * Valida o valor pelo esquema e a unidade pelo evento da regra.
  *
- * @throws DomainError `VALIDATION_ERROR` se o esquema recusa; `SETTING_INVALID` se o evento não está
+ * @throws DomainError `VALIDATION_ERROR` se o esquema recusa; `VALUE_INVALID` se o evento não está
  *   no catálogo ou não aceita a unidade
  */
 export function validateDeadlineRuleValue(event: string, value: unknown): DeadlineRuleValue {
-    const result = deadlineRuleValueSchema.safeParse(value);
-    if (!result.success) {
-        throw new DomainError(
-            ErrorCode.VALIDATION_ERROR,
-            result.error.issues[0]?.message ?? 'Valor inválido.',
-        );
-    }
-    const entry = DEADLINE_EVENTS.find(candidate => candidate.code === event);
+    const parsed = parseOrThrow(deadlineRuleValueSchema, value);
+    const entry = findDeadlineEvent(event);
     if (!entry) throw unknownDeadlineEvent();
-    if (!entry.units.includes(result.data.unit)) throw unitNotAccepted();
-    return result.data;
+    if (!entry.units.includes(parsed.unit)) throw unitNotAccepted();
+    return parsed;
 }

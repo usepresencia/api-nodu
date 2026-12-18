@@ -13,6 +13,7 @@ import {
     CurrentWorkspace,
     CurrentWorkspaces,
 } from '@/presentation/auth/current-workspace.decorator.js';
+import { settingContextOf } from '@/presentation/common/setting-context.js';
 import { type MeResponse, toMeResponse } from '@/presentation/me/me.mapper.js';
 import { type RenameMeInput, renameMeSchema } from '@/presentation/me/me.schemas.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
@@ -28,7 +29,7 @@ export class MeController {
 
     /** Marca da empresa, com o nome do token como padrão. */
     private brandOf(workspace: Workspace) {
-        return this.getBrand.execute(workspace.id, { workspaceName: workspace.name });
+        return this.getBrand.execute(workspace.id, settingContextOf(workspace));
     }
 
     @Get()

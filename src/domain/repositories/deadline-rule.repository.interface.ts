@@ -32,6 +32,4 @@ export interface IDeadlineRuleRepository {
      * @throws Error se a regra não é da empresa
      */
     setArchivedAt(workspaceId: string, id: string, archivedAt: Date | null): Promise<void>;
-    /** Cria as regras iniciais se a empresa não tem nenhuma; só é seguro dentro da unidade de trabalho. */
-    seedDefaults(workspaceId: string): Promise<void>;
 }

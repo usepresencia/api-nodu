@@ -11,7 +11,7 @@ import type { ProductValue } from '@/domain/products/product-value.js';
 import type { Product } from '@/domain/products/product.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import { type IUnitOfWork, UNIT_OF_WORK } from '@/domain/repositories/unit-of-work.interface.js';
-import { subjectNotFound, subjectWriteForbidden } from '@/domain/versions/version.errors.js';
+import { subjectNotFound } from '@/domain/versions/version.errors.js';
 import { Inject, Injectable } from '@nestjs/common';
 
 /** Grava preço e uso de um produto com versão nova e auditoria. */
@@ -25,7 +25,7 @@ export class UpdateProductService {
     /**
      * Grava o valor e devolve o produto já na versão nova.
      *
-     * @throws DomainError `FORBIDDEN` se o papel não grava produtos; `VALIDATION_ERROR` se o valor
+     * @throws DomainError `VALIDATION_ERROR` se o valor
      *   não vale; `NOT_FOUND` se a empresa não tem o produto; `CONFLICT` se `expectedVersion` não é a atual
      */
     async execute(
@@ -36,9 +36,6 @@ export class UpdateProductService {
         expectedVersion: number,
     ): Promise<Product> {
         const subject = { kind: 'product', code } as const;
-        if (!PRODUCT_RESOURCE.writers(subject).some(role => actor.roles.includes(role))) {
-            throw subjectWriteForbidden();
-        }
         const product = await commitVersionedChange(
             { unitOfWork: this.unitOfWork, clock: this.clock },
             {

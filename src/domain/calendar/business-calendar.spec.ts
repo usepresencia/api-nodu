@@ -1,3 +1,9 @@
+/**
+ * Testes do calendário de negócio.
+ *
+ * @module business-calendar.spec
+ * @author presencia.com.br
+ */
 import { BusinessCalendar } from '@/domain/calendar/business-calendar.js';
 import { toSaoPaulo } from '@/domain/calendar/sao-paulo-time.js';
 import { describe, expect, it } from 'vitest';

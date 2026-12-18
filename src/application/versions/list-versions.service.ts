@@ -4,7 +4,7 @@
  * @module list-versions.service
  * @author presencia.com.br
  */
-import { namesById } from '@/application/audit/resolve-names.js';
+import { namesById } from '@/application/profiles/names-by-id.js';
 import {
     resourceFor,
     type Subject,

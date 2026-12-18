@@ -1,3 +1,9 @@
+/**
+ * Testes do calendário de negócio.
+ *
+ * @module sao-paulo-time.spec
+ * @author presencia.com.br
+ */
 import {
     addCalendarDays,
     fromSaoPaulo,

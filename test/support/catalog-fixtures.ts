@@ -1,13 +1,13 @@
 /**
- * Catálogo fixo dos produtos semeados em toda empresa (legado 0012).
+ * Fixtures explícitas do catálogo legado para cenários de teste.
  *
- * @module product-catalog
+ * @module catalog-fixtures
  * @author presencia.com.br
  */
 import type { Product } from '@/domain/products/product.js';
 
 /** Item do catálogo: o que a empresa não edita em um produto. */
-export type ProductCatalogEntry = Pick<Product, 'code' | 'name' | 'method' | 'kind' | 'sortOrder'>;
+type ProductCatalogEntry = Pick<Product, 'code' | 'name' | 'method' | 'kind' | 'sortOrder'>;
 
 /** Os 9 produtos do legado, na ordem de exibição. */
 export const PRODUCT_CATALOG: readonly ProductCatalogEntry[] = [

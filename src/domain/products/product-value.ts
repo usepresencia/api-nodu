@@ -4,8 +4,7 @@
  * @module product-value
  * @author presencia.com.br
  */
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { parseOrThrow } from '@/domain/errors/parse-or-throw.js';
 import { z } from 'zod';
 
 /** Maior preço aceito, em centavos. */
@@ -36,12 +35,6 @@ export const DEFAULT_PRODUCT_VALUE: ProductValue = { priceCents: null, active: t
  * @throws DomainError `VALIDATION_ERROR` com a primeira mensagem do esquema
  */
 export function parseProductValue(value: unknown): ProductValue {
-    const result = productValueSchema.safeParse(value);
-    if (!result.success) {
-        throw new DomainError(
-            ErrorCode.VALIDATION_ERROR,
-            result.error.issues[0]?.message ?? 'Valor inválido.',
-        );
-    }
-    return result.data;
+    const parsed = parseOrThrow(productValueSchema, value);
+    return parsed;
 }

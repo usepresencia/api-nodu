@@ -4,7 +4,6 @@
  * @author presencia.com.br
  */
 import { commitProfileChangeIn } from '@/application/profiles/commit-profile-change.js';
-import { seedWorkspaceDefaults } from '@/application/workspace/seed-workspace-defaults.js';
 import type { Role } from '@/domain/access/role.js';
 import { assertTokenIsCurrent } from '@/domain/access/token-freshness.policy.js';
 import type { VerifiedPerson } from '@/domain/auth/access-token.gateway.js';
@@ -48,7 +47,6 @@ export async function createProfileFromLogin(
             draft.id,
             'createIfAbsent',
         );
-        await seedWorkspaceDefaults(repos, workspaceId);
         return stored;
     });
 }

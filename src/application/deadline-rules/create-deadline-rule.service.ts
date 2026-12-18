@@ -4,6 +4,10 @@
  * @module create-deadline-rule.service
  * @author presencia.com.br
  */
+import {
+    AttachExampleDueAtService,
+    type DeadlineRuleEntry,
+} from '@/application/deadline-rules/attach-example-due-at.service.js';
 import { insertDeadlineRule } from '@/application/deadline-rules/commit-deadline-rule-change.js';
 import { CLOCK, type IClock } from '@/domain/clock.js';
 import { validateDeadlineRuleValue } from '@/domain/deadline-rules/deadline-rule-value.js';
@@ -13,12 +17,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 /** Dados da regra nova: o evento do catálogo e os campos editáveis, sem o uso. */
-export type NewDeadlineRule = Omit<DeadlineRuleValue, 'active'> & { event: string };
+type NewDeadlineRule = Omit<DeadlineRuleValue, 'active'> & { event: string };
 
 /** Cadastra a regra em uso, na versão 0, com o próprio valor como padrão, e audita a inclusão. */
 @Injectable()
 export class CreateDeadlineRuleService {
     constructor(
+        private readonly examples: AttachExampleDueAtService,
         @Inject(UNIT_OF_WORK) private readonly unitOfWork: IUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
     ) {}
@@ -26,13 +31,13 @@ export class CreateDeadlineRuleService {
     /**
      * Grava a regra nova.
      *
-     * @throws DomainError `SETTING_INVALID` se o evento não está no catálogo ou não aceita a unidade
+     * @throws DomainError `VALUE_INVALID` se o evento não está no catálogo ou não aceita a unidade
      */
     async execute(
         workspaceId: string,
         actorId: string,
         { event, ...fields }: NewDeadlineRule,
-    ): Promise<DeadlineRule> {
+    ): Promise<DeadlineRuleEntry> {
         const value = validateDeadlineRuleValue(event, { ...fields, active: true });
         const rule: DeadlineRule = {
             ...value,
@@ -44,6 +49,7 @@ export class CreateDeadlineRuleService {
             defaultValue: value,
         };
         await insertDeadlineRule(this.unitOfWork, workspaceId, actorId, rule);
-        return rule;
+        const [entry] = await this.examples.execute(workspaceId, [rule]);
+        return entry;
     }
 }

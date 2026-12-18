@@ -5,7 +5,6 @@
  * @author presencia.com.br
  */
 import { commitProfileChangeIn } from '@/application/profiles/commit-profile-change.js';
-import { seedWorkspaceDefaults } from '@/application/workspace/seed-workspace-defaults.js';
 import { type AccessEvent, type AccessEventOutcome } from '@/domain/access/access-event.js';
 import { relevantAccessEvent } from '@/domain/access/access-event.policy.js';
 import { type Role } from '@/domain/access/role.js';
@@ -75,7 +74,6 @@ export class ApplyAccessEventService {
     private async write(repos: TransactionalRepositories, workspaceId: string, profile: Profile) {
         if (profile.isNew()) {
             await commitProfileChangeIn(repos, workspaceId, profile, null, 'insert', 'integration');
-            await seedWorkspaceDefaults(repos, workspaceId);
         } else
             await commitProfileChangeIn(repos, workspaceId, profile, null, 'save', 'integration');
     }

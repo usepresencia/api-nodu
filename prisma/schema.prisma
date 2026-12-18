@@ -156,12 +156,6 @@ model SettingVersion {
   @@map("config_versions")
 }
 
-enum ProductMethod {
-  pulso
-  prova
-  avulso
-}
-
 enum ProductKind {
   one_time
   monthly
@@ -173,7 +167,8 @@ model Product {
   workspaceId String        @map("workspace_id") @db.Uuid
   code        String
   name        String
-  method      ProductMethod
+  method      String
+  methodEntry ProductMethod @relation(fields: [workspaceId, method], references: [workspaceId, code], onDelete: Restrict, onUpdate: Restrict)
   kind        ProductKind
   priceCents  BigInt?       @map("price_cents")
   active      Boolean       @default(true)
@@ -221,4 +216,16 @@ model DeadlineRule {
 
   @@index([workspaceId, createdAt])
   @@map("deadline_rules")
+}
+
+/// Método do catálogo de uma empresa, preservado após desativação.
+model ProductMethod {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspaceId String @map("workspace_id") @db.Uuid
+ code String
+ name String
+ active Boolean @default(true)
+ products Product[]
+ @@unique([workspaceId, code])
+ @@map("product_methods")
 }

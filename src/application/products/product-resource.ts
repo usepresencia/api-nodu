@@ -4,8 +4,9 @@
  * @module product-resource
  * @author presencia.com.br
  */
+import { entityAudit } from '@/application/audit/entity-audit.js';
+import { OWNER_ONLY } from '@/application/versions/assert-can-write.js';
 import type { VersionedResource } from '@/application/versions/versioned-subject.js';
-import { auditOf } from '@/domain/audit/audit-entry.js';
 import {
     DEFAULT_PRODUCT_VALUE,
     parseProductValue,
@@ -20,12 +21,14 @@ const snapshot = (product: Product) => ({
     active: product.active,
 });
 
+const productAudit = entityAudit<Product>('product', snapshot);
+
 /**
  * Recurso dos produtos: o produto existe só na empresa que o tem; valor nulo grava o padrão na
  * linha, sem apagá-la. Toda gravação (inclusive a restauração) valida o valor.
  */
 export const PRODUCT_RESOURCE: VersionedResource<{ kind: 'product'; code: string }> = {
-    writers: () => ['owner'],
+    writers: () => OWNER_ONLY,
 
     async current(repos, workspaceId, subject) {
         const product = await repos.products.findByCode(workspaceId, subject.code);
@@ -41,14 +44,7 @@ export const PRODUCT_RESOURCE: VersionedResource<{ kind: 'product'; code: string
         if (!product) throw new Error('O produto não existe na empresa.');
         const next = value === null ? DEFAULT_PRODUCT_VALUE : parseProductValue(value);
         await repos.products.save(workspaceId, { ...product, ...next, version });
-        const audit = auditOf({
-            actorId,
-            origin: 'user',
-            entity: 'product',
-            entityId: product.id,
-            before: snapshot(product),
-            after: { code: product.code, name: product.name, ...next },
-        });
+        const audit = productAudit(actorId, product, { ...product, ...next });
         return { audit, value: value === null ? null : next };
     },
 };

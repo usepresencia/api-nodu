@@ -17,7 +17,7 @@ import type {
 import { subjectNotFound, versionConflict } from '@/domain/versions/version.errors.js';
 
 /** O que gravar: `value` é o valor completo ou nulo (volta ao padrão); `restoredFrom` diz qual versão voltou. */
-export type VersionedChange = {
+type VersionedChange = {
     workspaceId: string;
     actorId: string;
     subject: Subject;

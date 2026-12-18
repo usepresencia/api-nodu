@@ -12,6 +12,11 @@ import type { SettingState } from '@/application/settings/setting-resource.js';
 import { UpdateSettingService } from '@/application/settings/update-setting.service.js';
 import type { Profile } from '@/domain/profiles/profile.entity.js';
 import { parseSettingKey } from '@/domain/settings/setting-key.js';
+import { settingContextOf } from '@/presentation/common/setting-context.js';
+import { VersionedSubject } from '@/presentation/versions/versioned-access.decorator.js';
+import { VersionedAccessGuard } from '@/presentation/versions/versioned-access.guard.js';
+import { UseGuards } from '@nestjs/common';
+
 import { subjectNotFound } from '@/domain/versions/version.errors.js';
 import type { Workspace } from '@/domain/workspace/workspace.js';
 import { CurrentProfile } from '@/presentation/auth/current-profile.decorator.js';
@@ -35,10 +40,12 @@ export class SettingsController {
 
     @Get()
     list(@CurrentWorkspace() workspace: Workspace): Promise<SettingsView> {
-        return this.listSettings.execute(workspace.id, { workspaceName: workspace.name });
+        return this.listSettings.execute(workspace.id, settingContextOf(workspace));
     }
 
     @Put('publication_checklist')
+    @VersionedSubject({ fixed: 'config:publication_checklist' })
+    @UseGuards(VersionedAccessGuard)
     updateChecklist(
         @CurrentWorkspace() workspace: Workspace,
         @CurrentProfile() actor: Profile,
@@ -54,6 +61,8 @@ export class SettingsController {
     }
 
     @Put(':key')
+    @VersionedSubject({ kind: 'config', parameter: 'key' })
+    @UseGuards(VersionedAccessGuard)
     update(
         @CurrentWorkspace() workspace: Workspace,
         @CurrentProfile() actor: Profile,

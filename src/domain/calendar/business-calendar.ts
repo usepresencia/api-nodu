@@ -17,10 +17,11 @@ export type BusinessHours = { start: string; end: string };
 
 const HOURS_PER_DAY = 24;
 
-const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+/** Formato de hora do expediente. */
+export const TIME_OF_DAY = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 const toMinutes = (time: string): number => {
-    const match = TIME.exec(time);
+    const match = TIME_OF_DAY.exec(time);
     if (!match) throw new RangeError(`Horário inválido: "${time}". Use HH:MM.`);
     return Number(match[1]) * 60 + Number(match[2]);
 };

@@ -8,6 +8,7 @@ import { DEADLINE_RULE_RESOURCE } from '@/application/deadline-rules/deadline-ru
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
 import type { TransactionalRepositories } from '@/domain/repositories/unit-of-work.interface.js';
 import { InMemoryDeadlineRuleRepository } from '@test/support/in-memory-deadline-rule.repository.js';
+import { seedRuleFixtures } from '@test/support/seed-catalog-fixtures.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-17T12:00:00.000Z');
@@ -22,7 +23,7 @@ const initial = {
 
 async function setup() {
     const deadlineRules = new InMemoryDeadlineRuleRepository();
-    await deadlineRules.seedDefaults(WS);
+    await seedRuleFixtures(deadlineRules, WS);
     const stalled = (await deadlineRules.list(WS, { archived: false })).find(
         r => r.event === 'campaign_stalled',
     ) as DeadlineRule;
@@ -125,7 +126,7 @@ describe('DEADLINE_RULE_RESOURCE', () => {
 
     it.each([
         ['VALIDATION_ERROR', { ...initial, offset: 0 }],
-        ['SETTING_INVALID', { ...initial, unit: 'calendar_days' }],
+        ['VALUE_INVALID', { ...initial, unit: 'calendar_days' }],
     ])('valor recusado com %s, sem gravar', async (code, value) => {
         const { repos, subject, stalled, deadlineRules } = await setup();
         await expect(

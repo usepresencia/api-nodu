@@ -4,19 +4,22 @@
  * @module setting-resource
  * @author presencia.com.br
  */
+import { entityAudit } from '@/application/audit/entity-audit.js';
 import { subjectKey, type VersionedResource } from '@/application/versions/versioned-subject.js';
-import { auditOf } from '@/domain/audit/audit-entry.js';
+import { parseOrThrow } from '@/domain/errors/parse-or-throw.js';
 import type { SettingRow } from '@/domain/repositories/setting.repository.interface.js';
 import type { TransactionalRepositories } from '@/domain/repositories/unit-of-work.interface.js';
-import { assertStableCodes, type ChecklistItem } from '@/domain/settings/publication-checklist.js';
 import {
-    defaultChecklist,
     type SettingContext,
     type SettingKey,
-    SETTINGS,
     type SettingValues,
 } from '@/domain/settings/setting-key.js';
-import { settingInvalid } from '@/domain/settings/settings.errors.js';
+import { SETTINGS } from '@/domain/settings/setting-registry.js';
+
+const settingAudit = entityAudit<{ id: string; key: SettingKey; value: unknown }>(
+    'config',
+    ({ key, value }) => ({ key, value }),
+);
 
 /** Valor de uma chave e a versão em que está. */
 export type SettingState<K extends SettingKey = SettingKey> = {
@@ -32,12 +35,10 @@ export type SettingReading<K extends SettingKey = SettingKey> = SettingState<K> 
 /**
  * Valida o valor pelo registro da chave.
  *
- * @throws DomainError `SETTING_INVALID` com a primeira mensagem do esquema
+ * @throws DomainError `VALIDATION_ERROR` com a primeira mensagem do esquema
  */
 export function validateSetting<K extends SettingKey>(key: K, value: unknown): SettingValues[K] {
-    const result = SETTINGS[key].schema.safeParse(value);
-    if (!result.success) throw settingInvalid(result.error.issues[0]?.message ?? 'Valor inválido.');
-    return result.data;
+    return parseOrThrow(SETTINGS[key].schema, value);
 }
 
 /** Valor gravado da chave; sem linha ou com valor nulo, o padrão calculado. */
@@ -80,12 +81,11 @@ export const SETTING_RESOURCE: VersionedResource<{ kind: 'config'; key: SettingK
     async write(repos, workspaceId, subject, value, actorId, version, now) {
         const before = await repos.settings.find(workspaceId, subject.key);
         const parsed = value === null ? null : validateSetting(subject.key, value);
-        if (subject.key === 'publication_checklist') {
-            assertStableCodes(
-                (before?.value as ChecklistItem[] | null | undefined) ?? defaultChecklist(),
-                (parsed as ChecklistItem[] | null) ?? defaultChecklist(),
-            );
-        }
+        const definition = SETTINGS[subject.key];
+        (definition.assertTransition as ((previous: unknown, next: unknown) => void) | undefined)?.(
+            before?.value ?? null,
+            parsed,
+        );
         const id = await repos.settings.upsert(workspaceId, {
             key: subject.key,
             value: parsed,
@@ -93,14 +93,11 @@ export const SETTING_RESOURCE: VersionedResource<{ kind: 'config'; key: SettingK
             updatedAt: now,
             updatedBy: actorId,
         });
-        const audit = auditOf({
+        const audit = settingAudit(
             actorId,
-            origin: 'user',
-            entity: 'config',
-            entityId: id,
-            before: before && { key: subject.key, value: before.value },
-            after: { key: subject.key, value: parsed },
-        });
+            before && { id, key: subject.key, value: before.value },
+            { id, key: subject.key, value: parsed },
+        );
         return { audit, value: parsed };
     },
 };

@@ -7,6 +7,7 @@
 import { ProvisionProfileService } from '@/application/profiles/provision-profile.service.js';
 import type { VerifiedPerson } from '@/domain/auth/access-token.gateway.js';
 import { Profile } from '@/domain/profiles/profile.entity.js';
+import { InMemoryDeadlineRuleRepository } from '@test/support/in-memory-deadline-rule.repository.js';
 import { InMemoryProductRepository } from '@test/support/in-memory-product.repository.js';
 import { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { InMemoryUnitOfWork } from '@test/support/in-memory-unit-of-work.js';
@@ -20,11 +21,11 @@ const clock = { now: () => now };
 function setup(clk: { now: () => Date } = clock) {
     const repo = new InMemoryProfileRepository();
     const products = new InMemoryProductRepository();
-    const deadlineRules = { seedDefaults: vi.fn(() => Promise.resolve()) };
+    const deadlineRules = new InMemoryDeadlineRuleRepository();
     const unitOfWork = new InMemoryUnitOfWork(repo, undefined, undefined, {
         products,
         deadlineRules,
-    } as never);
+    });
     const provisioner = new ProvisionProfileService(repo, unitOfWork, clk);
     const service = {
         execute: (identity: AuthenticatedIdentity) => provisioner.execute(identity, WS),
@@ -103,18 +104,18 @@ describe('ProvisionProfileService', () => {
         expect(repo.rows.size).toBe(1);
     });
 
-    it('o perfil novo semeia os produtos e as regras de prazo da empresa na mesma transação', async () => {
+    it('perfil novo mantém produtos e regras vazios', async () => {
         const { service, products, deadlineRules } = setup();
         await service.execute(person());
-        expect(await products.list(WS)).toHaveLength(9);
-        expect(deadlineRules.seedDefaults).toHaveBeenCalledWith(WS);
+        expect(await products.list(WS)).toHaveLength(0);
+        expect(await deadlineRules.list(WS, { archived: false })).toEqual([]);
     });
 
-    it('login de perfil que já existe não semeia de novo', async () => {
+    it('login de perfil existente mantém regras vazias', async () => {
         const { repo, service, deadlineRules } = setup();
         await repo.createIfAbsent(WS, stored());
         await service.execute(person());
-        expect(deadlineRules.seedDefaults).not.toHaveBeenCalled();
+        expect(await deadlineRules.list(WS, { archived: false })).toEqual([]);
     });
 
     it.each([

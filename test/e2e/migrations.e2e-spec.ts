@@ -6,84 +6,67 @@
  */
 
 import { AppModule } from '@/app.module.js';
-import {
-    DEADLINE_RULE_REPOSITORY,
-    type IDeadlineRuleRepository,
-} from '@/domain/repositories/deadline-rule.repository.interface.js';
-import {
-    type IProductRepository,
-    PRODUCT_REPOSITORY,
-} from '@/domain/repositories/product.repository.interface.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
-import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resetDatabase } from './support/database.js';
-
-/** Comandos de uma migração depois do marcador, um por vez. */
-const migrationStatements = (migration: string, marker: RegExp): string[] =>
-    readFileSync(`prisma/migrations/${migration}/migration.sql`, 'utf8')
-        .split(marker)[1]
-        .split(/;\s*\n/)
-        .map(sql => sql.replace(/--.*$/gm, '').trim())
-        .filter(sql => sql !== '');
 
 describe('repositórios de configurações', () => {
     let moduleRef: TestingModule;
     let prisma: PrismaService;
-    let products: IProductRepository;
-    let rules: IDeadlineRuleRepository;
 
     beforeAll(async () => {
         moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
         await moduleRef.init();
         prisma = moduleRef.get(PrismaService);
-        products = moduleRef.get(PRODUCT_REPOSITORY);
-        rules = moduleRef.get(DEADLINE_RULE_REPOSITORY);
     });
 
     beforeEach(async () => {
         await resetDatabase(prisma);
+        await prisma.productMethod.createMany({
+            data: ['pulso', 'prova', 'avulso'].map(code => ({ workspaceId: WS, code, name: code })),
+        });
     });
 
     afterAll(async () => {
         await moduleRef.close();
     });
 
-    it('a semente das migrações, com o padrão preenchido, produz o mesmo que seedDefaults', async () => {
-        await prisma.profile.create({
-            data: { id: randomUUID(), workspaceId: OTHER_WS, email: 'a@x.com', name: 'Ana' },
+    it('migra métodos usados por empresa preservando produtos e sem popular empresa vazia', async () => {
+        await prisma.$transaction(async db => {
+            await db.$executeRawUnsafe(
+                'ALTER TABLE products DROP CONSTRAINT products_workspace_id_method_fkey',
+            );
+            await db.$executeRawUnsafe('DROP TABLE product_methods');
+            await db.$executeRawUnsafe(
+                `CREATE TYPE "ProductMethod" AS ENUM ('pulso','prova','avulso')`,
+            );
+            await db.$executeRawUnsafe(
+                'ALTER TABLE products ALTER COLUMN method TYPE "ProductMethod" USING method::"ProductMethod"',
+            );
+            await db.$executeRawUnsafe(
+                `INSERT INTO products (workspace_id,code,name,method,kind,sort_order,price_cents,version) VALUES ('${WS}','existing','Existente','prova','monthly',7,1234,3)`,
+            );
+            const sql = readFileSync(
+                'prisma/migrations/20261222140000_product_methods/migration.sql',
+                'utf8',
+            );
+            for (const statement of sql
+                .split(';')
+                .map(s => s.trim())
+                .filter(Boolean))
+                await db.$executeRawUnsafe(statement);
+            expect(
+                await db.productMethod.findMany({
+                    where: { workspaceId: WS },
+                    select: { code: true, name: true },
+                }),
+            ).toEqual([{ code: 'prova', name: 'prova' }]);
+            expect(await db.productMethod.count({ where: { workspaceId: OTHER_WS } })).toBe(0);
+            expect(
+                await db.product.findFirst({ where: { workspaceId: WS, code: 'existing' } }),
+            ).toMatchObject({ method: 'prova', priceCents: 1234n, version: 3, sortOrder: 7 });
         });
-        const statements = [
-            ...migrationStatements('20261220120000_configuracoes_calendario', /^-- Sementes.*$/m),
-            ...migrationStatements(
-                '20261221120000_padrao_das_regras_de_prazo',
-                /^-- Preenchimento.*$/m,
-            ),
-        ];
-        await prisma.$executeRawUnsafe(
-            'ALTER TABLE "deadline_rules" ALTER COLUMN "default_value" DROP NOT NULL',
-        );
-        try {
-            for (const sql of statements) await prisma.$executeRawUnsafe(sql);
-        } finally {
-            await prisma.$executeRawUnsafe(
-                'DELETE FROM "deadline_rules" WHERE "default_value" IS NULL',
-            );
-            await prisma.$executeRawUnsafe(
-                'ALTER TABLE "deadline_rules" ALTER COLUMN "default_value" SET NOT NULL',
-            );
-        }
-        await products.seedDefaults(WS);
-        await rules.seedDefaults(WS);
-
-        const strip = <T extends { id: string }>(rows: T[]) =>
-            rows.map(({ id: _id, ...rest }) => ({ ...rest, createdAt: undefined }));
-        expect(strip(await products.list(OTHER_WS))).toEqual(strip(await products.list(WS)));
-        expect(strip(await rules.list(OTHER_WS, { archived: false }))).toEqual(
-            strip(await rules.list(WS, { archived: false })),
-        );
-        expect(await products.list(OTHER_WS)).toHaveLength(9);
     });
 });

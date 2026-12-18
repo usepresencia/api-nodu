@@ -4,9 +4,10 @@
  * @module deadline-rule-repository.e2e-spec
  * @author presencia.com.br
  */
+import { initialDeadlineRules } from '@test/support/deadline-rule-fixtures.js';
+import { seedRuleFixtures } from '@test/support/seed-catalog-fixtures.js';
 
 import { AppModule } from '@/app.module.js';
-import { DEADLINE_EVENTS } from '@/domain/deadline-rules/deadline-events.js';
 import type { DeadlineRule } from '@/domain/deadline-rules/deadline-rule.js';
 import {
     DEADLINE_RULE_REPOSITORY,
@@ -60,8 +61,8 @@ describe('repositório de regras de prazo', () => {
 
     describe('regras de prazo', () => {
         it('semeia as regras iniciais uma vez só', async () => {
-            await rules.seedDefaults(WS);
-            await rules.seedDefaults(WS);
+            await seedRuleFixtures(rules, WS);
+            await seedRuleFixtures(rules, WS);
 
             const list = await rules.list(WS, { archived: false });
             expect(
@@ -76,23 +77,19 @@ describe('repositório de regras de prazo', () => {
                     defaultValue,
                 })),
             ).toEqual(
-                DEADLINE_EVENTS.map(e => ({
-                    ...e.initialRule,
-                    event: e.code,
-                    active: true,
-                    version: 0,
-                    defaultValue: { ...e.initialRule, active: true },
-                })).sort((a, b) => a.name.localeCompare(b.name)),
+                initialDeadlineRules()
+                    .map(e => ({ ...e, version: 0 }))
+                    .sort((a, b) => a.name.localeCompare(b.name)),
             );
         });
 
         it('não recria as regras numa empresa que arquivou as suas', async () => {
-            await rules.seedDefaults(WS);
+            await seedRuleFixtures(rules, WS);
             for (const r of await rules.list(WS, { archived: false })) {
                 await rules.setArchivedAt(WS, r.id, now);
             }
 
-            await rules.seedDefaults(WS);
+            await seedRuleFixtures(rules, WS);
 
             expect(await rules.list(WS, { archived: false })).toEqual([]);
             expect(await rules.list(WS, { archived: true })).toHaveLength(2);

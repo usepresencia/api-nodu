@@ -5,9 +5,9 @@
  * @author presencia.com.br
  */
 import {
+    AttachExampleDueAtService,
     type DeadlineRuleEntry,
-    ExampleDueAtService,
-} from '@/application/deadline-rules/example-due-at.service.js';
+} from '@/application/deadline-rules/attach-example-due-at.service.js';
 import {
     DEADLINE_RULE_REPOSITORY,
     type IDeadlineRuleRepository,
@@ -19,11 +19,11 @@ import { Inject, Injectable } from '@nestjs/common';
 export class ListDeadlineRulesService {
     constructor(
         @Inject(DEADLINE_RULE_REPOSITORY) private readonly rules: IDeadlineRuleRepository,
-        private readonly examples: ExampleDueAtService,
+        private readonly examples: AttachExampleDueAtService,
     ) {}
 
     async execute(workspaceId: string, query: { archived: boolean }): Promise<DeadlineRuleEntry[]> {
         const rules = await this.rules.list(workspaceId, query);
-        return this.examples.withExamples(workspaceId, rules);
+        return this.examples.execute(workspaceId, rules);
     }
 }
