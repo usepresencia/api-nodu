@@ -27,7 +27,7 @@ describe('deadlineBadge', () => {
     it('vencida aguardando o cliente pausa o prazo', () => {
         expect(deadlineBadge({ status: 'waiting_client', dueOn: '2026-11-10' }, today)).toEqual({
             id: 'paused',
-            label: 'Aguardando o cliente (prazo paused)',
+            label: 'Aguardando o cliente (prazo pausado)',
         });
     });
 
@@ -47,10 +47,10 @@ describe('deadlineBadge', () => {
         expect(Object.isFrozen(badge)).toBe(true);
     });
 
-    it('vencendo due_today é Vence due_today', () => {
+    it('vencendo hoje é Vence hoje', () => {
         expect(deadlineBadge({ status: 'in_progress', dueOn: today }, today)).toEqual({
             id: 'due_today',
-            label: 'Vence due_today',
+            label: 'Vence hoje',
         });
     });
 

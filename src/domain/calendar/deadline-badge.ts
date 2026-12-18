@@ -1,5 +1,5 @@
 /**
- * Selo de prazo das etapas: concluído, late, vence due_today, no prazo, paused ou sem prazo.
+ * Selo de prazo das etapas: concluído, atrasado, vence hoje, no prazo, pausado ou sem prazo.
  *
  * @module deadline-badge
  * @author presencia.com.br
@@ -21,9 +21,9 @@ const badge = (id: DeadlineBadge['id'], label: string): Readonly<DeadlineBadge> 
 const BADGES = {
     done: badge('done', 'Concluído'),
     late: badge('late', 'Atrasado'),
-    due_today: badge('due_today', 'Vence due_today'),
+    due_today: badge('due_today', 'Vence hoje'),
     on_time: badge('on_time', 'No prazo'),
-    paused: badge('paused', 'Aguardando o cliente (prazo paused)'),
+    paused: badge('paused', 'Aguardando o cliente (prazo pausado)'),
     no_deadline: badge('no_deadline', 'Sem prazo'),
 } as const satisfies Record<DeadlineBadge['id'], Readonly<DeadlineBadge>>;
 
