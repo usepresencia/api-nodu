@@ -1,10 +1,231 @@
-// Modelo de dados da NODU. Cada milestone acrescenta os modelos do seu contexto.
-
 generator client {
   provider        = "prisma-client-js"
-  previewFeatures = ["relationJoins"]
+  previewFeatures = ["relationJoins", "partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  owner
+  sales
+  strategy
+  performance
+}
+
+enum Screen {
+  sales
+  operations
+  traffic
+  financial
+  dashboards
+}
+
+model Profile {
+  id               String    @id @db.Uuid
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  authSub          String?   @map("auth_sub")
+  email            String
+  name             String
+  roles            Role[]
+  active           Boolean   @default(true)
+  archivedAt       DateTime? @map("archived_at")
+  hiddenScreens    Screen[]  @map("hidden_screens")
+  restrictClients  Boolean   @default(false) @map("restrict_clients")
+  allowedClientIds String[]  @map("allowed_client_ids") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  accessLogs AccessLog[]
+
+  @@unique([workspaceId, authSub])
+  @@unique([workspaceId, email])
+  // Alvo da chave estrangeira composta de access_log: o acesso só aponta para perfil da mesma empresa.
+  @@unique([workspaceId, id])
+  @@map("profiles")
+}
+
+enum AuditOrigin {
+  user
+  client_link
+  cron
+  integration
+}
+
+enum AuditAction {
+  insert
+  update
+}
+
+enum AccessKind {
+  login
+  portal
+}
+
+enum AccessWho {
+  team
+  client
+}
+
+/// Trilha de auditoria somente inserção (RN-034).
+model AuditLog {
+  id          BigInt      @id @default(autoincrement())
+  workspaceId String      @map("workspace_id") @db.Uuid
+  actorId     String?     @map("actor_id") @db.Uuid
+  origin      AuditOrigin
+  entity      String
+  entityId    String      @map("entity_id") @db.Uuid
+  action      AuditAction
+  before      Json?
+  after       Json?
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  // Fica para a consulta por período da tela de auditoria; remover exige DROP INDEX aprovado.
+  @@index([workspaceId, createdAt])
+  // Atende a leitura das últimas entradas da empresa (ORDER BY id DESC LIMIT).
+  @@index([workspaceId, id(sort: Desc)])
+  @@map("audit_log")
+}
+
+/// Registro de acessos somente inserção (RN-034).
+model AccessLog {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String     @map("workspace_id") @db.Uuid
+  occurredAt  DateTime   @default(now()) @map("occurred_at")
+  kind        AccessKind
+  who         AccessWho
+  profileId   String?    @map("profile_id") @db.Uuid
+  profile     Profile?   @relation(fields: [workspaceId, profileId], references: [workspaceId, id], onDelete: Restrict)
+  city        String?
+  region      String?
+  country     String?
+  device      String
+  ipPrefix    String?    @map("ip_prefix")
+
+  @@index([workspaceId, occurredAt])
+  // Atende a janela de deduplicação por pessoa e a chave estrangeira composta para profiles.
+  @@index([workspaceId, profileId, occurredAt])
+  @@map("access_log")
+}
+
+/// Eventos de acesso do login central já recebidos: cada um é aplicado uma vez, e um mais antigo que
+/// o último aplicado da mesma pessoa não desfaz o mais novo.
+/// A chave primária é o event_id sozinho, global entre empresas: é um UUID gerado pelo login central,
+/// então não colide, e a idempotência da entrega não depende de qual empresa o evento traz.
+model AccessEventApplied {
+  eventId     String   @id @map("event_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  identityId  String   @map("identity_id")
+  occurredAt  DateTime @map("occurred_at")
+  appliedAt   DateTime @default(now()) @map("applied_at")
+
+  @@index([workspaceId, identityId, occurredAt])
+  // Atende o DELETE do prune (occurred_at < limite), que varre todas as empresas.
+  @@index([occurredAt])
+  @@map("access_events_applied")
+}
+
+/// Valor gravado de uma chave de configuração da empresa; sem linha ou com valor nulo, vale o padrão do domínio.
+model Setting {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  key         String
+  value       Json?
+  version     Int
+  updatedAt   DateTime @map("updated_at")
+  updatedBy   String   @map("updated_by") @db.Uuid
+
+  @@unique([workspaceId, key])
+  @@map("config")
+}
+
+/// Histórico das versões de cada assunto versionado (chave, produto ou regra de prazo).
+model SettingVersion {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  subject      String
+  version      Int
+  value        Json?
+  restoredFrom Int?     @map("restored_from")
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, subject, version])
+  @@index([workspaceId, subject, version(sort: Desc)])
+  @@map("config_versions")
+}
+
+enum ProductKind {
+  one_time
+  monthly
+}
+
+/// Produto do catálogo da empresa; o preço fica em centavos inteiros (CHECK price_cents >= 0 na migração).
+model Product {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  code        String
+  name        String
+  method      String
+  methodEntry ProductMethod @relation(fields: [workspaceId, method], references: [workspaceId, code], onDelete: Restrict, onUpdate: Restrict)
+  kind        ProductKind
+  priceCents  BigInt?       @map("price_cents")
+  active      Boolean       @default(true)
+  sortOrder   Int           @map("sort_order")
+  version     Int           @default(0)
+
+  @@unique([workspaceId, code])
+  @@map("products")
+}
+
+/// Feriado da empresa; a data só tem um feriado ativo.
+model Holiday {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  date        DateTime  @db.Date
+  name        String
+  archivedAt  DateTime? @map("archived_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([workspaceId, date], where: raw("archived_at IS NULL"))
+  @@index([workspaceId, date])
+  @@map("holidays")
+}
+
+enum DeadlineUnit {
+  business_hours
+  business_days
+  calendar_days
+}
+
+/// Regra de prazo da empresa para um evento do catálogo (CHECK offset > 0 na migração).
+model DeadlineRule {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String       @map("workspace_id") @db.Uuid
+  name         String
+  event        String
+  offset       Int
+  unit         DeadlineUnit
+  role         Role
+  active       Boolean      @default(true)
+  version      Int          @default(0)
+  archivedAt   DateTime?    @map("archived_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  defaultValue Json         @map("default_value")
+
+  @@index([workspaceId, createdAt])
+  @@map("deadline_rules")
+}
+
+/// Método do catálogo de uma empresa, preservado após desativação.
+model ProductMethod {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspaceId String @map("workspace_id") @db.Uuid
+ code String
+ name String
+ active Boolean @default(true)
+ products Product[]
+ @@unique([workspaceId, code])
+ @@map("product_methods")
 }

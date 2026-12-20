@@ -83,7 +83,7 @@ jobs:
                       # O boot inclui as migrations do Prisma; tenta várias vezes antes de desistir.
                       HEALTHY=false
                       for i in $(seq 1 12); do
-                        if curl -fk -s -o /dev/null "https://${{ secrets.API_DOMAIN }}/api/v1/health"; then
+                        if curl -f -s -o /dev/null "https://${{ secrets.API_DOMAIN }}/api/v1/health"; then
                           HEALTHY=true
                           break
                         fi

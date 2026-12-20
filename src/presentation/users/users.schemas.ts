@@ -1,0 +1,34 @@
+/**
+ * Schemas de entrada das rotas de usuários.
+ *
+ * @module users.schemas
+ * @author presencia.com.br
+ */
+import { ROLES } from '@/domain/access/role.js';
+import { SCREENS } from '@/domain/access/screen.js';
+import { archivedFlag } from '@/presentation/common/query.schemas.js';
+import { z } from 'zod';
+
+/** Query de `GET /users`: `archived` aceita só `true` ou `false` e vale `false` se ausente. */
+export const listUsersQuerySchema = z
+    .object({
+        archived: archivedFlag,
+    })
+    .strict();
+
+/** Query validada de `GET /users`. */
+export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
+
+/** Corpo de `PATCH /users/:id`. */
+export const updateUserAccessSchema = z
+    .object({
+        roles: z.array(z.enum(ROLES)),
+        hiddenScreens: z.array(z.enum(SCREENS)),
+    })
+    .strict();
+
+/** Corpo validado de `PATCH /users/:id`. */
+export type UpdateUserAccessInput = z.infer<typeof updateUserAccessSchema>;
+
+/** Parâmetro `:id` das rotas de usuário. */
+export const userIdSchema = z.uuid();

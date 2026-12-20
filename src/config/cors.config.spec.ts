@@ -21,11 +21,11 @@ describe('parseCorsOrigins', () => {
 
 describe('buildCorsOptions', () => {
     it('bloqueia qualquer origem quando a lista é vazia', () => {
-        expect(buildCorsOptions([]).origin).toBe(false);
+        expect(buildCorsOptions([], []).origin).toBe(false);
     });
 
-    it('libera as origens configuradas e expõe o cabeçalho de correlação', () => {
-        const options = buildCorsOptions(['http://a.com']);
+    it('libera as origens configuradas e expõe os cabeçalhos informados', () => {
+        const options = buildCorsOptions(['http://a.com'], ['x-correlation-id']);
         expect(options.origin).toEqual(['http://a.com']);
         expect(options.credentials).toBe(true);
         expect(options.exposedHeaders).toEqual(['x-correlation-id']);

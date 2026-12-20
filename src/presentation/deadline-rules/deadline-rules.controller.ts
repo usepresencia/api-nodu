@@ -1,0 +1,128 @@
+/**
+ * Rotas das regras de prazo da empresa e do catálogo de eventos.
+ *
+ * @module deadline-rules.controller
+ * @author presencia.com.br
+ */
+import { ArchiveDeadlineRuleService } from '@/application/deadline-rules/archive-deadline-rule.service.js';
+import { CreateDeadlineRuleService } from '@/application/deadline-rules/create-deadline-rule.service.js';
+import { ListDeadlineEventsService } from '@/application/deadline-rules/list-deadline-events.service.js';
+import { ListDeadlineRulesService } from '@/application/deadline-rules/list-deadline-rules.service.js';
+import { UnarchiveDeadlineRuleService } from '@/application/deadline-rules/unarchive-deadline-rule.service.js';
+import { UpdateDeadlineRuleService } from '@/application/deadline-rules/update-deadline-rule.service.js';
+import type { Profile } from '@/domain/profiles/profile.entity.js';
+import type { Workspace } from '@/domain/workspace/workspace.js';
+import { CurrentProfile } from '@/presentation/auth/current-profile.decorator.js';
+import { CurrentWorkspace } from '@/presentation/auth/current-workspace.decorator.js';
+import { RequireRoles } from '@/presentation/auth/require-roles.decorator.js';
+import {
+    type DeadlineEventResponse,
+    type DeadlineRuleResponse,
+    toDeadlineEventResponse,
+    toDeadlineRuleResponse,
+} from '@/presentation/deadline-rules/deadline-rules.mapper.js';
+import {
+    type CreateDeadlineRuleInput,
+    createDeadlineRuleSchema,
+    deadlineRuleIdSchema,
+    type ListDeadlineRulesQuery,
+    listDeadlineRulesQuerySchema,
+    type UpdateDeadlineRuleInput,
+    updateDeadlineRuleSchema,
+} from '@/presentation/deadline-rules/deadline-rules.schemas.js';
+import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
+import { VersionedSubject } from '@/presentation/versions/versioned-access.decorator.js';
+import { VersionedAccessGuard } from '@/presentation/versions/versioned-access.guard.js';
+import {
+    Body,
+    Controller,
+    Get,
+    HttpCode,
+    Param,
+    Patch,
+    Post,
+    Query,
+    UseGuards,
+} from '@nestjs/common';
+
+const idPipe = new ZodValidationPipe(deadlineRuleIdSchema);
+
+/** `/deadline-rules`: qualquer pessoa da empresa lê; só o proprietário cadastra, edita e arquiva. */
+@Controller('deadline-rules')
+export class DeadlineRulesController {
+    constructor(
+        private readonly listDeadlineRules: ListDeadlineRulesService,
+        private readonly createDeadlineRule: CreateDeadlineRuleService,
+        private readonly updateDeadlineRule: UpdateDeadlineRuleService,
+        private readonly archiveDeadlineRule: ArchiveDeadlineRuleService,
+        private readonly unarchiveDeadlineRule: UnarchiveDeadlineRuleService,
+        private readonly listEvents: ListDeadlineEventsService,
+    ) {}
+
+    @Get()
+    async list(
+        @CurrentWorkspace() workspace: Workspace,
+        @Query(new ZodValidationPipe(listDeadlineRulesQuerySchema)) query: ListDeadlineRulesQuery,
+    ): Promise<{ rules: DeadlineRuleResponse[] }> {
+        const rules = await this.listDeadlineRules.execute(workspace.id, query);
+        return { rules: rules.map(toDeadlineRuleResponse) };
+    }
+
+    @Get('events')
+    events(): { events: DeadlineEventResponse[] } {
+        return { events: this.listEvents.execute().map(toDeadlineEventResponse) };
+    }
+
+    @Post()
+    @RequireRoles('owner')
+    async create(
+        @CurrentWorkspace() workspace: Workspace,
+        @CurrentProfile() actor: Profile,
+        @Body(new ZodValidationPipe(createDeadlineRuleSchema)) body: CreateDeadlineRuleInput,
+    ): Promise<DeadlineRuleResponse> {
+        return toDeadlineRuleResponse(
+            await this.createDeadlineRule.execute(workspace.id, actor.id, body),
+        );
+    }
+
+    @Patch(':id')
+    @VersionedSubject({ kind: 'deadline_rule', parameter: 'id' })
+    @UseGuards(VersionedAccessGuard)
+    async update(
+        @CurrentWorkspace() workspace: Workspace,
+        @CurrentProfile() actor: Profile,
+        @Param('id', idPipe) id: string,
+        @Body(new ZodValidationPipe(updateDeadlineRuleSchema)) body: UpdateDeadlineRuleInput,
+    ): Promise<DeadlineRuleResponse> {
+        const { version, ...value } = body;
+        return toDeadlineRuleResponse(
+            await this.updateDeadlineRule.execute(workspace.id, actor, id, value, version),
+        );
+    }
+
+    @Post(':id/archive')
+    @HttpCode(200)
+    @RequireRoles('owner')
+    async archive(
+        @CurrentWorkspace() workspace: Workspace,
+        @CurrentProfile() actor: Profile,
+        @Param('id', idPipe) id: string,
+    ): Promise<DeadlineRuleResponse> {
+        return toDeadlineRuleResponse(
+            await this.archiveDeadlineRule.execute(workspace.id, actor.id, id),
+        );
+    }
+
+    @Post(':id/unarchive')
+    @HttpCode(200)
+    @RequireRoles('owner')
+    async unarchive(
+        @CurrentWorkspace() workspace: Workspace,
+        @CurrentProfile() actor: Profile,
+        @Param('id', idPipe) id: string,
+    ): Promise<DeadlineRuleResponse> {
+        return toDeadlineRuleResponse(
+            await this.unarchiveDeadlineRule.execute(workspace.id, actor.id, id),
+        );
+    }
+}

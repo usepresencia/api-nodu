@@ -35,4 +35,3 @@ ui-debug.log*
 .tmp
 
 # Prisma
-/generated/prisma

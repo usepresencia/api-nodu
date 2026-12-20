@@ -7,12 +7,23 @@
 import { AppModule } from '@/app.module.js';
 import { configureApp } from '@/app.setup.js';
 import type { Env } from '@/config/env.schema.js';
-import { ConfigService } from '@nestjs/config';
+import { parseEnv } from '@/config/parse-env.js';
+import { configureZodLocale } from '@/config/zod-locale.js';
+import { ConsoleLogger } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
-    const app = await NestFactory.create<NestExpressApplication>(AppModule);
+    configureZodLocale();
+    await ConfigModule.envVariablesLoaded;
+    const env = parseEnv();
+    const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+        rawBody: true,
+        ...(env.NODE_ENV === 'production'
+            ? { logger: new ConsoleLogger({ json: true, flattenParams: true }) }
+            : {}),
+    });
     app.enableShutdownHooks();
     configureApp(app);
     const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });

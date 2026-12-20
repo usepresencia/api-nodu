@@ -2,7 +2,7 @@ name: CI
 
 on:
     push:
-        branches: ['develop', 'main']
+        branches: ['develop', 'main', 'milestone/**']
     pull_request:
         branches: ['develop', 'main']
 
@@ -14,10 +14,11 @@ jobs:
             contents: read
             packages: read
         env:
+            TZ: UTC
             DATABASE_URL: postgresql://nodu:nodu@localhost:5432/nodu?schema=public
         services:
             postgres:
-                image: postgres:16-alpine
+                image: public.ecr.aws/docker/library/postgres:16-alpine
                 env:
                     POSTGRES_USER: nodu
                     POSTGRES_PASSWORD: nodu
@@ -73,28 +74,16 @@ jobs:
               run: npm run typecheck
 
             - name: Check code formatting
-              run: npx prettier '**/*.{css,scss,yaml,yml,ts,js,jsx,tsx,json,md}' --check
+              run: npm run format:check
 
             - name: Run tests with coverage
               run: npm run test:cov
 
+            - name: Check migrations
+              run: npm run check:migrations
+
             - name: Build project
               run: npm run build
-
-            - name: Apply migrations
-              run: npm run prisma:deploy
-
-            - name: Setup Java (Firebase Emulators)
-              uses: actions/setup-java@v4
-              with:
-                  distribution: temurin
-                  java-version: 21
-
-            - name: Cache Firebase Emulators
-              uses: actions/cache@v4
-              with:
-                  path: ~/.cache/firebase/emulators
-                  key: firebase-emulators-${{ hashFiles('package-lock.json') }}
 
             - name: Run e2e tests
               run: npm run test:e2e

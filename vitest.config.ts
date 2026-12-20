@@ -11,7 +11,9 @@ export default defineConfig({
     test: {
         globals: true,
         root: './',
-        include: ['src/**/*.spec.ts'],
+        env: { TZ: 'UTC' },
+        include: ['src/**/*.spec.ts', 'scripts/**/*.spec.ts', 'test/support/**/*.spec.ts'],
+        setupFiles: ['./test/support/setup-zod.ts'],
         coverage: {
             provider: 'v8',
             include: ['src/**/*.ts'],
