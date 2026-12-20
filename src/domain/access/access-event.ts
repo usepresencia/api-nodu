@@ -9,7 +9,7 @@
 export const NODU_PRODUCT_ID = 'nodu';
 
 /** Tipos de evento de acesso do login central. */
-export const ACCESS_EVENT_TYPES = [
+const ACCESS_EVENT_TYPES = [
     'access.invited',
     'access.granted',
     'access.changed',
@@ -17,7 +17,7 @@ export const ACCESS_EVENT_TYPES = [
 ] as const;
 
 /** Um dos tipos de evento de acesso. */
-export type AccessEventType = (typeof ACCESS_EVENT_TYPES)[number];
+type AccessEventType = (typeof ACCESS_EVENT_TYPES)[number];
 
 /**
  * Evento recebido. `role` e `status` são os do vínculo no momento da entrega (nulos quando o vínculo

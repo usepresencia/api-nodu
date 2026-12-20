@@ -7,10 +7,10 @@
 import type { LocalDate } from '@/domain/calendar/sao-paulo-time.js';
 
 /** Situação de uma etapa da jornada. */
-export type StepStatus = 'todo' | 'in_progress' | 'waiting_client' | 'done' | 'blocked';
+type StepStatus = 'todo' | 'in_progress' | 'waiting_client' | 'done' | 'blocked';
 
 /** Selo do prazo de uma etapa, com o rótulo exibido na tela. */
-export type DeadlineBadge = {
+type DeadlineBadge = {
     id: 'done' | 'late' | 'due_today' | 'on_time' | 'paused' | 'no_deadline';
     label: string;
 };

@@ -19,8 +19,6 @@ import { resetDatabase } from './support/database.js';
 const ACTOR = randomUUID();
 const now = new Date('2026-12-17T12:00:00.000Z');
 
-/** Comandos de uma migração depois do marcador, um por vez. */
-
 describe('repositórios de configurações', () => {
     let moduleRef: TestingModule;
     let prisma: PrismaService;

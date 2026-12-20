@@ -1,7 +1,7 @@
 /**
  * Testes do catálogo de domínio.
  *
- * @module product-catalog.spec
+ * @module catalog-fixtures.spec
  * @author presencia.com.br
  */
 import { PRODUCT_CATALOG } from '@test/support/catalog-fixtures.js';

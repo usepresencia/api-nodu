@@ -7,7 +7,7 @@
 import type { InMemoryProfileRepository } from '@test/support/in-memory-profile.repository.js';
 import { aProfile } from './profile-builder.js';
 
-/** Grava na empresa `owner-1` (proprietário) e `p1` (sales), ambos pré-cadastrados com `fb-<id>` como uid. */
+/** Grava na empresa `owner-1` (proprietário) e `p1` (sales), ambos pré-cadastrados sem vínculo de identidade (`authSub: null`). */
 export async function seedTeam(
     repo: InMemoryProfileRepository,
     workspaceId: string,

@@ -17,8 +17,6 @@ import { PRODUCT_CATALOG } from '@test/support/catalog-fixtures.js';
 import { OTHER_WS, WS } from '@test/support/workspaces.js';
 import { resetDatabase } from './support/database.js';
 
-/** Comandos de uma migração depois do marcador, um por vez. */
-
 describe('repositório de produtos', () => {
     let moduleRef: TestingModule;
     let prisma: PrismaService;

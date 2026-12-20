@@ -40,8 +40,6 @@ const holiday = (date: string, name: string): CompanyHoliday => ({
     createdAt: now,
 });
 
-/** Comandos de uma migração depois do marcador, um por vez. */
-
 describe('repositórios de configurações', () => {
     let moduleRef: TestingModule;
     let prisma: PrismaService;

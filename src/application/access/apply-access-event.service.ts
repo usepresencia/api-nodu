@@ -33,17 +33,20 @@ export class ApplyAccessEventService {
         const relevant = relevantAccessEvent(event);
         if (!relevant) return 'ignored';
         const { workspaceId, identityId, active } = relevant;
-        return this.unitOfWork.run(async repos => {
-            const registered = await registerOnce(repos, workspaceId, event, this.clock.now());
-            if (registered !== 'new') return registered;
-            const profile = await this.profileOf(repos, workspaceId, identityId, event);
-            if (!profile) return active ? 'ignored' : 'applied';
-            const changed = active
-                ? profile.grantPrimaryRole(event.role as Role, this.clock.now())
-                : profile.deactivate(this.clock.now());
-            if (changed || profile.isNew()) await this.write(repos, workspaceId, profile);
-            return 'applied';
-        });
+        return this.unitOfWork.run(
+            async repos => {
+                const registered = await registerOnce(repos, workspaceId, event, this.clock.now());
+                if (registered !== 'new') return registered;
+                const profile = await this.profileOf(repos, workspaceId, identityId, event);
+                if (!profile) return active ? 'ignored' : 'applied';
+                const changed = active
+                    ? profile.grantPrimaryRole(event.role as Role, this.clock.now())
+                    : profile.deactivate(this.clock.now());
+                if (changed || profile.isNew()) await this.write(repos, workspaceId, profile);
+                return 'applied';
+            },
+            { workspaceId, identityId },
+        );
     }
 
     /** Perfil da pessoa; sem perfil, vínculo ativo cria um, a menos que o e-mail já tenha perfil. */

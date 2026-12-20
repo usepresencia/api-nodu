@@ -9,6 +9,7 @@ import type {
     AccessEntry,
     IAccessLogRepository,
 } from '@/domain/repositories/access-log.repository.interface.js';
+import { Logger } from '@nestjs/common';
 import { WS } from '@test/support/workspaces.js';
 
 const now = new Date('2026-12-14T12:00:00.000Z');
@@ -65,8 +66,16 @@ describe('RecordLoginService', () => {
     it('RN-036: falha ao gravar não propaga', async () => {
         const repo = new FakeAccessLog();
         repo.fail = true;
-        await expect(
-            new RecordLoginService(repo, clock).execute(WS, 'p1', {}),
-        ).resolves.toBeUndefined();
+        const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+        try {
+            await expect(
+                new RecordLoginService(repo, clock).execute(WS, 'p1', {}),
+            ).resolves.toBeUndefined();
+            expect(error).toHaveBeenCalledWith(
+                expect.stringContaining('Falha ao registrar o login:'),
+            );
+        } finally {
+            error.mockRestore();
+        }
     });
 });

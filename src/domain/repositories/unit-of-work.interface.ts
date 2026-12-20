@@ -32,5 +32,9 @@ export type TransactionalRepositories = {
 
 /** Executa o trabalho numa transação: se ele lançar, nada do que gravou permanece. */
 export interface IUnitOfWork {
-    run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T>;
+    /** O escopo de identidade serializa o trabalho antes das leituras, mesmo sem perfil existente. */
+    run<T>(
+        work: (repos: TransactionalRepositories) => Promise<T>,
+        identity?: { workspaceId: string; identityId: string },
+    ): Promise<T>;
 }

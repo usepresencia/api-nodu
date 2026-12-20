@@ -27,11 +27,22 @@ export class PrismaUnitOfWork implements IUnitOfWork {
         private readonly auditFactory: AuditRepositoryFactory = defaultAuditFactory,
     ) {}
 
-    async run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T> {
+    async run<T>(
+        work: (repos: TransactionalRepositories) => Promise<T>,
+        identity?: { workspaceId: string; identityId: string },
+    ): Promise<T> {
         const written: Profile[] = [];
-        const result = await this.prisma.$transaction(tx =>
-            work(transactionalRepositories(tx, written, this.auditFactory)),
-        );
+        const result = await this.prisma.$transaction(async tx => {
+            if (identity) {
+                const resource = JSON.stringify([
+                    'nodu-access',
+                    identity.workspaceId,
+                    identity.identityId,
+                ]);
+                await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${resource}, 0))::text`;
+            }
+            return work(transactionalRepositories(tx, written, this.auditFactory));
+        });
         // Só com o commit feito o estado gravado dos perfis é renovado.
         for (const profile of written) profile.markPersisted();
         return result;

@@ -35,8 +35,6 @@ const rule = (name: string): DeadlineRule => {
     };
 };
 
-/** Comandos de uma migração depois do marcador, um por vez. */
-
 describe('repositório de regras de prazo', () => {
     let moduleRef: TestingModule;
     let prisma: PrismaService;

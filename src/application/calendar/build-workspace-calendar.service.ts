@@ -19,7 +19,7 @@ import {
 import { businessHoursOf } from '@/domain/settings/setting-registry.js';
 import { Inject, Injectable } from '@nestjs/common';
 
-/** Anos à frente cobertos: o maior prazo (999 dias úteis) passa de 4 anos com muitos feriados. */
+/** Quantidade de anos à frente cobertos pelo calendário. */
 const YEARS_AHEAD = 5;
 
 /** Monta o `BusinessCalendar` da empresa do ano anterior até cinco anos à frente. */
